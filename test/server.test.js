@@ -1,0 +1,51 @@
+// VERSION: v1.0.0 — 2026-12-22 — 최초 작성
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import WebSocket from 'ws';
+import { createServer } from '../server/index.js';
+import { setLogLevel } from '../public/shared/log.js';
+setLogLevel('SILENT');
+
+const client = (port) => new Promise((ok) => {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`), box = [], wait = [];
+  ws.on('message', (d) => { const m = JSON.parse(d); box.push(m); for (const w of [...wait]) if (w.f(m)) { wait.splice(wait.indexOf(w), 1); w.ok(m); } });
+  ws.on('open', () => ok({ ws, box, send: (m) => ws.send(JSON.stringify(m)), next: (f) => new Promise((r, j) => { const h = box.find(f); if (h) return r(h); const t = setTimeout(() => j(new Error('timeout')), 4000); wait.push({ f, ok: (m) => { clearTimeout(t); r(m); } }); }) }));
+});
+
+test('4명이 한 방에서 만나 이동이 서로에게 전달되고, 끊겼다가 복귀한다', async () => {
+  const { server, wss, rooms } = createServer();
+  await new Promise((r) => server.listen(0, r));
+  const { port } = server.address();
+  try {
+    const cs = await Promise.all([0, 1, 2, 3, 4].map(() => client(port)));
+    cs[0].send({ t: 'create', name: '<b>하나</b>', cls: 'warrior' });
+    const { code } = await cs[0].next((m) => m.t === 'lobby');
+    for (let i = 1; i < 4; i++) { cs[i].send({ t: 'join', code, name: `P${i}`, cls: 'mage' }); await cs[i].next((m) => m.t === 'lobby'); }
+    cs[4].send({ t: 'join', code, name: 'late' }); assert.match((await cs[4].next((m) => m.t === 'err')).m, /가득/);
+    cs[1].send({ t: 'start' }); await new Promise((r) => setTimeout(r, 100)); assert.equal(rooms.get(code).game, null, '방장만 시작 가능');
+    cs[0].send({ t: 'start' });
+    const starts = await Promise.all(cs.slice(0, 4).map((c) => c.next((m) => m.t === 'start')));
+    assert.equal(new Set(starts.map((s) => s.seed)).size, 1); assert.deepEqual(starts.map((s) => s.you), [0, 1, 2, 3]);
+    const g = rooms.get(code).game; assert.ok(g.players.every((p) => !p.bot)); assert.ok(!g.players[0].name.includes('<'));
+    g.players[1].x = g.players[0].x + 20; g.players[1].y = g.players[0].y;
+    const x0 = g.players[0].x; cs[0].send({ t: 'in', mx: 0, my: 1, aim: null, atk: false });
+    const y0 = g.players[0].y; await cs[1].next((m) => m.t === 'snap' && m.P.some((p) => p[0] === 0 && p[2] > y0 + 10)); assert.ok(Math.abs(g.players[0].x - x0) < 20);
+    cs[1].ws.send('not json'); cs[1].ws.send('null'); cs[1].send({ t: 'cmd', c: 'nope' });
+    cs[2].ws.close(); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[2].bot, true);
+    const back = await client(port); back.send({ t: 'resume', code, token: starts[2].token });
+    assert.equal((await back.next((m) => m.t === 'start')).you, 2); assert.equal(g.players[2].bot, false);
+    assert.ok((await back.next((m) => m.t === 'snap')).me, '복귀 직후 전체 상태 수신');
+    for (const c of [...cs, back]) c.ws.terminate();
+  } finally { for (const c of wss.clients) c.terminate(); server.close(); }
+});
+
+test('정적 파일: 경로 탈출 차단', async () => {
+  const { server } = createServer();
+  await new Promise((r) => server.listen(0, r));
+  const { port } = server.address(), get = (path) => new Promise((r) => http.get({ port, path }, (res) => { res.resume(); r(res.statusCode); }));
+  try {
+    assert.equal(await get('/'), 200); assert.equal(await get('/api/health'), 200); assert.equal(await get('/shared/sim.js'), 200);
+    for (const p of ['/../package.json', '/%2e%2e/package.json', '/..%2fserver/index.js', '/%zz']) assert.notEqual(await get(p), 200, p);
+  } finally { server.close(); }
+});
