@@ -1,4 +1,4 @@
-// VERSION: v2.0.0 — 2026-12-27 — v2 엔진 대응(로직 변경 없음)
+// VERSION: v3.0.0 — 2026-12-27 — 3D 차량 엔진 대응(방 관리 로직은 그대로)
 // 방 하나 = 로비 + 게임 1판. 빈자리는 AI가 채우고, 끊긴 유저는 토큰으로 복귀할 수 있다.
 import { randomBytes } from 'node:crypto';
 import { Game } from '../public/shared/sim.js';

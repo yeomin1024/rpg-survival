@@ -1,4 +1,4 @@
-// VERSION: v2.0.0 — 2026-12-27 — v2 엔진 대응(로직 변경 없음)
+// VERSION: v3.0.0 — 2026-12-27 — 3D 차량 엔진 대응
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -28,9 +28,9 @@ test('4명이 한 방에서 만나 이동이 서로에게 전달되고, 끊겼�
     const starts = await Promise.all(cs.slice(0, 4).map((c) => c.next((m) => m.t === 'start')));
     assert.equal(new Set(starts.map((s) => s.seed)).size, 1); assert.deepEqual(starts.map((s) => s.you), [0, 1, 2, 3]);
     const g = rooms.get(code).game; assert.ok(g.players.every((p) => !p.bot)); assert.ok(!g.players[0].name.includes('<'));
-    g.players[1].x = g.players[0].x + 20; g.players[1].y = g.players[0].y;
-    const x0 = g.players[0].x; cs[0].send({ t: 'in', mx: 0, my: 1, aim: null, atk: false });
-    const y0 = g.players[0].y; await cs[1].next((m) => m.t === 'snap' && m.P.some((p) => p[0] === 0 && p[2] > y0 + 10)); assert.ok(Math.abs(g.players[0].x - x0) < 20);
+    const z0 = g.players[0].z; cs[0].send({ t: 'in', mx: 0, mz: 1 });
+    await cs[1].next((m) => m.t === 'snap' && m.P[0][2] > z0 + 2);
+    const n0 = g.players[0].parts.size; cs[0].send({ t: 'cmd', c: 'place', k: 'frame', lv: 1, x: 0, y: 0, z: -2 }); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[0].parts.size, n0 + 1, '조립 명령 전달');
     cs[1].ws.send('not json'); cs[1].ws.send('null'); cs[1].send({ t: 'cmd', c: 'nope' });
     cs[2].ws.close(); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[2].bot, true);
     const back = await client(port); back.send({ t: 'resume', code, token: starts[2].token });

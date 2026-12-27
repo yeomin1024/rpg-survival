@@ -1,4 +1,4 @@
-// VERSION: v2.0.0 — 2026-12-27 — v2 엔진 대응(로직 변경 없음)
+// VERSION: v3.0.0 — 2026-12-27 — 멈춘 상태(조립·카드 선택)에서도 명령을 처리
 // 연결 계층. 솔로(브라우저 안에서 엔진 실행)와 온라인(WebSocket)이 같은 메시지를 주고받는다.
 import { Game } from '../shared/sim.js';
 import { CLASS_KEYS, TICK } from '../shared/data.js';
@@ -13,20 +13,19 @@ export class LocalConn {
     queueMicrotask(() => onMsg({ t: 'start', seed: this.game.seed, you: 0, multi: false }));   // 호출자가 conn 을 받은 뒤에 시작
   }
   send(m) {
-    if (this.paused) return;
     if (m.t === 'in') this.game.setInput(0, m);
-    else if (m.t === 'cmd') { if (m.c === 'watch') this.game.watch(0, m.id); else this.game.cmd(0, m); }
+    else if (m.t === 'cmd') { if (m.c === 'watch') this.game.watch(0, m.id); else this.game.cmd(0, m); if (this.paused) this.emit(); }
   }
   update(dt) {
-    if (this.paused) return;
+    if (this.paused || this.closed) return;
     this.acc = Math.min(0.2, this.acc + dt);
     while (this.acc >= TICK) {
       this.acc -= TICK; this.game.step(TICK);
-      const s = this.game.snapshot(0, this.full);
-      this.full = false; this.game.flushEvents(); this.onMsg(s);
+      this.emit();
     }
   }
-  close() { this.paused = true; }
+  emit() { const s = this.game.snapshot(0, this.full); this.full = false; this.game.flushEvents(); this.onMsg(s); }
+  close() { this.closed = this.paused = true; }
 }
 
 export class WsConn {

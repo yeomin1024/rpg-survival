@@ -1,4 +1,4 @@
-// VERSION: v2.0.0 — 2026-12-27 — v2 엔진 대응(로직 변경 없음)
+// VERSION: v3.0.0 — 2026-12-27 — 3D 차량 엔진 대응(방 관리 로직은 그대로)
 // 정적 파일 + WebSocket 게임 서버.  PORT(기본 3000), LOG_LEVEL(DEBUG|INFO|WARN|ERROR|SILENT)
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
