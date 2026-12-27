@@ -1,4 +1,4 @@
-// VERSION: v1.0.0 — 2026-12-22 — 최초 작성
+// VERSION: v2.0.0 — 2026-12-27 — v2 엔진 대응(로직 변경 없음)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';

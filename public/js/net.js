@@ -1,4 +1,4 @@
-// VERSION: v1.0.0 — 2026-12-22 — 최초 작성
+// VERSION: v2.0.0 — 2026-12-27 — v2 엔진 대응(로직 변경 없음)
 // 연결 계층. 솔로(브라우저 안에서 엔진 실행)와 온라인(WebSocket)이 같은 메시지를 주고받는다.
 import { Game } from '../shared/sim.js';
 import { CLASS_KEYS, TICK } from '../shared/data.js';

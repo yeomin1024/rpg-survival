@@ -1,6 +1,6 @@
-// VERSION: v1.0.0 — 2026-12-22 — 최초 작성
+// VERSION: v2.0.0 — 2026-12-27 — 병사 효과음
 // WebAudio 칩튠 효과음과 짧은 배경음. 첫 조작 이후에만 소리가 난다.
-let ac = null, master, music, on = true, timer = 0, step = 0, mode = 'prep', next = 0;
+let ac = null, master, music, on = true, timer = 0, step = 0, mode = 'calm', next = 0;
 const last = {};
 try { on = localStorage.getItem('sound') !== 'off'; } catch { /* 저장소 없음 */ }
 
@@ -45,8 +45,8 @@ const S = {
   pdie: () => tone(500, 50, 0.7, 'sawtooth', 0.35), level: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.16, 'square', 0.22, ac.currentTime + i * 0.08)),
   gold: () => { tone(990, 990, 0.05, 'square', 0.14); tone(1320, 1320, 0.1, 'square', 0.14, ac.currentTime + 0.05); }, item: () => { tone(660, 880, 0.12, 'triangle', 0.35); }, gear: () => [660, 880, 1175].forEach((f, i) => tone(f, f, 0.1, 'triangle', 0.4, ac.currentTime + i * 0.06)),
   open: () => { tone(180, 320, 0.15, 'square', 0.18); }, build: () => { tone(160, 110, 0.08, 'square', 0.3); tone(200, 120, 0.08, 'square', 0.3, ac.currentTime + 0.1); }, potion: () => tone(400, 900, 0.2, 'sine', 0.4), deny: () => tone(160, 130, 0.14, 'square', 0.2),
-  shot: () => tone(900, 400, 0.06, 'square', 0.07), horn: () => { tone(147, 147, 0.7, 'sawtooth', 0.35); tone(220, 220, 0.9, 'sawtooth', 0.3, ac.currentTime + 0.35); }, alarm: () => [0, 0.2, 0.4].forEach((d) => tone(880, 660, 0.14, 'square', 0.25, ac.currentTime + d)),
-  forge: () => [1200, 1500, 2000].forEach((f, i) => tone(f, f, 0.1, 'triangle', 0.4, ac.currentTime + i * 0.07)), fail: () => tone(300, 80, 0.4, 'sawtooth', 0.25), ui: () => tone(700, 900, 0.05, 'square', 0.1), trap: () => tone(1000, 300, 0.06, 'square', 0.15), heal: () => tone(500, 700, 0.2, 'sine', 0.12),
+  stab: () => hiss(0.07, 4200, 0.16), healed: () => tone(620, 820, 0.14, 'sine', 0.12), horn: () => { tone(147, 147, 0.7, 'sawtooth', 0.35); tone(220, 220, 0.9, 'sawtooth', 0.3, ac.currentTime + 0.35); }, alarm: () => [0, 0.2, 0.4].forEach((d) => tone(880, 660, 0.14, 'square', 0.25, ac.currentTime + d)),
+  forge: () => [1200, 1500, 2000].forEach((f, i) => tone(f, f, 0.1, 'triangle', 0.4, ac.currentTime + i * 0.07)), fail: () => tone(300, 80, 0.4, 'sawtooth', 0.25), ui: () => tone(700, 900, 0.05, 'square', 0.1),
 };
 export function sfx(k) {
   if (!on || !ac || ac.state !== 'running' || !S[k]) return;
@@ -55,17 +55,17 @@ export function sfx(k) {
   last[k] = now; S[k]();
 }
 
-// 16박 루프: 정비=장조 아르페지오, 습격=단조 빠른 박자
-const PREP = [[0, 4, 7, 12, 7, 4, 7, 11], [9, 12, 16, 12, 9, 7, 4, 7], [5, 9, 12, 17, 12, 9, 12, 9], [7, 11, 14, 19, 14, 11, 7, 2]];
-const RAID = [[0, 0, 12, 0, 3, 0, 7, 6], [0, 0, 12, 0, 8, 7, 3, 2], [-4, -4, 8, -4, 0, 3, 7, 3], [-2, -2, 10, -2, 5, 3, 2, -1]];
+// 16박 루프: 평시=장조 아르페지오, 전투=단조 빠른 박자
+const CALM = [[0, 4, 7, 12, 7, 4, 7, 11], [9, 12, 16, 12, 9, 7, 4, 7], [5, 9, 12, 17, 12, 9, 12, 9], [7, 11, 14, 19, 14, 11, 7, 2]];
+const FIGHT = [[0, 0, 12, 0, 3, 0, 7, 6], [0, 0, 12, 0, 8, 7, 3, 2], [-4, -4, 8, -4, 0, 3, 7, 3], [-2, -2, 10, -2, 5, 3, 2, -1]];
 function tune() {
   if (!on || ac.state !== 'running') { next = ac.currentTime + 0.1; return; }
   if (next < ac.currentTime - 0.5) next = ac.currentTime;
   while (next < ac.currentTime + 0.25) {
-    const raid = mode === 'raid', P = raid ? RAID : PREP, bar = P[(step >> 3) % 4], n = bar[step % 8], len = raid ? 0.15 : 0.23, f = (raid ? 220 : 262) * 2 ** (n / 12);
-    tone(f, f, len * 1.6, raid ? 'square' : 'triangle', raid ? 0.2 : 0.5, next, music);
-    if (step % 4 === 0) { const b = ((raid ? 220 : 262) * 2 ** (bar[0] / 12)) / 2; tone(b, b, len * 3, 'triangle', 0.55, next, music); }
-    if (raid && step % 2 === 0) tone(110, 40, 0.08, 'sine', 0.8, next, music);
+    const fight = mode === 'fight', P = fight ? FIGHT : CALM, bar = P[(step >> 3) % 4], n = bar[step % 8], len = fight ? 0.15 : 0.23, f = (fight ? 220 : 262) * 2 ** (n / 12);
+    tone(f, f, len * 1.6, fight ? 'square' : 'triangle', fight ? 0.2 : 0.5, next, music);
+    if (step % 4 === 0) { const b = ((fight ? 220 : 262) * 2 ** (bar[0] / 12)) / 2; tone(b, b, len * 3, 'triangle', 0.55, next, music); }
+    if (fight && step % 2 === 0) tone(110, 40, 0.08, 'sine', 0.8, next, music);
     next += len; step++;
   }
 }

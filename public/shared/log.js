@@ -1,4 +1,4 @@
-// VERSION: v1.0.0 — 2026-12-22 — 최초 작성
+// VERSION: v2.0.0 — 2026-12-27 — v2 엔진 대응(로직 변경 없음)
 // 구조화 로그. 형식: [STAGE] [TIMESTAMP] key=value ...
 // 레벨: DEBUG < INFO < WARN < ERROR < SILENT. 서버는 LOG_LEVEL 환경변수, 브라우저는 localStorage.logLevel 로 조절.
 const LEVELS = { DEBUG: 0, INFO: 1, WARN: 2, ERROR: 3, SILENT: 4 };

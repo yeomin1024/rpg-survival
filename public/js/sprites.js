@@ -1,4 +1,4 @@
-// VERSION: v1.0.0 — 2026-12-22 — 최초 작성
+// VERSION: v2.0.0 — 2026-12-27 — 입구·병사·선택권 스프라이트 추가, 상점·포탑 삭제
 // 모든 그래픽을 코드로 그리는 도트 스프라이트 공장. 외부 이미지를 쓰지 않는다.
 import { TIER_COLORS, PLAYER_COLORS } from '../shared/data.js';
 
@@ -185,48 +185,63 @@ export const chest = (big, open) => memo(`ch${big}${open}`, () => make(20, 19, (
   r(2, 10, 16, 8, c); r(2, 16, 16, 2, d); r(2, open ? 1 : 3, 2, open ? 17 : 15, g); r(16, open ? 1 : 3, 2, open ? 17 : 15, g); if (!open) r(8, 8, 4, 5, g);
 }));
 
-export const shopSprite = () => memo('shop', () => make(62, 58, (r) => {
-  r(5, 26, 52, 28, '#8a5a34'); r(5, 26, 52, 12, '#5a3424'); r(8, 28, 46, 14, '#38202a');
-  // 상인
-  r(26, 27, 11, 9, '#f6cda0'); r(25, 24, 13, 5, '#7a4ab0'); r(28, 20, 7, 5, '#7a4ab0'); r(28, 31, 2, 2, '#2a2050'); r(33, 31, 2, 2, '#2a2050'); r(27, 34, 9, 4, '#e8e0f0'); r(25, 38, 13, 5, '#5a3a90');
-  r(4, 42, 54, 5, '#c08a50'); r(4, 47, 54, 8, '#9a6a3a'); for (let i = 0; i < 5; i++) r(8 + i * 11, 48, 1, 7, '#6a4424');
-  r(10, 36, 5, 6, '#e04848'); r(11, 34, 3, 2, '#f0e0c0'); r(17, 37, 4, 5, '#4a80e0'); r(18, 35, 2, 2, '#f0e0c0'); r(42, 38, 10, 4, '#f0c040'); r(44, 36, 6, 2, '#ffe080');
-  for (let i = 0; i < 8; i++) { const c = i % 2 ? '#f4ecd8' : '#d8483c'; r(3 + i * 7, 6, 7, 14, c); r(4 + i * 7, 20, 5, 3, c); r(3 + i * 7, 16, 7, 4, shade(c, -0.18)); }
-  r(5, 3, 52, 4, '#b03428'); r(5, 23, 3, 20, '#6a4424'); r(54, 23, 3, 20, '#6a4424');
-}));
-
-// ---------- 건물 ----------
-export const buildSprite = (k, pid, lv) => memo(`b${k}${pid}${lv}`, () => {
-  const pc = PLAYER_COLORS[pid], pd = shade(pc, -0.35), st = ['', '#a59c94', '#b0aaa8', '#9fb2c4', '#b8a0cc', '#e0c070'][lv], sd = shade(st, -0.32), sl = shade(st, 0.3);
-  const plinth = (r, y, w = 20) => { const x = 12 - w / 2; r(x, y, w, 36 - y, st); r(x + w - 5, y, 5, 36 - y, sd); r(x, y, w, 2, sl); r(x - 1, 34, w + 2, 3, sd); r(x + 3, y + 5, 4, 5, pc); r(x + 3, y + 10, 2, 2, pc); };
-  if (k === 'core') return make(38, 54, (r) => {
+// ---------- 기지·입구·병사 ----------
+export const coreSprite = (pid) => memo(`core${pid}`, () => {
+  const pc = PLAYER_COLORS[pid], pd = shade(pc, -0.35), st = '#a59c94', sd = shade(st, -0.32), sl = shade(st, 0.3);
+  return make(38, 54, (r) => {
     r(3, 38, 32, 14, st); r(24, 38, 11, 14, sd); r(3, 38, 32, 2, sl); r(7, 32, 24, 7, st); r(22, 32, 9, 7, sd); r(7, 32, 24, 2, sl); r(1, 50, 36, 3, sd);
     r(14, 9, 10, 22, pc); r(12, 13, 14, 13, pc); r(16, 4, 6, 6, pc); r(20, 9, 5, 19, pd); r(15, 10, 3, 13, shade(pc, 0.55)); r(17, 5, 2, 4, '#fff'); r(16, 28, 6, 5, pd);
     r(4, 18, 2, 21, '#6a4a30'); r(32, 18, 2, 21, '#6a4a30'); r(5, 19, 5, 9, pc); r(28, 19, 5, 9, pc); r(5, 28, 2, 2, pc); r(31, 28, 2, 2, pc);
-    for (let i = 0; i < lv; i++) r(10 + i * 4, 43, 3, 4, '#ffe080');
   });
-  if (k === 'wall') return make(18, 28, (r) => { r(1, 5, 16, 22, st); r(1, 5, 16, 11, shade(st, 0.12)); r(1, 16, 16, 11, sd); r(1, 21, 16, 1, shade(sd, -0.3)); r(8, 16, 1, 5, shade(sd, -0.3)); r(4, 22, 1, 5, shade(sd, -0.3)); r(12, 22, 1, 5, shade(sd, -0.3)); r(1, 1, 4, 5, st); r(7, 1, 4, 5, st); r(13, 1, 4, 5, sd); r(5, 8, 8, 4, pc); });
-  if (k === 'arrow') return make(24, 38, (r) => { plinth(r, 16, 16); r(2, 12, 20, 6, '#8a5a34'); r(2, 16, 20, 2, '#5a3820'); for (let i = 0; i < 3; i++) r(2 + i * 8, 8, 4, 5, '#a87040'); r(4, 5, 16, 3, '#c89050'); r(11, 1, 2, 11, '#e8e0d0'); r(10, 1, 4, 2, pc); });
-  if (k === 'cannon') return make(24, 38, (r) => { plinth(r, 18, 20); r(4, 8, 16, 11, '#4a4658'); r(14, 8, 6, 11, '#322e40'); r(8, 4, 8, 6, '#5e5a70'); r(9, 3, 6, 3, '#16121e'); r(5, 10, 4, 3, '#8884a0'); r(4, 17, 16, 2, pc); });
-  if (k === 'ice') return make(24, 38, (r) => { plinth(r, 22, 16); r(9, 3, 6, 19, '#8fdcf8'); r(13, 5, 3, 17, '#4a9cd8'); r(5, 11, 4, 11, '#8fdcf8'); r(16, 9, 4, 13, '#4a9cd8'); r(10, 4, 2, 11, '#fff'); r(4, 20, 16, 3, pc); });
-  if (k === 'totem') return make(24, 38, (r) => { r(6, 6, 12, 30, '#a06a3a'); r(14, 6, 4, 30, '#744826'); r(3, 9, 18, 4, '#c88a48'); r(8, 14, 3, 3, '#fff'); r(13, 14, 3, 3, '#fff'); r(9, 15, 1, 2, '#203020'); r(14, 15, 1, 2, '#203020'); r(8, 20, 8, 3, '#5a1a20'); r(6, 26, 12, 4, pc); r(9, 1, 6, 6, '#6ad87a'); r(10, 2, 2, 2, '#d0ffd8'); r(4, 34, 16, 3, '#744826'); });
-  return make(18, 18, (r) => { r(1, 11, 16, 6, '#6a5a52'); for (let i = 0; i < 4; i++) { r(2 + i * 4, 6, 2, 8, '#dfe4ee'); r(2 + i * 4, 4, 1, 3, '#fff'); } r(1, 15, 16, 2, pc); });
 });
+
+// 필드의 입구: 던전은 테마별 돌문, 기지는 유저 색 깃발이 걸린 성문
+const GATE = [['#8d8494', '#8a4ab0'], ['#6f8a5a', '#2f7a4a'], ['#a9c0dc', '#3a7ac0'], ['#d0ac70', '#a86a20'], ['#7a5a62', '#e04a20']];
+export const dungeonGate = (theme, done) => memo(`dg${theme}${done}`, () => make(56, 56, (r) => {
+  const [st, glow] = GATE[theme], sd = shade(st, -0.32), sl = shade(st, 0.3);
+  r(4, 48, 48, 6, sd); r(6, 45, 44, 5, st); r(6, 45, 44, 1, sl);
+  r(8, 14, 10, 32, st); r(38, 14, 10, 32, sd); r(8, 14, 3, 32, sl); r(12, 6, 32, 10, st); r(16, 3, 24, 5, st); r(16, 3, 24, 1, sl); r(12, 13, 32, 3, sd);
+  for (const [x, y] of [[9, 22], [12, 32], [40, 20], [42, 34], [20, 8], [33, 9]]) r(x, y, 4, 1, shade(st, -0.45));
+  r(18, 16, 20, 30, '#180c20'); if (!done) { r(20, 19, 16, 27, shade(glow, -0.5)); r(23, 24, 10, 20, glow); r(26, 30, 4, 11, shade(glow, 0.5)); }
+  if (theme === 0) { r(24, 5, 8, 6, '#ece6d2'); r(25, 7, 2, 2, '#180c20'); r(29, 7, 2, 2, '#180c20'); r(26, 11, 4, 1, '#ece6d2'); }
+  if (theme === 1) { r(6, 12, 8, 4, '#4c9440'); r(8, 16, 2, 9, '#4c9440'); r(40, 8, 8, 6, '#4c9440'); r(44, 14, 2, 12, '#3f7a32'); }
+  if (theme === 2) { r(12, 2, 32, 4, '#f4faff'); for (const x of [19, 25, 31, 35]) r(x, 16, 2, 5 + (x % 3) * 2, '#d8f0ff'); }
+  if (theme === 3) { r(26, 4, 4, 8, '#f0c840'); r(22, 6, 12, 3, '#f0c840'); }
+  if (theme === 4) { r(8, 40, 6, 6, '#ff7030'); r(42, 38, 6, 8, '#ff7030'); r(10, 42, 2, 4, '#ffe080'); r(44, 41, 2, 5, '#ffe080'); }
+}));
+export const baseGate = (pid) => memo(`bg${pid}`, () => make(72, 62, (r) => {
+  const pc = PLAYER_COLORS[pid], pd = shade(pc, -0.3), st = '#b0a698', sd = shade(st, -0.3), sl = shade(st, 0.3);
+  r(14, 22, 44, 36, st); r(14, 40, 44, 1, sd); r(14, 49, 44, 1, sd);
+  for (const x of [2, 54]) { r(x, 14, 16, 45, st); r(x + 11, 14, 5, 45, sd); r(x, 14, 3, 45, sl); for (const a of [0, 6, 12]) r(x + a, 9, 4, 6, st); r(x + 6, 30, 3, 7, '#2a1a30'); }
+  for (let i = 0; i < 5; i++) r(19 + i * 7, 17, 4, 6, st);
+  r(24, 32, 24, 26, '#241428'); r(26, 29, 20, 4, '#241428'); r(26, 34, 9, 24, '#7a4a2a'); r(37, 34, 9, 24, '#6a3e22'); r(26, 42, 20, 2, '#c8a050'); r(26, 51, 20, 2, '#c8a050');
+  for (const x of [6, 58]) { r(x, 18, 8, 13, pc); r(x + 5, 18, 3, 13, pd); r(x, 31, 3, 2, pc); r(x + 5, 31, 3, 2, pd); }
+  r(35, 1, 2, 18, '#6a4a30'); r(37, 2, 12, 8, pc); r(45, 3, 6, 8, pd);
+}));
+
+// 병사: 갑옷 색은 등급, 투구·망토 색은 주인
+const METAL = ['', '#a8a096', '#6fb07c', '#6f9ee0', '#b07ae0', '#f0c04a'];
+const UNIT = {
+  sword: (pc, m) => ({ skin: '#f0c49a', cloth: m, boot: '#4a3a3a', trim: pc, top: (r, q) => { r(q.hx - 1, q.hy - 2, q.hw + 2, 6, m); r(q.hx - 1, q.hy + 2, 2, 5, shade(m, -0.3)); r(q.hx + q.hw - 1, q.hy + 2, 2, 5, shade(m, -0.3)); r(q.cx - 1, q.hy - 5, 3, 4, pc); if (q.dir === 2) r(q.hx, q.hy, q.hw, q.hh - 2, m); r(q.dir === 1 ? q.cx + 1 : q.cx - 9, q.by, 6, 8, pc); r(q.dir === 1 ? q.cx + 2 : q.cx - 8, q.by + 1, 4, 6, shade(pc, 0.35)); if (q.dir !== 1) { r(q.cx + 7, q.by - 5, 2, 9, '#e8ecf4'); r(q.cx + 6, q.by + 3, 4, 1, '#c8a050'); } else r(q.cx + 6, q.by + 1, 7, 2, '#e8ecf4'); } }),
+  bow: (pc, m) => ({ skin: '#f0c49a', cloth: shade(m, -0.1), boot: '#6a4a30', belt: '#6a4020', top: (r, q) => { r(q.hx - 1, q.hy - 1, q.hw + 2, 5, pc); r(q.hx + 1, q.hy - 3, q.hw - 2, 3, pc); r(q.hx - 1, q.hy + 3, 2, 6, shade(pc, -0.3)); if (q.dir === 2) r(q.hx, q.hy, q.hw, q.hh, pc); const x = q.dir === 1 ? q.cx + 7 : q.cx + 8; r(x, q.by - 4, 2, 13, '#a06a38'); r(x - 2, q.by - 5, 2, 2, '#a06a38'); r(x - 2, q.by + 8, 2, 2, '#a06a38'); r(x - 2, q.by - 3, 1, 11, '#f0ead8'); } }),
+  magic: (pc, m) => ({ skin: '#f0c49a', cloth: pc, boot: '#3a2a50', trim: m, robe: true, top: (r, q) => { r(q.hx - 2, q.hy, q.hw + 4, 2, m); r(q.hx + 1, q.hy - 3, q.hw - 2, 3, m); r(q.hx + 3, q.hy - 6, q.hw - 6, 3, m); if (q.dir === 2) r(q.hx, q.hy + 2, q.hw, q.hh - 4, '#7a5a40'); const x = q.dir === 1 ? q.cx + 7 : q.cx + 8; r(x, q.by - 4, 2, 14, '#8a5a34'); r(x - 1, q.by - 8, 4, 4, '#b080ff'); r(x, q.by - 7, 1, 1, '#fff'); } }),
+  heal: (pc, m) => ({ skin: '#f6d4b0', cloth: '#f4eee4', boot: '#8a7a6a', trim: pc, robe: true, belt: m, top: (r, q) => { r(q.hx - 1, q.hy - 2, q.hw + 2, 5, '#f4eee4'); r(q.hx - 1, q.hy + 2, 2, 8, '#d8d0c4'); r(q.hx + q.hw - 1, q.hy + 2, 2, 8, '#d8d0c4'); if (q.dir === 2) r(q.hx, q.hy, q.hw, q.hh, '#f4eee4'); r(q.cx - 1, q.hy - 1, 2, 4, pc); r(q.cx - 2, q.hy, 4, 2, pc); const x = q.dir === 1 ? q.cx + 7 : q.cx + 8; r(x, q.by - 5, 2, 15, m); r(x - 2, q.by - 3, 6, 2, m); } }),
+};
+export const unitSprite = (k, pid, t, face, fr) => {
+  const d = dirOf(face), f = (a) => human({ W: 26, H: 28, hw: 11, hh: 9, bw: 8, bh: 7, lh: 3, lw: 3, eye: '#2a2050', ...UNIT[k](PLAYER_COLORS[pid], METAL[t]) }, a, fr);
+  return memo(`u${k}${pid}${t}${d}${fr}`, () => (d === 3 ? flip(f(1)) : f(d)));
+};
 
 // ---------- 아이콘 (18x18) ----------
 const ICON = {
   gold: (r) => { r(5, 3, 8, 12, '#f4c430'); r(3, 5, 12, 8, '#f4c430'); r(12, 5, 3, 9, '#c08a18'); r(6, 4, 4, 2, '#fff0a0'); r(8, 6, 2, 6, '#a87010'); },
-  wood: (r) => { r(2, 8, 14, 5, '#a06a38'); r(2, 11, 14, 2, '#74461f'); r(4, 4, 11, 4, '#b87c46'); r(13, 9, 3, 3, '#e8c890'); r(13, 5, 2, 2, '#e8c890'); },
-  stone: (r) => { r(3, 6, 12, 8, '#a8a4b0'); r(5, 4, 7, 3, '#c8c4d0'); r(10, 8, 5, 6, '#787484'); },
-  iron: (r) => { r(5, 6, 9, 3, '#d8e0ea'); r(3, 9, 13, 5, '#9aa8ba'); r(3, 12, 13, 2, '#66748a'); },
-  crystal: (r) => { r(7, 2, 5, 14, '#c070f0'); r(5, 5, 9, 7, '#c070f0'); r(10, 4, 3, 10, '#8038b8'); r(7, 4, 2, 6, '#f4d8ff'); },
   enh: (r) => { r(4, 4, 10, 10, '#48c8b8'); r(6, 2, 6, 14, '#48c8b8'); r(10, 6, 4, 8, '#1f8a88'); r(6, 5, 3, 4, '#e0fff8'); r(8, 8, 2, 2, '#fff'); },
   hp: (r) => { r(7, 2, 4, 4, '#e8e0d0'); r(6, 1, 6, 2, '#a87040'); r(4, 6, 10, 10, '#e04050'); r(11, 7, 3, 9, '#a02038'); r(5, 7, 3, 4, '#ffb0b0'); },
   mp: (r) => { r(7, 2, 4, 4, '#e8e0d0'); r(6, 1, 6, 2, '#a87040'); r(4, 6, 10, 10, '#4080f0'); r(11, 7, 3, 9, '#2050b0'); r(5, 7, 3, 4, '#b8d8ff'); },
   recall: (r) => { r(4, 3, 10, 12, '#6ad0f0'); r(6, 5, 6, 8, '#2060a0'); r(8, 7, 2, 4, '#fff'); r(3, 14, 12, 2, '#8890a8'); },
   bag: (r) => { r(3, 6, 12, 10, '#a06a38'); r(5, 3, 8, 4, '#c08a50'); r(4, 7, 10, 2, '#74461f'); r(8, 9, 3, 3, '#f0c040'); },
-  hammer: (r) => { r(8, 6, 3, 11, '#a06a38'); r(3, 2, 12, 5, '#a8b0c0'); r(3, 5, 12, 2, '#6a7288'); },
   map: (r) => { r(2, 3, 14, 12, '#ead8a8'); r(6, 3, 1, 12, '#c8a870'); r(11, 3, 1, 12, '#c8a870'); r(4, 9, 3, 1, '#d04030'); r(8, 7, 3, 1, '#d04030'); r(12, 5, 2, 2, '#d04030'); },
+  army: (r) => { r(3, 6, 12, 9, '#a8b0c0'); r(5, 3, 8, 4, '#a8b0c0'); r(8, 1, 3, 4, '#e2483d'); r(5, 8, 8, 2, '#2a1a30'); r(8, 8, 2, 6, '#2a1a30'); r(11, 5, 3, 9, '#788094'); },
   hand: (r) => { r(5, 7, 9, 9, '#f6cda0'); r(5, 3, 2, 6, '#f6cda0'); r(8, 2, 2, 6, '#f6cda0'); r(11, 3, 2, 6, '#f6cda0'); r(3, 9, 3, 3, '#f6cda0'); r(5, 14, 9, 2, '#c08a60'); },
   warrior0: (r) => { r(3, 8, 12, 3, '#e8ecf4'); r(3, 3, 3, 6, '#ff9050'); r(4, 2, 9, 2, '#ff9050'); r(12, 10, 3, 5, '#ff9050'); r(6, 14, 8, 2, '#ff9050'); },
   warrior1: (r) => { r(8, 4, 6, 10, '#e8ecf4'); r(14, 7, 3, 4, '#e8ecf4'); r(1, 5, 5, 2, '#ffd060'); r(1, 8, 6, 2, '#ffd060'); r(1, 11, 5, 2, '#ffd060'); },
@@ -240,8 +255,11 @@ const ICON = {
 };
 export const icon = (k) => memo(`i${k}`, () => {
   if (ICON[k]) return make(18, 18, ICON[k]);
-  const fit = (s) => { const c = document.createElement('canvas'); c.width = c.height = 18; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; const m = Math.min(1, 18 / Math.max(s.width, s.height)); x.drawImage(s, 9 - (s.width * m) / 2, 9 - (s.height * m) / 2, s.width * m, s.height * m); return c; };
-  return fit(buildSprite(k, 1, 1));
+  if (k.startsWith('tk')) return make(18, 18, (r) => {             // 병사 선택권: 등급 색 문장이 찍힌 두루마리
+    const c = METAL[+k[2]], d = shade(c, -0.35);
+    r(3, 3, 12, 12, '#f4e6c0'); r(2, 2, 14, 3, '#d8b878'); r(2, 13, 14, 3, '#d8b878'); r(6, 6, 6, 5, c); r(7, 11, 4, 1, c); r(8, 12, 2, 1, d); r(9, 6, 3, 5, d); r(8, 7, 2, 3, '#fff');
+  });
+  return make(18, 18, ICON.bag);
 });
 export const gearIcon = (s, c, t) => memo(`gi${s}${c}${t}`, () => {
   if (s === 'a') return make(18, 18, (r) => { const m = ['', '#c8b08a', '#a06a3a', '#9aa8ba', '#4fa080', '#f0c850'][t], d = shade(m, -0.3); r(4, 3, 10, 13, m); r(1, 3, 4, 6, m); r(13, 3, 4, 6, d); r(11, 5, 3, 11, d); r(7, 2, 4, 3, '#3a2430'); r(5, 11, 8, 2, TIER_COLORS[t]); r(6, 6, 2, 3, shade(m, 0.4)); });

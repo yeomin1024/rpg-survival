@@ -1,139 +1,169 @@
-// VERSION: v1.0.0 — 2026-12-22 — 최초 작성
+// VERSION: v2.0.0 — 2026-12-27 — 구역·병사·전투력 규칙 검증으로 재작성
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
-import { generateMap, idx, solidAt } from '../public/shared/map.js';
-import { TILE, mobHp, RULES, CORE_COST } from '../public/shared/data.js';
+import { generateZone, idx, solidAt, solidObj } from '../public/shared/map.js';
+import { TILE, MAP_N, mobHp, fieldStr, dungeonStr, needPower, RULES, UNIT_KEYS, UNITS, weaponPower, unitPower } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 
 const mk = (cls = ['warrior', 'mage', 'archer', 'warrior'], seed = 5) => new Game(cls.map((c, i) => ({ name: `P${i}`, cls: c, bot: false })), { seed });
-const put = (e, tx, ty) => { e.x = tx * TILE + 8; e.y = ty * TILE + 8; };
+const DUNGEONS = RULES.dungeons.reduce((a, b) => a + b);
 const run = (g, sec) => { for (let i = 0; i < sec * 30; i++) { g.step(); g.flushEvents(); } };
-const base = (g, p, r) => { const q = g.map.ruins[r]; put(p, q.cx, q.cy + 1); assert.ok(g.cmd(p.id, { c: 'build', k: 'core', x: q.cx, y: q.cy })); return g.core(p.id); };
-const quiet = (g) => { g.mobs = []; g.spawnWild = () => null; return g; };
+const quiet = (g) => { g.mobs = []; g.spawnField = () => null; return g; };
+const at = (p, q) => { p.x = q.x; p.y = q.y; };
+const enter = (g, p, gate) => { g.moveTo(p, 0, gate.x, gate.y + 10); assert.ok(g.cmd(p.id, { c: 'enter', id: gate.id })); assert.equal(p.z, gate.zone); };
+const home = (g, p) => enter(g, p, g.base(p.id));
 
-test('맵: 60개 시드에서 결정적이고 모든 주요 지점이 연결된다', () => {
-  assert.deepEqual(generateMap(9).o, generateMap(9).o);
-  const shapes = new Set();
-  for (let s = 0; s < 60; s++) {
-    const m = generateMap(s * 101);
-    for (const p of m.spawns) assert.ok(m.reach[idx(p.x, p.y)], `spawn seed ${s}`);
-    for (const p of m.shops) assert.ok(m.reach[idx(p.x, p.y + 2)], `shop seed ${s}`);
-    for (const r of m.ruins) assert.ok(m.reach[idx(r.cx, r.cy)] && !solidAt(m, r.cx, r.cy), `ruin seed ${s}`);
-    for (const c of m.crates) assert.ok(m.reach[idx(c.x, c.y)], `crate seed ${s}`);
-    assert.ok(m.crates.length >= 40);
-    shapes.add(m.o.join(''));
+test('필드: 지형이 없고 던전·기지는 입구로만 존재한다', () => {
+  for (let s = 0; s < 20; s++) {
+    const g = mk(undefined, s * 31), f = g.zones.get(0).map;
+    for (let y = 2; y < MAP_N - 2; y++) for (let x = 2; x < MAP_N - 2; x++) assert.ok(!solidAt(f, x, y), `seed ${s} ${x},${y}`);
+    assert.equal(f.crates.length, 0);
+    assert.equal(g.gates.filter((q) => q.k === 'base').length, 4); assert.equal(g.gates.filter((q) => q.k === 'dungeon').length, DUNGEONS);
+    for (const a of g.gates) for (const b of g.gates) if (a !== b) assert.ok(Math.hypot(a.tx - b.tx, a.ty - b.ty) >= RULES.gateGap);
   }
-  assert.equal(shapes.size, 60, '벽 배치가 시드마다 달라야 한다');
+  const pos = (s) => mk(undefined, s).gates.filter((q) => q.k === 'dungeon').map((q) => `${q.tx},${q.ty}`).join();
+  assert.notEqual(pos(1), pos(2)); assert.equal(pos(1), pos(1));
 });
 
-test('시작: 무기 1개·방어구 1개, 레벨 1, 직업별 능력치가 다르다', () => {
+test('던전·기지 내부: 결정적으로 생성되고 상자·몬스터·우두머리·코어까지 길이 이어진다', () => {
+  const shapes = new Set();
+  for (let s = 0; s < 40; s++) {
+    for (let grade = 1; grade <= 5; grade++) {
+      const d = { k: 'dungeon', seed: s * 97 + grade, theme: s % 5, grade }, m = generateZone(d);
+      assert.deepEqual(generateZone(d).o, m.o);
+      for (const q of [m.boss, ...m.spots, ...m.crates]) assert.ok(m.reach[idx(q.x, q.y)], `seed ${s} grade ${grade}`);
+      assert.ok(m.crates.length > 0 && m.o.some(solidObj)); shapes.add(m.o.join(''));
+    }
+    const b = generateZone({ k: 'base', seed: s * 53 }); assert.ok(b.reach[idx(b.core.x, b.core.y)], `base ${s}`);
+  }
+  assert.equal(shapes.size, 200, '벽 배치가 매번 달라야 한다');
+});
+
+test('시작: 무기 1개·방어구 1개, 레벨 없음, 전투력 = 무기 + 병사', () => {
   const g = mk();
-  for (const p of g.players) { assert.ok(p.w && p.a); assert.equal(p.gear.length, 0); assert.equal(p.lv, 1); assert.equal(p.w.c, p.cls); }
-  const [w, m, a] = g.players;
-  assert.ok(w.st.hp > a.st.hp && a.st.hp > m.st.hp && m.st.atk > w.st.atk && a.st.spd > w.st.spd);
+  for (const p of g.players) {
+    assert.ok(p.w && p.a); assert.equal(p.gear.length, 0); assert.equal(p.lv, undefined); assert.equal(g.power(p), weaponPower(p.w));
+    const u = g.addUnit(p, 'bow', 2); assert.equal(g.power(p), weaponPower(p.w) + unitPower(u));
+    const before = g.power(p); p.a = g.makeGear('a', 5); g.calc(p); assert.equal(g.power(p), before, '방어구는 전투력에 들어가지 않는다');
+    p.w = g.makeGear('w', 3, p.cls); g.calc(p); assert.ok(g.power(p) > before);
+  }
 });
 
-test('사망: 거점이 있으면 부활, 없으면 게임 오버, 마지막 1명이 승리', () => {
+test('던전: 입장 → 우두머리 처치 시 무기·병사 선택권 확정 → 비우면 입구가 다른 곳에 새로 열린다', () => {
+  const g = mk(), p = g.players[0], gate = g.gates.find((q) => q.k === 'dungeon'); p.inv = 1e9;
+  p.z = 0; p.x = gate.x + 200; p.y = gate.y; assert.equal(g.cmd(0, { c: 'enter', id: gate.id }), false, '멀면 입장 불가');
+  enter(g, p, gate);
+  const e = g.snapshot(1, true).E.find((q) => q.id === gate.id); assert.ok(e.need > 0 && e.mobs > 0 && e.crates > 0); assert.deepEqual(e.in, [0], '입구 정보에 안에 있는 유저가 보인다');
+  g.damage(g.mobs.find((m) => m.z === gate.zone && m.chief), 1e7, 0);
+  assert.ok(g.drops.some((d) => d.g?.s === 'w')); assert.ok(g.drops.some((d) => /^tk/.test(d.k))); assert.equal(p.cleared, 1);
+  at(p, g.startOf(p.z)); assert.ok(g.cmd(0, { c: 'exit' })); assert.equal(p.z, 0);
+  run(g, 9); assert.ok(!g.gates.includes(gate)); assert.equal(g.gates.filter((q) => q.k === 'dungeon').length, DUNGEONS); assert.ok(!g.zones.has(gate.zone));
+});
+
+test('병사: 선택권으로 병과 선택, 동행·배치·승급·합성', () => {
+  const g = quiet(mk()), p = g.players[0]; p.gold = 9999; p.items = { tk1: 16, tk2: 2 };
+  UNIT_KEYS.forEach((k) => assert.ok(g.cmd(0, { c: 'recruit', tier: 1, k }))); assert.equal(p.items.tk1, 12); assert.deepEqual(p.army.map((u) => u.k), UNIT_KEYS);
+  assert.equal(g.cmd(0, { c: 'recruit', tier: 3, k: 'bow' }), false, '없는 선택권');
+  assert.ok(g.cmd(0, { c: 'tfuse', tier: 2 })); assert.equal(p.items.tk3, 1);
+  assert.ok(g.cmd(0, { c: 'recruit', tier: 1, k: 'sword' })); assert.ok(g.cmd(0, { c: 'merge', id: p.army[0].id })); assert.equal(p.army.length, 4); assert.ok(p.army.some((u) => u.k === 'sword' && u.t === 2));
+  const u = p.army[0]; assert.ok(g.cmd(0, { c: 'guard', id: u.id })); assert.equal(u.z, g.base(0).zone); assert.equal(g.squad(p).length, 3); assert.equal(g.guards(p).length, 1);
+  assert.equal(g.cmd(0, { c: 'guard', id: u.id, x: 3, y: 3 }), false, '기지 밖에서는 자리 지정 불가');
+  home(g, p); const c = g.zones.get(p.z).map.core; assert.equal(g.cmd(0, { c: 'guard', id: u.id, x: c.x, y: c.y }), false, '코어 위 불가'); assert.equal(g.cmd(0, { c: 'guard', id: u.id, x: 0, y: 0 }), false, '벽 위 불가');
+  assert.ok(g.cmd(0, { c: 'guard', id: u.id, x: c.x, y: c.y + 1 })); run(g, 4); assert.ok(Math.hypot(u.x - c.x * TILE - 8, u.y - (c.y + 1) * TILE - 8) < 12);
+  assert.ok(g.cmd(0, { c: 'follow', id: u.id }));
+  while (p.items.tk1 && g.cmd(0, { c: 'recruit', tier: 1, k: 'bow' })); assert.equal(g.squad(p).length, RULES.maxSquad); assert.equal(g.guards(p).length, RULES.maxGuard); assert.ok(p.items.tk1, '정원을 넘으면 선택권은 소모되지 않는다');
+  const seen = new Set(p.army.filter((q) => q.guard).map((q) => `${q.guard.x},${q.guard.y}`)); assert.equal(seen.size, RULES.maxGuard, '같은 칸에 겹치지 않는다');
+});
+
+test('병사 전투: 네 병과가 제 역할을 하고, 쓰러지면 일정 시간 뒤 복귀한다', () => {
+  for (const k of UNIT_KEYS) {
+    const g = quiet(mk()), p = g.players[0], u = g.addUnit(p, k, 3), m = g.addMob('orc', p.x + 40, p.y, 0, 1); m.hp = m.mhp = 9999; p.hp = 50; m.stun = 99;
+    run(g, 5);
+    if (k === 'heal') { assert.ok(p.hp > 90, '치유'); assert.equal(m.hp, 9999); } else assert.ok(m.hp < 9999, k);
+    g.damage(u, 1e6, -1); assert.ok(u.down > 0); assert.equal(g.force(p), weaponPower(p.w)); run(g, RULES.unitDown + 1); assert.ok(u.down <= 0 && u.hp > 0);
+  }
+  assert.ok(UNITS.sword.hp > UNITS.bow.hp);
+});
+
+test('성장 구간: 시간이 지나도 몬스터 세기는 그대로, 중앙일수록 강하고 등급별 입구 수가 유지된다', () => {
+  assert.ok(fieldStr(0) > fieldStr(15) && fieldStr(15) > fieldStr(33)); assert.equal(fieldStr(40), 1);
+  for (let k = 1; k < 5; k++) assert.ok(needPower(dungeonStr(k + 1)) > needPower(dungeonStr(k)));
+  const g = mk(); for (const p of g.players) p.inv = 1e9; const count = () => RULES.dungeons.map((_, i) => g.gates.filter((q) => q.grade === i + 1).length);
+  assert.deepEqual(count(), [...RULES.dungeons]); run(g, 200); assert.deepEqual(count(), [...RULES.dungeons]);
+  for (const m of g.mobs.filter((q) => q.z === 0)) { assert.equal(m.s, fieldStr(g.centerDist(m.hx, m.hy))); assert.equal(m.mhp, mobHp(m.k, m.s)); }
+  for (let i = 0; i < 4; i++) assert.equal(g.base(i).core.hp, RULES.coreHp, '몬스터는 기지를 공격하지 않는다');
+});
+
+test('기지 방어: 배치 병사가 침입한 유저를 공격한다', () => {
+  const g = quiet(mk()), [a, b] = g.players; g.time = 200; for (let i = 0; i < 6; i++) g.setGuard(b, g.addUnit(b, i % 2 ? 'sword' : 'bow', 2));
+  enter(g, a, g.base(1)); const c = g.base(1).core; a.x = c.x; a.y = c.y + 30; a.inv = 0; const hp = a.hp; run(g, 3); assert.ok(a.hp < hp || a.state !== 'alive');
+});
+
+test('사망: 기지가 있으면 부활, 없으면 게임 오버, 마지막 1명이 승리', () => {
   const g = quiet(mk()), [a, b, c, d] = g.players;
-  base(g, a, 0);
-  g.damage(a, 1e6, -1); assert.equal(a.state, 'dead');
-  run(g, 7); assert.equal(a.state, 'alive'); assert.equal(a.hp, a.st.hp);
+  g.damage(a, 1e6, -1); assert.equal(a.state, 'dead'); run(g, 9); assert.equal(a.state, 'alive'); assert.equal(a.z, g.base(0).zone);
+  g.time = 200; for (const q of [b, c, d]) { g.damage(g.base(q.id).core, 1e7, 0); assert.equal(g.base(q.id), null); }
   g.damage(b, 1e6, -1); assert.equal(b.state, 'out'); assert.equal(g.over, null);
-  g.damage(c, 1e6, -1); g.damage(d, 1e6, -1);
-  assert.equal(g.over.winner, a.id); assert.equal(a.rank, 1);
+  g.damage(c, 1e6, -1); g.damage(d, 1e6, -1); assert.equal(g.over.winner, a.id); assert.equal(a.rank, 1);
 });
 
-test('부활 대기 중 거점이 부서지면 게임 오버', () => {
-  const g = quiet(mk()), a = g.players[0], c = base(g, a, 0);
-  g.damage(a, 1e6, -1); g.damage(c, 1e6, -1); run(g, 7);
-  assert.equal(a.state, 'out');
+test('부활 대기 중 기지가 함락되면 게임 오버', () => {
+  const g = quiet(mk()), a = g.players[0]; g.damage(a, 1e6, -1); g.damage(g.base(0).core, 1e7, 1); run(g, 9); assert.equal(a.state, 'out');
 });
 
-test('유저 대전: 보호 시간에는 피해 없음, 승리하면 패자의 소지품을 주울 수 있다', () => {
+test('유저 대전: 시작 보호 시간, 승리하면 패자의 소지품을 줍는다', () => {
   const g = quiet(mk()), [a, b] = g.players;
-  base(g, b, 0); put(a, 20, 56); put(b, 21, 56); g.map.o.fill(0); g.map.g.fill(0);
-  assert.equal(g.hostile(a.id, b), false);
-  g.wave = 2; assert.equal(g.hostile(a.id, b), true);
-  b.items = { iron: 9, arrow: 1 }; b.gear = [g.makeGear('a', 3)]; b.gold = 100;
-  const before = a.items.iron || 0;
-  g.damage(b, 1e6, a.id); assert.equal(a.pk, 1); assert.deepEqual(b.items, {}); assert.equal(b.gear.length, 0); assert.ok(b.w, '거점이 있으면 착용 장비는 유지');
-  run(g, 0.5); for (const q of [...g.drops]) { a.x = q.x; a.y = q.y; g.step(); }
-  assert.equal(a.items.iron, before + 9); assert.equal(a.gear.length, 1); assert.equal(a.items.arrow, 1);
+  assert.equal(g.hostile(a.id, b), false); g.moveTo(a, 0, g.base(1).x, g.base(1).y + 10); assert.equal(g.cmd(0, { c: 'enter', id: g.base(1).id }), false);
+  g.time = 200; assert.equal(g.hostile(a.id, b), true);
+  b.items = { enh: 9, tk3: 1 }; b.gear = [g.makeGear('a', 3)]; b.gold = 100;
+  g.damage(b, 1e6, a.id); assert.equal(a.pk, 1); assert.deepEqual(b.items, {}); assert.equal(b.gear.length, 0); assert.ok(b.w, '기지가 있으면 착용 장비는 유지');
+  run(g, 0.5); for (const q of [...g.drops]) { at(a, q); g.step(); }
+  assert.equal(a.items.enh, 9); assert.equal(a.items.tk3, 1); assert.equal(a.gear.length, 1);
 });
 
-test('거점 파괴: 부속 건물이 함께 무너지고 재건에는 재료가 든다', () => {
-  const g = quiet(mk()), [a, b] = g.players, c = base(g, b, 0);
-  b.items.arrow = 1; let ok = false;
-  for (let y = -3; y <= 3 && !ok; y++) for (let x = -3; x <= 3 && !ok; x++) ok = g.cmd(b.id, { c: 'build', k: 'arrow', x: c.tx + x, y: c.ty + y });
-  assert.ok(ok); assert.equal(g.builds.length, 2);
-  g.wave = 2; g.damage(c, 1e6, a.id);
-  assert.equal(g.builds.length, 0); assert.equal(g.bgrid.size, 0); assert.ok(g.drops.length);
-  assert.equal(g.cmd(b.id, { c: 'build', k: 'core', x: c.tx, y: c.ty }), false);
-  Object.assign(b.items, CORE_COST); assert.ok(g.cmd(b.id, { c: 'build', k: 'core', x: c.tx, y: c.ty })); assert.equal(b.items.wood, undefined);
+test('기지 함락: 안의 유저는 밖으로, 배치 병사는 선택권으로 빼앗기고 재건에는 골드가 든다', () => {
+  const g = quiet(mk()), [a, b] = g.players; g.time = 200;
+  for (let i = 0; i < 3; i++) g.setGuard(b, g.addUnit(b, 'sword', 2)); g.addUnit(b, 'bow', 1);
+  const gate = g.base(1); enter(g, a, gate); g.damage(gate.core, 1e7, a.id);
+  assert.equal(a.z, 0); assert.equal(g.base(1), null); assert.equal(b.army.length, 1); assert.equal(g.drops.filter((d) => d.k === 'tk2').length, 3); run(g, 1);
+  b.z = 0; b.x = 600; b.y = 640; b.gold = 10; assert.equal(g.cmd(1, { c: 'camp' }), false); b.gold = RULES.campCost;
+  for (let i = 0; i < 40 && !g.base(1); i++) { b.x = 300 + i * 20; g.cmd(1, { c: 'camp' }); } assert.ok(g.base(1)); assert.equal(b.gold, 0);
 });
 
-test('합성·강화·제작·분해', () => {
-  const g = quiet(mk()), p = g.players[0];
-  p.gold = 9999; p.items = { enh: 99, wood: 4, stone: 2 };
-  p.gear = [g.makeGear('w', 1, 'mage'), g.makeGear('a', 2)];
-  const atk = p.st.atk;
+test('합성·강화·분해', () => {
+  const g = quiet(mk()), p = g.players[0]; p.gold = 9999; p.items = { enh: 99 }; p.gear = [g.makeGear('w', 1, 'mage'), g.makeGear('a', 2)];
+  const pw = g.power(p);
   assert.equal(g.cmd(0, { c: 'fuse', a: p.w.id, b: p.gear[1].id }), false, '종류가 다르면 실패');
-  assert.ok(g.cmd(0, { c: 'fuse', a: p.w.id, b: p.gear[0].id })); assert.equal(p.w.t, 2); assert.equal(p.w.c, 'warrior'); assert.ok(p.st.atk > atk);
+  assert.ok(g.cmd(0, { c: 'fuse', a: p.w.id, b: p.gear[0].id })); assert.equal(p.w.t, 2); assert.equal(p.w.c, 'warrior'); assert.ok(g.power(p) > pw);
   for (let i = 0; i < 3; i++) assert.ok(g.cmd(0, { c: 'enh', id: p.w.id })); assert.equal(p.w.p, 3);
-  assert.ok(g.cmd(0, { c: 'craft', k: 'wall' })); assert.equal(p.items.wall, 3); assert.equal(g.cmd(0, { c: 'craft', k: 'wall' }), false);
   assert.ok(g.cmd(0, { c: 'dis', id: p.gear[0].id })); assert.equal(p.gear.length, 0);
 });
 
-test('웨이브: 정비→습격→정비, 모든 몬스터 레벨 상승, 상자 보급', () => {
-  const g = mk(), a = g.players[0];
-  for (const p of g.players) { p.inv = 1e9; }
-  g.opened.add(0); g.left = 0.01; g.step(); assert.equal(g.phase, 'raid');
-  run(g, 10); assert.ok(g.mobs.some((m) => m.raid));
-  g.left = 0.01; g.step();
-  assert.equal(g.wave, 2); assert.equal(g.phase, 'prep'); assert.equal(g.opened.size, 0);
-  assert.ok(g.mobs.length && g.mobs.every((m) => m.lv === 2 && m.mhp === mobHp(m.k, 2)));
-  assert.ok(mobHp('orc', 5) > mobHp('orc', 4)); assert.equal(a.state, 'alive');
-});
-
-test('방벽: 적은 막고 주인은 통과, 포탑은 범위 안 적을 공격', () => {
-  const g = quiet(mk()), a = g.players[0], c = base(g, a, 4);
-  g.map.o.fill(0); a.items = { wall: 1, arrow: 1 };
-  assert.ok(g.cmd(0, { c: 'build', k: 'wall', x: c.tx + 2, y: c.ty })); assert.ok(g.cmd(0, { c: 'build', k: 'arrow', x: c.tx - 2, y: c.ty }));
-  assert.equal(g.solidFor(-1)(c.tx + 2, c.ty), true); assert.equal(g.solidFor(0)(c.tx + 2, c.ty), false);
-  const m = g.addMob('orc', c.x + 60, c.y); a.x += 2000; run(g, 2); assert.ok(m.hp < m.mhp);
-});
-
-test('상점: 거리 검증과 구매·판매', () => {
-  const g = quiet(mk()), p = g.players[0]; p.gold = 500;
-  assert.equal(g.cmd(0, { c: 'buy', k: 'hp', n: 1 }), false, '멀면 구매 불가');
-  const s = g.map.shops[0]; put(p, s.x, s.y + 2);
-  assert.ok(g.cmd(0, { c: 'buy', k: 'arrow', n: 1 })); assert.equal(p.gold, 370); assert.ok(g.cmd(0, { c: 'sell', k: 'arrow', n: 1 })); assert.equal(p.gold, 410);
-});
-
 test('조작된 명령은 거부되고 상태가 깨지지 않는다', () => {
-  const g = quiet(mk()), p = g.players[0], s = g.map.shops[0]; put(p, s.x, s.y + 2); p.gold = 1000;
-  const bad = [null, 1, {}, { c: '__proto__' }, { c: 'constructor' }, { c: 'buy', k: 'constructor' }, { c: 'sell', k: '__proto__', n: 1 }, { c: 'sell', k: 'hp', n: 50 }, { c: 'build', k: 'toString', x: 1, y: 1 }, { c: 'build', k: 'core', x: 1.5, y: NaN }, { c: 'build', k: 'core', x: -5, y: 9e9 }, { c: 'fuse', a: p.w.id, b: p.w.id }, { c: 'skill', i: 'x' }, { c: 'skill', i: 99 }, { c: 'pot', k: 'wood' }];
+  const g = quiet(mk()), p = g.players[0]; p.gold = 1000; p.items = { tk1: 1 }; const u = g.addUnit(p, 'bow', 1);
+  const bad = [null, 1, {}, { c: '__proto__' }, { c: 'constructor' }, { c: 'recruit', tier: 1, k: 'constructor' }, { c: 'recruit', tier: '1', k: 'bow' }, { c: 'recruit', tier: NaN, k: 'bow' }, { c: 'tfuse', tier: 1 }, { c: 'tfuse', tier: -1 }, { c: 'guard', id: u.id, x: 1.5, y: NaN }, { c: 'guard', id: 'x' }, { c: 'merge', id: u.id }, { c: 'follow', id: u.id }, { c: 'enter', id: '__proto__' }, { c: 'exit' }, { c: 'camp' }, { c: 'fuse', a: p.w.id, b: p.w.id }, { c: 'skill', i: 'x' }, { c: 'skill', i: 99 }, { c: 'pot', k: 'tk1' }, { c: 'buy', k: 'hp', n: 1 }, { c: 'build', k: 'core' }];
   for (const m of bad) assert.equal(g.cmd(0, m), false, JSON.stringify(m));
-  g.cmd(0, { c: 'buy', k: 'hp', n: -5 }); assert.ok(p.gold < 1000 && p.items.hp >= 2);
-  g.setInput(0, { mx: NaN, my: 1e9, aim: 'a', atk: 1 }); run(g, 1); assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y));
+  home(g, p); for (const [x, y] of [[-5, 9e9], ['3', 3], [null, 4], [2.5, 3]]) assert.equal(g.cmd(0, { c: 'guard', id: u.id, x, y }), false);
+  assert.equal(p.gold, 1000); g.setInput(0, { mx: NaN, my: 1e9, aim: 'a', atk: 1 }); run(g, 1); assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y));
 });
 
-test('기술: 모든 직업의 기술 3종이 피해 또는 효과를 낸다', () => {
+test('기술: 무기 등급으로 열리고 직업별 3종이 모두 효과를 낸다', () => {
   for (const cls of ['warrior', 'mage', 'archer']) for (let i = 0; i < 3; i++) {
-    const g = quiet(mk([cls, 'mage', 'mage', 'mage'])), p = g.players[0]; g.map.o.fill(0); g.map.g.fill(0);
-    p.lv = 10; g.calc(p); p.mp = p.st.mp; const m = g.addMob('orc', p.x + 25, p.y); m.hp = m.mhp = 5000;
+    const g = quiet(mk([cls, 'mage', 'mage', 'mage'])), p = g.players[0];
+    if (i) assert.equal(g.cmd(0, { c: 'skill', i }), false, '무기 등급 부족');
+    p.w = g.makeGear('w', 3, cls); g.calc(p); p.mp = p.st.mp; const m = g.addMob('orc', p.x + 25, p.y, 0, 1); m.hp = m.mhp = 5000;
     p.inp.aim = 0; assert.ok(g.cmd(0, { c: 'skill', i }), `${cls}${i}`); assert.equal(g.cmd(0, { c: 'skill', i }), false, '재사용 대기');
     const x = p.x; run(g, 1.5);
     if (cls === 'warrior' && i === 2) assert.ok(p.buff > 0); else if (cls === 'archer' && i === 1) assert.ok(Math.abs(p.x - x) > 40); else assert.ok(m.hp < 5000, `${cls}${i} 피해`);
   }
 });
 
-test('AI 4인 자동 대전 6분: 예외 없음, 전원 거점 설치, 수치 정상', () => {
-  const g = new Game(['warrior', 'mage', 'archer', 'mage'].map((cls, i) => ({ name: `B${i}`, cls, bot: true })), { seed: 77 }), had = new Set();
-  for (let i = 0; i < 360 * 30 && !g.over; i++) { g.step(); g.flushEvents(); for (const b of g.builds) if (b.k === 'core') had.add(b.own); }
-  assert.equal(had.size, 4);
-  for (const p of g.players) { assert.ok(Number.isFinite(p.x + p.y + p.hp + p.mp + p.gold) && p.gold >= 0); assert.ok(Object.values(p.items).every((n) => Number.isInteger(n) && n > 0)); assert.ok(p.gear.length <= RULES.maxGear + 1); }
-  assert.ok(g.players.some((p) => p.lv >= 4));
+test('AI 4인 자동 대전 6분: 예외 없음, 던전 정복·병사 운용, 수치 정상', () => {
+  const g = new Game(['warrior', 'mage', 'archer', 'mage'].map((cls, i) => ({ name: `B${i}`, cls, bot: true })), { seed: 77 }); let guards = 0;
+  for (let i = 0; i < 360 * 30 && !g.over; i++) { g.step(); g.flushEvents(); if (i % 300 === 0) guards = Math.max(guards, ...g.players.map((p) => g.guards(p).length)); }
+  assert.ok(guards >= 3); assert.ok(g.players.filter((p) => p.cleared > 0).length >= 2);
+  for (const p of g.players) { assert.ok(Number.isFinite(p.x + p.y + p.hp + p.mp + p.gold) && p.gold >= 0); assert.ok(Object.values(p.items).every((n) => Number.isInteger(n) && n > 0)); assert.ok(p.gear.length <= RULES.maxGear + 1); assert.ok(g.squad(p).length <= RULES.maxSquad && g.guards(p).length <= RULES.maxGuard); }
+  assert.ok(g.zones.size <= DUNGEONS + 5 && g.fields.size < 900, `누수 ${g.zones.size}/${g.fields.size}`);
 });
