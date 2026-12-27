@@ -1,4 +1,4 @@
-// VERSION: v2.0.0 — 2026-12-27 — 던전 공략·병사 운용·기지 공격 AI로 재작성
+// VERSION: v2.1.0 — 2026-12-27 — 무쌍난무 사용
 // AI 유저. 사람과 똑같은 입력과 명령(cmd)만 사용한다.
 import { TILE, CLASSES, RULES, UNITS, enhCost, fuseCost, gearScore, needPower, dungeonStr, armyPower } from './data.js';
 
@@ -92,6 +92,7 @@ function drive(g, p, b, D) {
     const C = CLASSES[p.cls], d = dist(p, f) - g.rad(f), see = g.los(p, f), a = Math.atan2(f.y - p.y, f.x - p.x);
     if (!see || d > C.range * 0.85) toward(f);
     else if (!C.melee && d < 60 && !f.isCore) { const s = (b.side ||= g.R() < 0.5 ? 0.9 : -0.9); inp.mx = Math.cos(a + Math.PI + s); inp.my = Math.sin(a + Math.PI + s); if (g.R() < 0.01) b.side = -s; }
+    if (p.mu >= 100 && d < 60) g.cmd(p.id, { c: 'musou' });
     if (see && d < C.range) {
       inp.atk = true; inp.aim = a + (g.R() - 0.5) * 2 * D.err;
       if (g.R() < 0.03) { p.inp = inp; const i = Math.floor(g.R() * 3), s = C.skills[i]; if (p.w && p.w.t >= s.t && p.mp >= s.mp && !(p.cls === 'archer' && i === 1 && d > 40)) g.cmd(p.id, { c: 'skill', i }); }

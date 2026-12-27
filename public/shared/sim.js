@@ -1,8 +1,8 @@
-// VERSION: v2.0.0 — 2026-12-27 — 구역(필드/던전/기지) 구조, 병사, 전투력 기반으로 재작성. 레벨·상점·포탑·웨이브 삭제
+// VERSION: v2.1.0 — 2026-12-27 — 무쌍 전투: 무리 생성, 3연격, 띄우기, 무쌍난무, 격파 보상, 잠든 몬스터 최적화
 // 권위 있는 게임 시뮬레이션. DOM/네트워크를 모르며 서버와 브라우저(솔로)에서 똑같이 돈다.
 import {
   TILE, MAP_N as N, TICK, RULES, CLASSES, WEAPON_ATK, ARMOR_DEF, ARMOR_HP, OPTIONS, ITEMS, UNITS, UNIT_KEYS, UNIT_MUL, THEMES, TIERS,
-  plusMul, enhCost, enhChance, fuseCost, dismantle, weaponPower, armyPower, MOBS, mobHp, mobAtk, needPower, dungeonStr, fieldStr, gearName, josa,
+  plusMul, enhCost, enhChance, fuseCost, dismantle, weaponPower, armyPower, MOBS, mobHp, mobAtk, needPower, dungeonStr, fieldStr, gearName, josa, RANK, BUFFS, MUSOU,
 } from './data.js';
 import { generateZone, rng, idx, inMap, solidAt, solidObj, moveBox } from './map.js';
 import { think } from './bot.js';
@@ -29,7 +29,7 @@ export class Game {
     const c = 14, f = N - 15, at = [[c, c], [f, f], [f, c], [c, f]];
     slots.slice(0, RULES.maxPlayers).forEach((s, i) => this.addPlayer(i, s, at[i]));
     this.fillDungeons();
-    for (let i = 0; i < RULES.fieldMobs; i++) this.spawnField();
+    for (let i = 0; i < 60 && this.fieldCount() < RULES.fieldMobs; i++) this.spawnField();
     log.info('MATCH', { event: 'start', players: this.players.length, dungeons: this.gates.filter((q) => q.k === 'dungeon').map((q) => q.grade).join('/'), safeSeconds: RULES.safe });
   }
 
@@ -64,11 +64,11 @@ export class Game {
     const z = this.addZone({ k: 'dungeon', seed: Math.floor(this.R() * 2 ** 31), theme, grade }), s = dungeonStr(grade);
     const gate = { id: this.nextId++, k: 'dungeon', zone: z.id, tx: at[0], ty: at[1], x: mid(at[0]), y: mid(at[1]), grade, theme, cleared: 0 };
     this.gates.push(gate);
-    for (const q of z.map.spots) this.addMob(this.pickMob(s, THEMES[theme].mobs), mid(q.x), mid(q.y), z.id, s);
+    z.map.spots.forEach((q, i) => this.addPack(this.pickMob(s, THEMES[theme].mobs), mid(q.x), mid(q.y), z.id, i % 3 ? 3 : 5, () => s, i % 3 === 0));
     const b = z.map.boss, strong = grade >= 3;       // 1~2등급은 정예 몬스터, 3등급부터 오우거 군주가 우두머리
     const m = this.addMob(strong ? 'ogre' : 'orc', mid(b.x), mid(b.y), z.id, s, { chief: true });
-    if (!strong) { m.mhp = m.hp = Math.round(m.hp * 1.6); }
-    log.debug('DUNGEON', { event: 'open', grade, theme: THEMES[theme].name, x: at[0], y: at[1], need: needPower(s), mobs: z.map.spots.length + 1 });
+    if (!strong) { m.mhp = m.hp = Math.round(m.hp * RANK.chief.hp); }
+    log.debug('DUNGEON', { event: 'open', grade, theme: THEMES[theme].name, x: at[0], y: at[1], need: needPower(s), mobs: this.mobs.filter((q) => q.z === z.id).length });
     return gate;
   }
   removeGate(gate) {
@@ -108,7 +108,7 @@ export class Game {
       id, name: String(s.name || `유저${id + 1}`).slice(0, 10), cls, bot: !!s.bot, z: 0, x: mid(at[0]), y: mid(at[1]) + 26, face: Math.PI / 2,
       gold: 50, items: { hp: 2 }, gear: [], army: [], w: this.makeGear('w', 1, cls), a: this.makeGear('a', 1),
       state: 'alive', respawn: 0, inp: { mx: 0, my: 0, aim: null, atk: false }, cd: 0, skillCd: [0, 0, 0], potCd: 0,
-      slow: 0, stun: 0, buff: 0, inv: 0, dash: null, hitT: -9, kills: 0, pk: 0, camps: 0, cleared: 0, dirty: true, swing: 0, brain: {},
+      slow: 0, stun: 0, buff: 0, inv: 0, dash: null, hitT: -9, kills: 0, pk: 0, camps: 0, combo: 0, comboT: 0, hits: 0, hitsT: 0, ko: 0, koT: 0, koBest: 0, mu: 0, musou: 0, musouN: 0, cleared: 0, dirty: true, swing: 0, brain: {},
     };
     this.players.push(p);
     this.calc(p); p.hp = p.st.hp; p.mp = p.st.mp;
@@ -230,12 +230,16 @@ export class Game {
 
   mobLoot(m, p) {
     const d = MOBS[m.k], luck = p?.cls === 'archer' ? 1.2 : 1, gm = 1 + 0.12 * (m.s - 1), roll = (c) => this.R() < c * luck, drop = (q) => this.dropAt(m.z, m.x, m.y, q);
-    if (roll(0.65)) drop({ gold: Math.ceil(d.gold * gm * (0.7 + this.R() * 0.6)) });
-    if (roll(0.09)) drop({ k: this.R() < 0.65 ? 'hp' : 'mp', n: 1 });
-    if (roll(0.09)) drop({ k: 'enh', n: 1 });
-    if (roll(0.07)) drop({ g: this.randomGear(p, this.lootTier(m)) });
-    if (roll(0.05)) drop({ k: `tk${this.lootTier(m)}`, n: 1 });
-    if (roll(0.015)) drop({ k: 'recall', n: 1 });
+    // 졸병은 수가 많아 확률이 낮고, 무리 대장이 좋은 전리품을 준다
+    const [G, H, E, W, K, M, A, C] = m.lead || m.chief ? [1, 0.2, 0.4, 0.2, 0.12, 0.4, 0.3, 0.05] : [0.25, 0.02, 0.015, 0.006, 0.003, 0.035, 0.012, 0.003];
+    if (roll(G)) drop({ gold: Math.ceil(d.gold * gm * (0.7 + this.R() * 0.6) * (m.lead ? 2 : 1)) });
+    if (roll(H)) drop({ k: this.R() < 0.65 ? 'hp' : 'mp', n: 1 });
+    if (roll(E)) drop({ k: 'enh', n: 1 });
+    if (roll(W)) drop({ g: this.randomGear(p, this.lootTier(m)) });
+    if (roll(K)) drop({ k: `tk${this.lootTier(m)}`, n: 1 });
+    if (roll(M)) drop({ k: 'meat', n: 1 });
+    if (roll(A)) drop({ k: 'rage', n: 1 });
+    if (roll(C)) drop({ k: 'recall', n: 1 });
     if (!m.chief) return;
     const g = this.gateOf(m.z).grade;
     drop({ g: this.randomWeapon(p, g) }); drop({ k: `tk${this.clampTier(g + (this.R() < 0.15 ? 1 : 0))}`, n: 1 });   // 우두머리: 무기와 병사 선택권 확정
@@ -254,12 +258,20 @@ export class Game {
 
   pickup(p) {
     for (const d of this.drops) {
+      if (d.z === p.z && d.wait <= 0 && d.ttl > 0 && !(d.g && p.gear.length >= RULES.maxGear)) {   // 가까운 전리품은 끌려온다
+        const q = dist(d, p); if (q < 62 && q > 4) { const k = Math.min(1, 6 / q); d.x += (p.x - d.x) * k; d.y += (p.y - d.y) * k; }
+      }
       if (d.z !== p.z || d.wait > 0 || d.ttl <= 0 || Math.abs(d.x - p.x) > RULES.pickupRadius || Math.abs(d.y - p.y) > RULES.pickupRadius) continue;
       if (d.g && p.gear.length >= RULES.maxGear) {
         if ((p.fullMsg || 0) < this.time) { p.fullMsg = this.time + 4; this.msg(p, '장비 가방이 가득 찼습니다', 'bad'); }
         continue;
       }
       d.ttl = 0;
+      if (Object.hasOwn(BUFFS, d.k || '')) {
+        if (d.k === 'meat') p.hp = Math.min(p.st.hp, p.hp + p.st.hp * 0.2); else p.buff = Math.max(p.buff, 6);
+        this.fx('potion', p.x, p.y, p.z, { k2: d.k === 'meat' ? 'hp' : 'mp' }); this.msg(p, BUFFS[d.k], 'good');
+        continue;
+      }
       if (d.gold) p.gold += d.gold; else if (d.g) p.gear.push(d.g); else this.give(p, d.k, d.n);
       p.dirty = true;
       this.events.push({ e: 'get', to: p.id, gold: d.gold, k: d.k, n: d.n, g: d.g });
@@ -274,8 +286,19 @@ export class Game {
     if (src === own || (e.own === undefined && e.state !== 'alive')) return false;
     return src === -1 || this.pvpOn;
   }
+  // 구역별 몬스터 목록. 같은 틱 안에서는 다시 만들지 않는다
+  mobsIn(z) {
+    const c = this.mobIdx;
+    if (!c || c.tick !== this.tick || c.src !== this.mobs || c.n !== this.mobs.length) {
+      const map = new Map();
+      for (const m of this.mobs) { const L = map.get(m.z); if (L) L.push(m); else map.set(m.z, [m]); }
+      this.mobIdx = { tick: this.tick, src: this.mobs, n: this.mobs.length, map };
+    }
+    return this.mobIdx.map.get(z) || [];
+  }
+  fieldCount() { return this.mobsIn(0).length; }
   *targets(src, z) {
-    if (src >= 0) for (const m of this.mobs) if (m.z === z && !m.dead) yield m;
+    if (src >= 0) for (const m of this.mobsIn(z)) if (!m.dead) yield m;
     for (const p of this.players) if (p.z === z && this.hostile(src, p)) yield p;
     for (const u of this.units) if (u.z === z && u.hp > 0 && this.hostile(src, u)) yield u;
     for (const q of this.gates) if (q.core && q.zone === z && this.hostile(src, q.core)) yield q.core;
@@ -293,10 +316,17 @@ export class Game {
     }
     if (src >= 0 && this.players[src].bot) v *= { easy: 0.75, normal: 0.95, hard: 1.1 }[this.difficulty] || 1;
     v *= 0.9 + this.R() * 0.2;
-    if (!e.isMob && src >= 0) v *= RULES.pvpMul;
+    if (!e.isMob && src >= 0) v *= RULES.pvpMul * (o.mu ? 0.5 : 1);   // 무쌍난무는 유저 상대로 위력 절반
     if (e.isMob) {
-      if (o.stun && !MOBS[e.k].boss) e.stun = Math.max(e.stun, o.stun);
-      if (sp) { e.aggro = src; e.aggroT = 6; }
+      const boss = MOBS[e.k].boss, light = !boss && !e.chief;
+      if (o.stun && !boss) e.stun = Math.max(e.stun, o.stun);
+      if (sp && light && !e.lead) e.stun = Math.max(e.stun, 0.22);      // 졸병은 맞으면 움찔한다
+      if (o.air && light) { e.air = 0.55; e.stun = Math.max(e.stun, 0.65); }
+      if (o.kb && light) { e.kx = Math.cos(o.ka) * o.kb * 9; e.ky = Math.sin(o.ka) * o.kb * 9; }
+      if (sp) {
+        if (e.aggroT <= 0) for (const m of this.mobsIn(e.z)) if (m.aggroT <= 0 && Math.abs(m.x - e.x) < 110 && Math.abs(m.y - e.y) < 110) { m.aggro = src; m.aggroT = 6; }   // 무리가 함께 반응
+        e.aggro = src; e.aggroT = 6;
+      }
     } else if (e.isCore) {
       e.hitT = this.time;
       if (e.alarm < this.time) { e.alarm = this.time + 12; this.msg(this.players[e.own], '기지 코어가 공격받고 있습니다!', 'bad'); this.events.push({ e: 'fx', k: 'alarm', to: e.own, x: 0, y: 0 }); }
@@ -311,9 +341,11 @@ export class Game {
     if (o.slow && !e.isCore) e.slow = Math.max(e.slow, o.slow * (e.isMob ? 1 : 0.6));
     v = Math.max(1, Math.round(v));
     e.hp -= v;
+    if (sp) { sp.hits = this.time < sp.hitsT ? sp.hits + 1 : 1; sp.hitsT = this.time + RULES.hitWait; if (sp.musou <= 0) sp.mu = Math.min(100, sp.mu + (e.isMob ? 0.55 : 2)); }
+    if (e.st) e.mu = Math.min(100, e.mu + (v / e.st.hp) * 50);
     if (sp && sp.st.ls && sp.hp > 0) sp.hp = Math.min(sp.st.hp, sp.hp + (v * sp.st.ls) / 100);
     this.events.push({ e: 'dmg', z: e.z, x: Math.round(e.x), y: Math.round(e.y - 14), v, c: crit ? 1 : 0, p: e.isMob ? 0 : ch && !e.isUnit ? 1 : 2 });
-    if (o.kb && !e.isCore && !(e.isMob && MOBS[e.k].boss)) this.move(e, Math.cos(o.ka) * o.kb, Math.sin(o.ka) * o.kb);
+    if (o.kb && !e.isCore && !e.isMob) this.move(e, Math.cos(o.ka) * o.kb, Math.sin(o.ka) * o.kb);
     if (e.hp <= 0) { e.hp = 0; if (e.isMob) this.killMob(e, src); else if (e.isCore) this.fallBase(e, src); else if (e.isUnit) this.downUnit(e); else this.killPlayer(e, src); }
     return v;
   }
@@ -326,7 +358,7 @@ export class Game {
   killMob(m, src) {
     m.dead = true; this.fx('die', m.x, m.y, m.z, { m: m.k });
     const p = src >= 0 ? this.players[src] : null;
-    if (p) { p.kills++; p.dirty = true; }
+    if (p) { p.kills++; p.dirty = true; this.addKo(p, m); }
     this.mobLoot(m, p);
     const gate = m.chief ? this.gateOf(m.z) : null;
     if (gate) {
@@ -335,6 +367,17 @@ export class Game {
       this.msg(null, `${p ? josa(p.name, '이', '가') : '누군가'} ${TIERS[gate.grade]} 던전 ‘${THEMES[gate.theme].name}’ 정복!`, 'good');
       log.info('DUNGEON', { event: 'cleared', by: p ? p.name : 'none', grade: gate.grade, time: this.time, power: p ? this.power(p) : 0 });
     }
+  }
+
+  // 연속 격파: 일정 수마다 보상
+  addKo(p, m) {
+    p.ko = this.time < p.koT ? p.ko + 1 : 1; p.koT = this.time + RULES.koWait; p.koBest = Math.max(p.koBest, p.ko);
+    if (p.ko % RULES.koStep) return;
+    const big = p.ko % (RULES.koStep * 2) === 0;
+    p.hp = Math.min(p.st.hp, p.hp + p.st.hp * 0.25); p.mu = Math.min(100, p.mu + 25);
+    this.dropAt(p.z, p.x, p.y, big ? { k: `tk${this.lootTier(m)}`, n: 1 } : { k: 'enh', n: 2 });
+    this.msg(p, `${p.ko}명 연속 격파! ${big ? '병사 선택권' : '강화석 2개'} 획득`, 'warn');
+    log.info('COMBAT', { event: 'ko_reward', player: p.name, ko: p.ko, reward: big ? 'ticket' : 'enh' });
   }
 
   killPlayer(p, src) {
@@ -354,7 +397,7 @@ export class Game {
       }
     } else p.gold = Math.floor(p.gold * 0.9);
     if (killer) { killer.pk++; killer.dirty = true; this.msg(null, `${josa(killer.name, '이', '가')} ${josa(p.name, '을', '를')} 쓰러뜨렸습니다!`, 'warn'); this.msg(killer, '전리품을 챙기세요!', 'good'); }
-    p.hp = 0; p.dash = null; p.buff = p.slow = p.stun = 0; p.dirty = true;
+    p.hp = 0; p.dash = null; p.musou = p.combo = p.hits = p.ko = 0; p.buff = p.slow = p.stun = 0; p.dirty = true;
     log.info('DEATH', { player: p.name, by: killer ? killer.name : 'monster', time: this.time, hasBase: !final, power: this.power(p) });
     if (final) return this.eliminate(p);
     p.state = 'dead'; p.respawn = RULES.respawn;
@@ -411,18 +454,47 @@ export class Game {
     return t ? Math.atan2(t.y - p.y, t.x - p.x) : p.face;
   }
   shoot(src, e, a, o) {
-    this.shots.push({ id: this.nextId++, src, z: e.z, x: e.x, y: e.y - 4, a, vx: Math.cos(a) * o.spd, vy: Math.sin(a) * o.spd, life: o.range / o.spd, dmg: o.dmg, k: o.k, r: o.r || 3, aoe: o.aoe || 0, o: o.o || {} });
+    this.shots.push({ id: this.nextId++, src, z: e.z, x: e.x, y: e.y - 4, a, vx: Math.cos(a) * o.spd, vy: Math.sin(a) * o.spd, life: o.range / o.spd, dmg: o.dmg, k: o.k, r: o.r || 3, aoe: o.aoe || 0, pierce: o.pierce || 0, hit: o.pierce ? new Set() : null, o: o.o || {} });
   }
+  // 3연격: 연달아 치면 1 → 2 → 3타로 이어지고, 3타는 적을 띄운다
   attack(p) {
-    const c = CLASSES[p.cls], a = this.aimOf(p, c.range + 10);
-    p.face = a; p.cd = c.cd; p.swing = 0.25;
-    this.fx(c.melee ? 'slash' : 'fire', p.x, p.y, p.z, { a: +a.toFixed(2), who: p.id });
-    if (c.melee) {
+    if (this.time > p.comboT) p.combo = 0;
+    const c = CLASSES[p.cls], n = p.combo, fin = n === 2, a = this.aimOf(p, c.range + 10), atk = p.st.atk;
+    p.combo = (n + 1) % 3; p.face = a; p.cd = c.cd * (fin ? 1.25 : 0.8); p.comboT = this.time + p.cd + RULES.comboWait; p.swing = 0.25;
+    this.fx(c.melee ? 'slash' : 'fire', p.x, p.y, p.z, { a: +a.toFixed(2), who: p.id, n });
+    const shot = (da, mul, q) => this.shoot(p.id, p, a + da, { spd: 300, range: c.range, k: 'arrow', ...q, dmg: atk * mul });
+    if (p.cls === 'warrior') {
+      this.move(p, Math.cos(a) * (fin ? 12 : 6), Math.sin(a) * (fin ? 12 : 6));
+      const r = c.range + [4, 10, 18][n], arc = [1.2, 1.7, 3.2][n], mul = [1, 1.15, 1.9][n];
+      if (fin) this.fx('finish', p.x, p.y, p.z, { r: r + 6 });
       for (const e of [...this.targets(p.id, p.z)]) {
-        const d = dist(p, e) - this.rad(e);
-        if (e.hp > 0 && d < c.range && (d < 4 || angDiff(Math.atan2(e.y - p.y, e.x - p.x), a) < 1.15)) this.damage(e, p.st.atk, p.id, { kb: 5, ka: a });
+        const d = dist(p, e) - this.rad(e), b = Math.atan2(e.y - p.y, e.x - p.x);
+        if (e.hp > 0 && d < r && (d < 4 || angDiff(b, a) < arc)) this.damage(e, atk * mul, p.id, { kb: fin ? 20 : 7, ka: b, air: fin, stun: fin ? 0.4 : 0 });
       }
-    } else this.shoot(p.id, p, a, { spd: p.cls === 'mage' ? 210 : 300, range: c.range, dmg: p.st.atk, k: p.cls === 'mage' ? 'bolt' : 'arrow', aoe: p.cls === 'mage' ? 14 : 0, o: { kb: 3 } });
+    } else if (p.cls === 'mage') {
+      const q = { spd: 210, k: 'bolt', aoe: 20, o: { kb: 5 } };
+      if (n === 0) shot(0, 1, q); else if (n === 1) { shot(-0.14, 0.7, q); shot(0.14, 0.7, q); } else shot(0, 1.7, { spd: 190, k: 'fireball', r: 5, aoe: 44, o: { kb: 16, air: true, stun: 0.3 } });
+    } else if (n === 0) shot(0, 1, { pierce: 2, o: { kb: 4 } });
+    else if (n === 1) { shot(-0.07, 0.65, { pierce: 2, o: { kb: 4 } }); shot(0.07, 0.65, { pierce: 2, o: { kb: 4 } }); }
+    else for (let i = -2; i <= 2; i++) shot(i * 0.13, 0.6, { pierce: 6, o: { kb: 13, air: true } });
+  }
+
+  // 무쌍난무: 게이지가 가득 차면 잠시 무적이 되어 주위를 휩쓴다
+  stepMusou(p, dt) {
+    if ((p.musou -= dt) <= 0) {
+      p.musou = 0; this.fx('meteor', p.x, p.y, p.z, { r: 105 });
+      this.aoe(p.z, p.x, p.y, 105, p.st.atk * 3.5, p.id, { kb: 24, air: true, stun: 0.8, mu: true });
+      return;
+    }
+    p.inv = Math.max(p.inv, 0.2);
+    if ((p.musouN -= dt) > 0) return;
+    p.musouN = 0.18; p.swing = 0.1;
+    const atk = p.st.atk, o = { kb: 6, mu: true };
+    if (p.cls === 'warrior') { this.fx('spin', p.x, p.y, p.z, { r: 70 }); this.aoe(p.z, p.x, p.y, 66, atk * 0.8, p.id, o); }
+    else if (p.cls === 'mage') {
+      for (let i = 0; i < 3; i++) { const b = this.R() * 6.28, r = 20 + this.R() * 75; this.fx('boom', p.x + Math.cos(b) * r, p.y + Math.sin(b) * r, p.z, { r: 34 }); }
+      this.aoe(p.z, p.x, p.y, 95, atk * 0.6, p.id, o);
+    } else { const b = this.R(); for (let i = 0; i < 10; i++) this.shoot(p.id, p, b + (i * Math.PI) / 5, { spd: 320, range: 150, dmg: atk * 0.55, k: 'arrow', pierce: 5, o }); }
   }
 
   skill(p, i) {
@@ -436,13 +508,13 @@ export class Game {
     const spot = (r) => { const t = this.autoAim(p, r); return t ? { x: t.x, y: t.y } : { x: p.x + Math.cos(A) * r * 0.6, y: p.y + Math.sin(A) * r * 0.6 }; };
     const fx = (k, e) => this.fx(k, p.x, p.y, p.z, e), area = (q) => this.areas.push({ id: this.nextId++, z: p.z, src: p.id, ...q });
     switch (`${p.cls}${i}`) {
-      case 'warrior0': fx('spin', { r: 44 }); this.aoe(p.z, p.x, p.y, 40, atk * 1.8, p.id, { kb: 14 }); break;
+      case 'warrior0': fx('spin', { r: 54 }); this.aoe(p.z, p.x, p.y, 50, atk * 1.8, p.id, { kb: 16, air: true }); break;
       case 'warrior1': p.face = mv ?? A; p.dash = { a: p.face, t: 0.24, v: 380, hit: new Set(), dmg: atk * 1.5 }; fx('dash'); break;
       case 'warrior2': p.buff = 8; fx('buff'); break;
-      case 'mage0': p.face = A; this.shoot(p.id, p, A, { spd: 180, range: 170, dmg: atk * 2, k: 'fireball', r: 5, aoe: 38, o: { kb: 8 } }); fx('fire', { a: A }); break;
+      case 'mage0': p.face = A; this.shoot(p.id, p, A, { spd: 180, range: 170, dmg: atk * 2, k: 'fireball', r: 5, aoe: 44, o: { kb: 12, air: true } }); fx('fire', { a: A }); break;
       case 'mage1': fx('frost', { r: 70 }); this.aoe(p.z, p.x, p.y, 66, atk * 1.3, p.id, { slow: 3, kb: 6 }); break;
       case 'mage2': area({ k: 'meteor', ...spot(160), r: 58, t: 0.9, dmg: atk * 3.6 }); break;
-      case 'archer0': p.face = A; for (let j = -2; j <= 2; j++) this.shoot(p.id, p, A + j * 0.16, { spd: 300, range: 170, dmg: atk * 0.95, k: 'arrow', o: { kb: 4 } }); fx('fire', { a: A }); break;
+      case 'archer0': p.face = A; for (let j = -2; j <= 2; j++) this.shoot(p.id, p, A + j * 0.16, { spd: 300, range: 170, dmg: atk * 0.95, k: 'arrow', pierce: 3, o: { kb: 6 } }); fx('fire', { a: A }); break;
       case 'archer1': p.dash = { a: mv ?? A + Math.PI, t: 0.26, v: 320, hit: null }; p.inv = 0.4; fx('dash'); break;
       case 'archer2': area({ k: 'rain', ...spot(180), r: 48, t: 3, dmg: atk * 0.6, tick: 0.3, next: 0 }); break;
     }
@@ -492,24 +564,51 @@ export class Game {
 
   // ---------- 몬스터 ----------
   addMob(k, x, y, z, s, extra = {}) {
-    const hp = mobHp(k, s), m = { id: this.nextId++, isMob: true, k, s, z, x, y, hx: x, hy: y, hp, mhp: hp, face: 0, cd: 0, slow: 0, stun: 0, aggro: -1, aggroT: 0, wander: 0, wa: null, swing: 0, ...extra };
+    const hp = mobHp(k, s), m = { id: this.nextId++, isMob: true, k, s, z, x, y, hx: x, hy: y, hp, mhp: hp, face: 0, cd: 0, slow: 0, stun: 0, aggro: -1, aggroT: 0, wander: 0, wa: null, swing: 0, air: 0, kx: 0, ky: 0, ...extra };
     this.mobs.push(m);
     return m;
   }
   pickMob(s, pool = Object.keys(MOBS)) { const ks = pool.filter((k) => MOBS[k].from <= s + 1 && !MOBS[k].boss); return ks[Math.floor(this.R() * ks.length)] || 'slime'; }
+  // 무리 하나: 대장 1명과 졸병들. 원거리 몬스터는 일부만 섞는다
+  addPack(k, x, y, z, n, strAt, led) {
+    let head = null; const lim = N * TILE - 24;
+    for (let i = 0; i < n; i++) {
+      const a = this.R() * 6.28, r = i ? (z ? 14 : 16 + this.R() * 38) : 0;
+      let px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+      if (!z) { px = Math.max(24, Math.min(lim, px)); py = Math.max(24, Math.min(lim, py)); } else if (this.blocked(z, px, py)) { px = x; py = y; }
+      const m = this.addMob(i && MOBS[k].ranged && i % 4 ? 'goblin' : k, px, py, z, strAt(px, py));
+      if (!i) { head = m; if (led) { m.lead = true; m.hp = m.mhp = Math.round(m.mhp * RANK.lead.hp); } }
+    }
+    return head;
+  }
   spawnField() {
     for (let i = 0; i < 20; i++) {
       const q = { x: 40 + this.R() * (N * TILE - 80), y: 40 + this.R() * (N * TILE - 80) };
       if (this.players.some((p) => p.state !== 'out' && p.z === 0 && dist(p, q) < (this.time ? 260 : 120)) || this.gates.some((b) => dist(b, q) < 60)) continue;
-      const s = fieldStr(this.centerDist(q.x, q.y));
-      return this.addMob(this.pickMob(s), q.x, q.y, 0, s);
+      const at = (x, y) => fieldStr(this.centerDist(x, y)), [lo, hi] = RULES.pack;
+      return this.addPack(this.pickMob(at(q.x, q.y)), q.x, q.y, 0, lo + Math.floor(this.R() * (hi - lo + 1)), at, true);
     }
     return null;
+  }
+
+  // 근처에 유저가 없는 몬스터는 재워 두고, 깨어 있는 몬스터끼리는 겹치지 않게 밀어낸다
+  stepMobs(dt) {
+    const cells = new Map(), live = this.players.filter((p) => p.state === 'alive');
+    for (const m of [...this.mobs]) {
+      if (m.dead || !this.zones.has(m.z) || !live.some((p) => p.z === m.z && (m.z || (Math.abs(p.x - m.x) < 460 && Math.abs(p.y - m.y) < 400)))) continue;
+      this.stepMob(m, dt);
+      const key = m.z * 1e6 + Math.floor(m.y / 13) * 1000 + Math.floor(m.x / 13), o = cells.get(key);
+      if (!o) { cells.set(key, m); continue; }
+      const a = Math.abs(m.x - o.x) + Math.abs(m.y - o.y) > 0.5 ? Math.atan2(m.y - o.y, m.x - o.x) : (m.id * 2.4) % 6.28;
+      this.move(m, Math.cos(a) * 0.9, Math.sin(a) * 0.9);
+    }
   }
 
   stepMob(m, dt) {
     const d = MOBS[m.k];
     m.cd -= dt; m.swing -= dt; m.slow -= dt; m.aggroT -= dt;
+    m.air = Math.max(0, m.air - dt);
+    if (Math.abs(m.kx) + Math.abs(m.ky) > 6) { this.move(m, m.kx * dt, m.ky * dt); const f = Math.exp(-9 * dt); m.kx *= f; m.ky *= f; }   // 밀려나는 관성
     if (m.stun > 0) { m.stun -= dt; return; }
     const step = d.spd * (m.slow > 0 ? 0.45 : 1) * dt;
     let t = null, bd = m.z ? 105 : 80;
@@ -525,7 +624,7 @@ export class Game {
         m.face = Math.atan2(t.y - m.y, t.x - m.x);
         if (m.cd > 0) return;
         m.cd = d.cd; m.swing = 0.25;
-        const atk = mobAtk(m.k, m.s) * (m.chief && !d.boss ? 1.25 : 1);
+        const atk = mobAtk(m.k, m.s) * (d.boss ? 1 : m.chief ? RANK.chief.atk : m.lead ? RANK.lead.atk : 1);
         if (d.ranged) this.shoot(-1, m, m.face, { spd: 150, range: d.range + 30, dmg: atk, k: m.k === 'imp' ? 'ember' : 'bone', aoe: m.k === 'imp' ? 16 : 0 });
         else if (d.boss) { this.fx('slam', m.x, m.y, m.z, { r: 46 }); this.aoe(m.z, m.x, m.y, 42, atk, -1, { kb: 16 }); }
         else this.damage(t, atk, -1, { kb: 3, ka: m.face });
@@ -580,7 +679,7 @@ export class Game {
     }
     for (const p of this.players) this.stepPlayer(p, dt);
     for (const u of [...this.units]) if (u.hp > 0 && this.zones.has(u.z)) this.stepUnit(u, dt);
-    for (const m of [...this.mobs]) if (!m.dead && this.zones.has(m.z)) this.stepMob(m, dt);
+    this.stepMobs(dt);
     this.stepShots(dt); this.stepAreas(dt);
     for (const g of [...this.gates]) {
       if (g.core && this.time - g.core.hitT > 8) g.core.hp = Math.min(g.core.mhp, g.core.hp + g.core.mhp * 0.008 * dt);
@@ -589,7 +688,7 @@ export class Game {
     for (const d of this.drops) { d.ttl -= dt; d.wait -= dt; }
     this.drops = this.drops.filter((d) => d.ttl > 0);
     this.mobs = this.mobs.filter((m) => !m.dead);
-    if (this.tick % 30 === 0) { let n = 0; for (const m of this.mobs) if (!m.z) n++; if (n < RULES.fieldMobs) this.spawnField(); }
+    if (this.tick % 30 === 0) { if (this.fieldCount() < RULES.fieldMobs) this.spawnField(); }
   }
 
   stepPlayer(p, dt) {
@@ -605,6 +704,7 @@ export class Game {
     }
     if (p.bot && !this.over) think(this, p, dt);
     p.cd -= dt; p.potCd -= dt; p.slow -= dt; p.inv -= dt; p.swing -= dt; p.buff -= dt;
+    if (p.musou > 0) this.stepMusou(p, dt);
     for (let i = 0; i < 3; i++) p.skillCd[i] -= dt;
     const home = this.base(p.id)?.zone === p.z, calm = this.time - p.hitT > 5;
     p.hp = Math.min(p.st.hp, p.hp + p.st.hp * dt * (home ? (calm ? 0.08 : 0.015) : calm ? 0.015 : 0));
@@ -622,7 +722,7 @@ export class Game {
         this.move(p, mx * k, my * k);
         if (p.swing <= 0) p.face = Math.atan2(my, mx);
       }
-      if (p.inp.atk && p.cd <= 0) this.attack(p);
+      if (p.inp.atk && p.cd <= 0 && p.musou <= 0) this.attack(p);
     }
     if (p.state === 'alive') this.pickup(p);
   }
@@ -637,8 +737,9 @@ export class Game {
         s.x += (s.vx * dt) / n; s.y += (s.vy * dt) / n;
         const tx = tileOf(s.x), ty = tileOf(s.y + 3), stop = !inMap(tx, ty) || solidObj(map.o[idx(tx, ty)]);
         let hit = null;
-        if (!stop) for (const e of this.targets(s.src, s.z)) if (e.hp > 0 && Math.abs(e.x - s.x) < this.rad(e) + s.r && Math.abs(e.y - 4 - s.y) < this.rad(e) + s.r + 2) { hit = e; break; }
+        if (!stop) for (const e of this.targets(s.src, s.z)) if (e.hp > 0 && !s.hit?.has(e) && Math.abs(e.x - s.x) < this.rad(e) + s.r && Math.abs(e.y - 4 - s.y) < this.rad(e) + s.r + 2) { hit = e; break; }
         if (!hit && !stop) continue;
+        if (hit && s.pierce > 0) { s.pierce--; s.hit.add(hit); this.damage(hit, s.dmg, s.src, { ...s.o, ka: s.a }); continue; }
         s.life = 0;
         if (s.aoe) { this.fx('boom', s.x, s.y, s.z, { r: s.aoe }); this.aoe(s.z, s.x, s.y, s.aoe, s.dmg, s.src, s.o); }
         else if (hit) this.damage(hit, s.dmg, s.src, { ...s.o, ka: s.a });
@@ -651,7 +752,7 @@ export class Game {
     for (const a of [...this.areas]) {
       a.t -= dt;
       if (!this.zones.has(a.z)) { a.t = 0; continue; }
-      if (a.k === 'meteor' && a.t <= 0) { this.fx('meteor', a.x, a.y, a.z, { r: a.r }); this.aoe(a.z, a.x, a.y, a.r, a.dmg, a.src, { kb: 14, stun: 0.6 }); }
+      if (a.k === 'meteor' && a.t <= 0) { this.fx('meteor', a.x, a.y, a.z, { r: a.r }); this.aoe(a.z, a.x, a.y, a.r, a.dmg, a.src, { kb: 18, stun: 0.6, air: true }); }
       if (a.k === 'rain' && (a.next -= dt) <= 0) { a.next = a.tick; this.aoe(a.z, a.x, a.y, a.r, a.dmg, a.src, { slow: 0.5 }); }
     }
     this.areas = this.areas.filter((a) => a.t > 0);
@@ -669,8 +770,8 @@ export class Game {
     const s = {
       t: 'snap', now: r2(this.time), ph: this.time - v.hitT < 5 || this.time - (this.base(v.id)?.core.hitT ?? -99) < 6 ? 'fight' : 'calm', safe: Math.max(0, Math.ceil(RULES.safe - this.time)), pvp: this.pvpOn, v: v.id, over: this.over,
       z: { id: zid, ...z.desc, own: gate?.own, need: gate?.grade ? needPower(dungeonStr(gate.grade)) : 0, done: !!gate?.cleared },
-      P: this.players.filter((q) => q.state === 'alive' && see(q)).map((q) => [q.id, r1(q.x), r1(q.y), r2(q.face), Math.ceil(q.hp), q.st.hp, this.power(q), fl(q) | (q.buff > 0 ? 2 : 0) | (q.inv > 0 ? 16 : 0) | (q.dash ? 32 : 0), q.w?.t || 1, q.a?.t || 1]),
-      M: this.mobs.filter((m) => !m.dead && see(m)).map((m) => [m.id, r1(m.x), r1(m.y), r2(m.face), m.hp, m.mhp, 0, fl(m) | (m.chief ? 128 : 0), m.k]),
+      P: this.players.filter((q) => q.state === 'alive' && see(q)).map((q) => [q.id, r1(q.x), r1(q.y), r2(q.face), Math.ceil(q.hp), q.st.hp, this.power(q), fl(q) | (q.buff > 0 ? 2 : 0) | (q.inv > 0 ? 16 : 0) | (q.dash ? 32 : 0) | (q.musou > 0 ? 64 : 0), q.w?.t || 1, q.a?.t || 1]),
+      M: this.mobs.filter((m) => !m.dead && see(m)).map((m) => [m.id, r1(m.x), r1(m.y), r2(m.face), m.hp, m.mhp, r2(m.air), fl(m) | (m.chief ? 128 : 0) | (m.lead ? 256 : 0), m.k]),
       U: this.units.filter((u) => u.hp > 0 && see(u)).map((u) => [u.id, r1(u.x), r1(u.y), r2(u.face), Math.ceil(u.hp), u.mhp, u.t, fl(u), u.k, u.own]),
       J: this.shots.filter(see).map((q) => [q.id, r1(q.x), r1(q.y), r2(q.a), q.k]),
       D: this.drops.filter(see).map((d) => [d.id, Math.round(d.x), Math.round(d.y), d.gold ? 'gold' : d.g ? `g${d.g.t}${d.g.s}${d.g.c || ''}` : d.k]),
@@ -689,10 +790,10 @@ export class Game {
         return Object.assign(e, { own: g.own, need: armyPower(gs), guards: gs.length, core: Math.ceil((g.core.hp / g.core.mhp) * 100) });
       });
     }
-    s.my = { hp: Math.ceil(p.hp), mp: Math.floor(p.mp), cd: p.skillCd.map((x) => Math.max(0, r1(x))), pot: Math.max(0, r1(p.potCd)), st: p.state, rs: Math.ceil(p.respawn) };
+    s.my = { hp: Math.ceil(p.hp), mp: Math.floor(p.mp), cd: p.skillCd.map((x) => Math.max(0, r1(x))), pot: Math.max(0, r1(p.potCd)), st: p.state, rs: Math.ceil(p.respawn), mu: Math.floor(p.mu), hits: this.time < p.hitsT ? p.hits : 0, ko: this.time < p.koT ? p.ko : 0 };
     if (full || p.dirty) {
       s.me = {
-        id: pid, cls: p.cls, gold: p.gold, items: p.items, gear: p.gear, w: p.w, a: p.a, st: p.st, base: !!this.base(pid), camp: this.campCost(p), rank: p.rank, outTime: p.outTime, kills: p.kills, pk: p.pk, cleared: p.cleared,
+        id: pid, cls: p.cls, gold: p.gold, items: p.items, gear: p.gear, w: p.w, a: p.a, st: p.st, base: !!this.base(pid), camp: this.campCost(p), rank: p.rank, outTime: p.outTime, kills: p.kills, pk: p.pk, cleared: p.cleared, koBest: p.koBest,
         pw: out ? p.outPower : this.power(p), wp: weaponPower(p.w), force: this.force(p), army: p.army.map((u) => ({ id: u.id, k: u.k, t: u.t, g: u.guard, hurt: u.down > 0, mhp: u.mhp, atk: Math.round(u.atk) })),
       };
       p.dirty = false;
@@ -710,6 +811,13 @@ const forge = (g, p, ok, text) => g.events.push({ e: 'forge', to: p.id, ok, text
 
 const COMMANDS = {
   skill: (g, p, m) => g.skill(p, m.i),
+  musou(g, p) {
+    if (p.mu < 100 || p.musou > 0) return false;
+    p.mu = 0; p.musou = RULES.musouTime; p.musouN = 0; p.stun = p.slow = 0; p.dash = null;
+    g.fx('level', p.x, p.y, p.z); g.msg(p, `무쌍난무 — ${MUSOU[p.cls]}!`, 'warn');
+    log.info('COMBAT', { event: 'musou', player: p.name, time: g.time, hits: p.hits, ko: p.ko });
+    return true;
+  },
   pot(g, p, m) {
     if (!['hp', 'mp'].includes(m.k) || p.potCd > 0) return false;
     if (!p.items[m.k]) { g.msg(p, `${ITEMS[m.k].name}이 없습니다`, 'bad'); return false; }

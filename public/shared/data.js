@@ -1,6 +1,6 @@
-// VERSION: v2.0.0 — 2026-12-27 — 레벨·상점·포탑·웨이브 삭제, 병사/던전/전투력 도입
+// VERSION: v2.1.0 — 2026-12-27 — 무쌍 전투: 몬스터 무리, 3연격, 무쌍 게이지 수치
 // 게임 밸런스 수치와 정적 데이터. 규칙 코드(sim.js)와 화면(js/*)이 함께 참조한다.
-export const VERSION = 'v2.0.0';
+export const VERSION = 'v2.1.0';
 export const TILE = 16;
 export const MAP_N = 80;                // 필드 한 변. 던전·기지 내부도 같은 격자의 일부만 쓴다
 export const TICK = 1 / 30;
@@ -14,7 +14,10 @@ export const RULES = {
   maxSquad: 6, maxGuard: 8,             // 동행 / 기지 배치 병사 수
   unitDown: 45,                         // 쓰러진 병사가 복귀하는 시간(초)
   dungeons: [2, 2, 2, 2, 1],            // 1~5등급 던전 입구를 항상 이만큼 유지
-  fieldMobs: 36, coreHp: 3000,
+  fieldMobs: 170, coreHp: 3000,         // 필드 몬스터는 무리(대장 1 + 졸병)로 나온다
+  pack: [9, 13], comboWait: 0.5,        // 무리 크기 / 연격이 끊기기까지의 시간(초)
+  hitWait: 2.5, koWait: 6, koStep: 50,  // 연속 타격·연속 격파 유지 시간, 격파 보상 간격
+  musouTime: 3,                         // 무쌍난무 지속 시간(초)
   gateGap: 9,                           // 입구 사이 최소 거리(타일)
   campCost: 200,                        // 기지 재건 비용(골드). 다시 지을 때마다 2배
   pickupRadius: 18, useRadius: 40,
@@ -101,12 +104,12 @@ export const armyPower = (list) => list.reduce((s, u) => s + unitPower(u), 0);
 
 // ---------- 몬스터: s = 세기 지수(필드는 fieldStr, 던전은 dungeonStr). 화면에는 전투력으로 표시 ----------
 export const MOBS = {
-  slime: { name: '슬라임', hp: 32, atk: 8, spd: 34, gold: 6, r: 7, range: 14, cd: 1.1, from: 1 },
-  goblin: { name: '고블린', hp: 48, atk: 11, spd: 50, gold: 9, r: 7, range: 16, cd: 1.0, from: 1 },
-  wolf: { name: '늑대', hp: 42, atk: 12, spd: 68, gold: 8, r: 8, range: 16, cd: 0.9, from: 2 },
-  skeleton: { name: '해골 궁수', hp: 44, atk: 12, spd: 42, gold: 11, r: 7, range: 105, cd: 1.7, ranged: true, from: 2 },
-  orc: { name: '오크', hp: 130, atk: 20, spd: 38, gold: 18, r: 10, range: 20, cd: 1.4, from: 3 },
-  imp: { name: '화염 임프', hp: 75, atk: 21, spd: 50, gold: 20, r: 7, range: 100, cd: 2.0, ranged: true, from: 5 },
+  slime: { name: '슬라임', hp: 13, atk: 4, spd: 34, gold: 6, r: 7, range: 14, cd: 1.1, from: 1 },
+  goblin: { name: '고블린', hp: 19, atk: 5, spd: 50, gold: 9, r: 7, range: 16, cd: 1.0, from: 1 },
+  wolf: { name: '늑대', hp: 17, atk: 5, spd: 68, gold: 8, r: 8, range: 16, cd: 0.9, from: 2 },
+  skeleton: { name: '해골 궁수', hp: 18, atk: 5, spd: 42, gold: 11, r: 7, range: 105, cd: 1.7, ranged: true, from: 2 },
+  orc: { name: '오크', hp: 50, atk: 9, spd: 38, gold: 18, r: 10, range: 20, cd: 1.4, from: 3 },
+  imp: { name: '화염 임프', hp: 30, atk: 9, spd: 50, gold: 20, r: 7, range: 100, cd: 2.0, ranged: true, from: 5 },
   ogre: { name: '오우거 군주', hp: 750, atk: 36, spd: 32, gold: 160, r: 18, range: 32, cd: 1.6, boss: true, from: 99 },
 };
 export const mobHp = (k, s) => Math.round(MOBS[k].hp * (1 + 0.28 * (s - 1)) * Math.pow(1.08, s - 1));
@@ -115,6 +118,13 @@ export const needPower = (s) => Math.round((28 * Math.pow(1.26, s - 1)) / 5) * 5
 export const dungeonStr = (grade) => 1 + (grade - 1) * 3.8;
 // 시간이 지나도 몬스터는 강해지지 않는다. 대신 맵 중앙에 가까울수록 강하다 (d = 중앙까지 거리/타일)
 export const fieldStr = (d) => 1 + 8 * Math.max(0, 1 - d / 34);
+
+// 무리 대장·우두머리 배율(졸병 기준)
+export const RANK = { lead: { hp: 6, atk: 2.2 }, chief: { hp: 8, atk: 2.8 } };
+// 줍는 즉시 효과가 나는 전리품
+export const BUFFS = { meat: '고기! HP 20% 회복', rage: '분노! 6초간 공격 +30%, 받는 피해 -35%' };
+export const COMBO = { warrior: '베기 → 넓게 베기 → 회전 참격', mage: '마력탄 → 쌍둥이 탄 → 대폭발', archer: '관통 화살 → 두 발 → 부채꼴 5발' };
+export const MUSOU = { warrior: '폭풍검무', mage: '별의 폭우', archer: '천 개의 화살' };
 
 export const THEMES = [
   { name: '고대 무덤', mobs: ['skeleton', 'slime', 'goblin'] },

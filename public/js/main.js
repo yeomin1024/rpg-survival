@@ -1,6 +1,6 @@
-// VERSION: v2.0.0 — 2026-12-27 — 입구 출입, 병사 배치, 구역 대응
+// VERSION: v2.1.0 — 2026-12-27 — 무쌍난무 입력, 도움말
 // 화면 전환, 입력, 예측 이동, 메인 루프
-import { VERSION, TILE, CLASSES, CLASS_KEYS, RULES, PLAYER_COLORS, TIER_COLORS } from '../shared/data.js';
+import { VERSION, TILE, CLASSES, CLASS_KEYS, RULES, PLAYER_COLORS, TIER_COLORS, COMBO } from '../shared/data.js';
 import { solidAt, moveBox } from '../shared/map.js';
 import { log, setLogLevel } from '../shared/log.js';
 import { LocalConn, WsConn, hasServer } from './net.js';
@@ -95,7 +95,7 @@ function gameOver(m) {
   const w = m.over && ui.score[m.over.winner];
   modal(`<h2>${win ? '최후의 생존자!' : 'GAME OVER'}</h2>
     <p>${win ? '모든 경쟁자를 물리치고 폐허의 왕관을 차지했습니다.' : `기지 없이 쓰러졌습니다. ${w ? `승자는 ${esc(w.name)}입니다.` : '다시 도전하면 처음부터 시작합니다.'}`}</p>
-    <table><tr><th>생존 시간</th><td>${mmss(t)} (최고 기록 ${mmss(best)})</td></tr><tr><th>전투력</th><td>${ui.me.pw}</td></tr><tr><th>정복한 던전</th><td>${ui.me.cleared}</td></tr><tr><th>몬스터 처치</th><td>${ui.me.kills}</td></tr><tr><th>유저 처치</th><td>${ui.me.pk}</td></tr><tr><th>순위</th><td>${win ? 1 : ui.me.rank || '-'} / ${ui.score.length}</td></tr></table>
+    <table><tr><th>생존 시간</th><td>${mmss(t)} (최고 기록 ${mmss(best)})</td></tr><tr><th>전투력</th><td>${ui.me.pw}</td></tr><tr><th>정복한 던전</th><td>${ui.me.cleared}</td></tr><tr><th>몬스터 처치</th><td>${ui.me.kills} (최다 연속 ${ui.me.koBest})</td></tr><tr><th>유저 처치</th><td>${ui.me.pk}</td></tr><tr><th>순위</th><td>${win ? 1 : ui.me.rank || '-'} / ${ui.score.length}</td></tr></table>
     <div class="row">${multi ? (m.over ? '<button class="big" data-m="again">같은 방에서 다시</button>' : '') : '<button class="big" data-m="retry">처음부터 다시</button>'}${m.over ? '' : '<button data-m="close">남은 유저 관전</button>'}<button data-m="title">타이틀로</button></div>`);
 }
 
@@ -113,6 +113,8 @@ function help() {
   modal(`<h2>조작법과 규칙</h2><table>
     <tr><th>이동 / 공격</th><td>WASD·방향키 / Space(자동 조준) 또는 마우스 클릭</td></tr>
     <tr><th>기술 / 물약</th><td>1 2 3 / Q(HP) E(MP), T 귀환석</td></tr>
+    <tr><th>3연격</th><td>공격을 이어 가면 3타째에 적을 띄웁니다. ${CLASS_KEYS.map((k) => `${CLASSES[k].name}: ${COMBO[k]}`).join('<br>')}</td></tr>
+    <tr><th>무쌍난무</th><td>R — 때리거나 맞으면 게이지가 찹니다. 가득 차면 ${RULES.musouTime}초간 무적으로 주위를 휩씁니다. ${RULES.koStep}명 연속 격파마다 보상을 받습니다.</td></tr>
     <tr><th>들어가기</th><td>F — 던전·기지 입구 출입, 상자 열기. 입구에 다가가면 권장 전투력과 보상이 보입니다</td></tr>
     <tr><th>창</th><td>I 가방, B 병사, M 지도, Esc 메뉴</td></tr>
     <tr><th>전투력</th><td>레벨은 없습니다. 무기와 병사가 전투력을 정합니다. 무기 등급이 오르면 기술도 열립니다.</td></tr>
@@ -129,7 +131,7 @@ function bigMap() {
 }
 
 // ---------- 입력 ----------
-const ACT = { Digit1: () => ui.quick('0'), Digit2: () => ui.quick('1'), Digit3: () => ui.quick('2'), KeyQ: () => ui.quick('hp'), KeyE: () => ui.quick('mp'), KeyT: () => ui.quick('recall'), KeyF: use, KeyI: () => ui.toggle('bag'), Tab: () => ui.toggle('bag'), KeyB: () => ui.toggle('army'), KeyM: bigMap, Escape: esc_ };
+const ACT = { Digit1: () => ui.quick('0'), Digit2: () => ui.quick('1'), Digit3: () => ui.quick('2'), KeyQ: () => ui.quick('hp'), KeyE: () => ui.quick('mp'), KeyR: () => ui.quick('musou'), KeyT: () => ui.quick('recall'), KeyF: use, KeyI: () => ui.toggle('bag'), Tab: () => ui.toggle('bag'), KeyB: () => ui.toggle('army'), KeyM: bigMap, Escape: esc_ };
 function esc_() { if (ui.tab) ui.close(); else if (ui.placing !== null) ui.setPlace(null); else menu(); }
 addEventListener('keydown', (e) => {
   audio.unlock();

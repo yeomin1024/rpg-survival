@@ -1,4 +1,4 @@
-// VERSION: v2.0.0 — 2026-12-27 — 구역 전환, 입구 정보, 병사 표시
+// VERSION: v2.1.0 — 2026-12-27 — 띄우기·대장·연격·무쌍 표현
 // 스냅샷을 보간해 그리는 렌더러. 게임 규칙은 전혀 모른다.
 import { TILE as T, MAP_N as N, MOBS, PLAYER_COLORS, TIER_COLORS, TIERS, THEMES } from '../shared/data.js';
 import { generateZone, idx, inMap, rng } from '../shared/map.js';
@@ -117,7 +117,7 @@ export class Renderer {
     const burst = (n, cols, sp, g = 60) => { if (this.parts.length < 300) for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = sp * (0.3 + Math.random()); this.parts.push({ x: e.x, y: e.y - 5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, g, l: 0.3 + Math.random() * 0.4, c: cols[(Math.random() * cols.length) | 0], s: 1 + ((Math.random() * 3) | 0) }); } };
     const B = { die: [10, ['#fff', '#ffd9a0', { slime: '#4fb0e8', goblin: '#7fb04a', wolf: '#8088a0', skeleton: '#ece6d2', orc: '#5f8f6a', imp: '#d8432e', ogre: '#b0705a', unit: '#a8b0c0' }[e.m] || '#ccc'], 60], pdie: [24, ['#fff', '#e04050', '#ffd060'], 90], boom: [12, ['#ff9040', '#ffe080', '#8a7a80'], 80], meteor: [40, ['#ff7030', '#ffe080', '#5a4048'], 150], open: [10, ['#ffe080', '#fff'], 50], build: [10, ['#c8b8a0', '#a09080'], 40], level: [24, ['#ffe080', '#fff', '#8fe0ff'], 70, -60], slam: [20, ['#c8a880', '#8a7060'], 100], frost: [26, ['#c8f0ff', '#fff', '#8fdcf8'], 120, 0], spawn: [14, ['#8a4ab0', '#c070f0', '#301840'], 50, -40], potion: [10, [e.k2 === 'mp' ? '#8ab8ff' : '#ff9090', '#fff'], 30, -60], buff: [16, ['#ff7050', '#ffe080'], 60, -60], dash: [8, ['#fff', '#d8d0c0'], 40], healed: [5, ['#8aff9a', '#fff'], 24, -60], tick: [3, ['#fff', '#c0b0a0'], 30] }[e.k];
     if (B) burst(...B);
-    if (e.k === 'meteor') this.shake = 7; if (e.k === 'slam') this.shake = 4; if (e.k === 'boom' && e.r > 50) this.shake = 6;
+    if (e.k === 'meteor') this.shake = 7; if (e.k === 'slam') this.shake = 4; if (e.k === 'finish') this.shake = Math.max(this.shake, 3); if (e.k === 'boom' && e.r > 50) this.shake = 6;
     if (this.reduce) this.shake = 0;
   }
 
@@ -221,11 +221,11 @@ export class Renderer {
     }
     const legs = (k, px, py) => { let w = this.walk.get(k); if (!w) this.walk.set(k, (w = { x: px, y: py, d: 0, t: 0 })); const m = Math.hypot(px - w.x, py - w.y); w.x = px; w.y = py; if (m > 0.05 && m < 20) { w.d += m; w.t = now; } return now - w.t < 90 ? [1, 0, 2, 0][Math.floor(w.d / 7) % 4] : 0; };
     for (const m of F.M) {
-      const [id, mx, my, a, hp, mhp, , f, k] = m, fr = legs(id, mx, my), sp = S.mobSprite(k, a, k === 'imp' ? Math.floor(now / 120 + id) % 2 : k === 'slime' ? Math.floor(now / 260 + id) % 2 : fr), lift = k === 'imp' ? 5 + Math.sin(now / 200 + id) * 2 : 0;
+      const [id, mx, my, a, hp, mhp, , f, k] = m, fr = legs(id, mx, my), sp = S.mobSprite(k, a, k === 'imp' ? Math.floor(now / 120 + id) % 2 : k === 'slime' ? Math.floor(now / 260 + id) % 2 : fr), up = m[6] > 0 ? Math.sin(Math.PI * Math.min(1, m[6] / 0.55)) * 20 : 0, lift = (k === 'imp' ? 5 + Math.sin(now / 200 + id) * 2 : 0) + up, big = k === 'ogre' ? 1 : f & 128 ? 1.6 : f & 256 ? 1.35 : 1, W = sp.width * big, H = sp.height * big;
       sh(mx, my + 5, MOBS[k].r + 1);
-      D.push([my, () => { const at = f & 1 ? 3 : 0; x.drawImage(flash(id) ? S.whiten(sp) : sp, Math.round((mx + Math.cos(a) * at) * z) / z - sp.width / 2, Math.round((my + Math.sin(a) * at) * z) / z + 7 - sp.height - lift); if (f & 4) { x.fillStyle = 'rgba(140,220,255,.7)'; x.fillRect(mx - 6, my + 3, 12, 2); } if (f & 8) this.stars(mx, my - sp.height + 6, now); }]);
-      if (hp < mhp || k === 'ogre') bars.push([mx, my + 5 - sp.height - lift, k === 'ogre' ? 40 : 16, hp / mhp, f & 64 ? '#ff4a4a' : '#ffa040']);
-      if (f & 128) signs.push([mx, my - 2 - sp.height, k === 'ogre' ? MOBS.ogre.name : `정예 ${MOBS[k].name}`, '#ff9a7a', 13]);
+      D.push([my, () => { const at = f & 1 ? 3 : 0; x.drawImage(flash(id) ? S.whiten(sp) : sp, Math.round((mx + Math.cos(a) * at) * z) / z - W / 2, Math.round((my + Math.sin(a) * at) * z) / z + 7 - H - lift, W, H); if (f & 4) { x.fillStyle = 'rgba(140,220,255,.7)'; x.fillRect(mx - 6, my + 3, 12, 2); } if (f & 8 && f & 384) this.stars(mx, my - H + 6, now); }]);
+      if (f & 384 || k === 'ogre') bars.push([mx, my + 5 - H - lift, k === 'ogre' ? 40 : 22, hp / mhp, f & 128 ? '#ff4a4a' : '#ffa040']);
+      if (f & 128) signs.push([mx, my - 2 - H, k === 'ogre' ? MOBS.ogre.name : `정예 ${MOBS[k].name}`, '#ff9a7a', 13]); else if (f & 256) signs.push([mx, my - 2 - H, `${MOBS[k].name} 대장`, '#ffc890', 11]);
     }
     for (const u of F.U) {
       const [id, ux, uy, a, hp, mhp, t, f, k, own] = u, fr = legs('u' + id, ux, uy), sp = S.unitSprite(k, own, t, a, fr), at = f & 1 ? 3 : 0;
@@ -240,7 +240,7 @@ export class Renderer {
       sh(px, py + 5, 8);
       x.strokeStyle = PLAYER_COLORS[id]; x.lineWidth = 1; x.beginPath(); x.ellipse(px, py + 5, 10, 4.5, 0, 0, 7); x.stroke();
       D.push([py + 0.1, () => {
-        if (f & 16 && Math.floor(now / 70) % 2) x.globalAlpha = 0.45;
+        if (f & 16 && !(f & 64) && Math.floor(now / 70) % 2) x.globalAlpha = 0.45;
         const wp = S.weaponSprite(cls, wt), sw = this.swing[id], k = sw ? (now - sw.t) / 220 : 2, up = Math.sin(a) < -0.5;
         const gun = () => {
           x.save(); const melee = cls === 'warrior';
@@ -253,6 +253,7 @@ export class Renderer {
         x.drawImage(flash('p' + id) ? S.whiten(sp) : sp, Math.round(px * z) / z - 13, Math.round(py * z) / z + 7 - 34);
         if (!up) gun();
         x.globalAlpha = 1;
+        if (f & 64) { x.strokeStyle = '#ffe070'; for (let i = 0; i < 3; i++) { const q = (now / 500 + i / 3) % 1; x.globalAlpha = 1 - q; x.beginPath(); x.ellipse(px, py + 4 - q * 26, 15 - q * 4, 7 - q * 2, 0, 0, 7); x.stroke(); } x.globalAlpha = 1; }
         if (f & 2) { x.strokeStyle = 'rgba(255,110,70,.8)'; x.beginPath(); x.ellipse(px, py + 4, 13 + Math.sin(now / 90) * 2, 6, 0, 0, 7); x.stroke(); }
         if (f & 4) { x.fillStyle = 'rgba(140,220,255,.7)'; x.fillRect(px - 7, py + 3, 14, 2); }
         if (f & 8) this.stars(px, py - 28, now);
@@ -312,10 +313,10 @@ export class Renderer {
     for (const f of this.fxs) {
       const k = (now - f.t) / 420;
       if ((f.k === 'slash' || f.k === 'stab') && k < 0.5) {
-        const q = k * 2; x.save(); x.translate(f.x, f.y - 3); x.rotate(f.a); x.globalAlpha = 1 - q;
+        const q = k * 2; x.save(); x.translate(f.x, f.y - 3); x.rotate(f.a); x.globalAlpha = 1 - q; if (f.n === 1) x.scale(1.25, -1.25); else if (f.n === 2) x.scale(1.5, 1.5);
         for (const [r, w, c] of f.k === 'stab' ? [[14, 4, '#fff']] : [[24, 9, '#fff'], [19, 5, '#ffd9a0']]) { x.strokeStyle = c; x.lineWidth = w * (1 - q * 0.5); x.beginPath(); x.arc(0, 0, r, -1.2, -1.2 + 2.4 * Math.min(1, q * 1.8)); x.stroke(); } x.restore();
-      } else if (f.k === 'spin') { x.globalAlpha = 1 - k; x.lineWidth = 9 * (1 - k); for (const [r, c] of [[38, '#fff'], [30, '#ff9a5a']]) { x.strokeStyle = c; x.beginPath(); x.arc(f.x, f.y - 3, r, k * 9, k * 9 + 4.6); x.stroke(); } }
-      else if (['boom', 'frost', 'meteor', 'slam', 'level'].includes(f.k)) { const r = (f.r || 24) * Math.min(1, 0.3 + k * 1.2); x.globalAlpha = (1 - k) * 0.8; x.strokeStyle = { frost: '#c8f4ff', level: '#ffe080' }[f.k] || '#ffc060'; x.lineWidth = 4 * (1 - k) + 1; x.beginPath(); x.ellipse(f.x, f.y, r, r * (f.k === 'level' ? 0.45 : 1), 0, 0, 7); x.stroke(); if (f.k === 'boom' || f.k === 'meteor') { x.globalAlpha = (1 - k) * 0.4; x.fillStyle = '#ff9040'; x.fill(); } }
+      } else if (f.k === 'spin') { x.globalAlpha = 1 - k; x.lineWidth = 9 * (1 - k); const R0 = f.r || 44; for (const [r, c] of [[R0 * 0.86, '#fff'], [R0 * 0.68, '#ff9a5a']]) { x.strokeStyle = c; x.beginPath(); x.arc(f.x, f.y - 3, r, k * 9, k * 9 + 4.6); x.stroke(); } }
+      else if (['boom', 'frost', 'meteor', 'slam', 'level', 'finish'].includes(f.k)) { const r = (f.r || 24) * Math.min(1, 0.3 + k * 1.2); x.globalAlpha = (1 - k) * 0.8; x.strokeStyle = { frost: '#c8f4ff', level: '#ffe080' }[f.k] || '#ffc060'; x.lineWidth = 4 * (1 - k) + 1; x.beginPath(); x.ellipse(f.x, f.y, r, r * (f.k === 'level' ? 0.45 : 1), 0, 0, 7); x.stroke(); if (f.k === 'boom' || f.k === 'meteor') { x.globalAlpha = (1 - k) * 0.4; x.fillStyle = '#ff9040'; x.fill(); } }
       x.globalAlpha = 1;
     }
     x.lineWidth = 1;

@@ -1,4 +1,4 @@
-// VERSION: v2.0.0 — 2026-12-27 — 병사 효과음
+// VERSION: v2.1.0 — 2026-12-27 — 3연격 마무리 효과음
 // WebAudio 칩튠 효과음과 짧은 배경음. 첫 조작 이후에만 소리가 난다.
 let ac = null, master, music, on = true, timer = 0, step = 0, mode = 'calm', next = 0;
 const last = {};
@@ -40,7 +40,7 @@ function hiss(dur, freq, vol = 0.4) {
 }
 const S = {
   slash: () => hiss(0.12, 3500, 0.35), fire: () => tone(700, 260, 0.1, 'square', 0.12), hit: () => tone(220, 90, 0.08, 'square', 0.2), hurt: () => tone(180, 60, 0.16, 'sawtooth', 0.3),
-  spin: () => hiss(0.3, 4500, 0.5), dash: () => hiss(0.2, 2500, 0.4), frost: () => tone(1400, 300, 0.35, 'triangle', 0.4), buff: () => tone(200, 600, 0.35, 'sawtooth', 0.2),
+  finish: () => { hiss(0.28, 1800, 0.7); tone(160, 50, 0.25, 'sine', 0.6); }, spin: () => hiss(0.3, 4500, 0.5), dash: () => hiss(0.2, 2500, 0.4), frost: () => tone(1400, 300, 0.35, 'triangle', 0.4), buff: () => tone(200, 600, 0.35, 'sawtooth', 0.2),
   boom: () => hiss(0.35, 1200, 0.6), meteor: () => { hiss(0.7, 900, 1); tone(120, 30, 0.6, 'sine', 0.8); }, slam: () => { hiss(0.4, 600, 0.8); }, die: () => tone(400, 60, 0.18, 'square', 0.15),
   pdie: () => tone(500, 50, 0.7, 'sawtooth', 0.35), level: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.16, 'square', 0.22, ac.currentTime + i * 0.08)),
   gold: () => { tone(990, 990, 0.05, 'square', 0.14); tone(1320, 1320, 0.1, 'square', 0.14, ac.currentTime + 0.05); }, item: () => { tone(660, 880, 0.12, 'triangle', 0.35); }, gear: () => [660, 880, 1175].forEach((f, i) => tone(f, f, 0.1, 'triangle', 0.4, ac.currentTime + i * 0.06)),

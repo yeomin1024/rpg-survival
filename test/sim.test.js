@@ -1,4 +1,4 @@
-// VERSION: v2.0.0 — 2026-12-27 — 구역·병사·전투력 규칙 검증으로 재작성
+// VERSION: v2.1.0 — 2026-12-27 — 무쌍 전투 검증 추가
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -92,7 +92,7 @@ test('성장 구간: 시간이 지나도 몬스터 세기는 그대로, 중앙�
   for (let k = 1; k < 5; k++) assert.ok(needPower(dungeonStr(k + 1)) > needPower(dungeonStr(k)));
   const g = mk(); for (const p of g.players) p.inv = 1e9; const count = () => RULES.dungeons.map((_, i) => g.gates.filter((q) => q.grade === i + 1).length);
   assert.deepEqual(count(), [...RULES.dungeons]); run(g, 200); assert.deepEqual(count(), [...RULES.dungeons]);
-  for (const m of g.mobs.filter((q) => q.z === 0)) { assert.equal(m.s, fieldStr(g.centerDist(m.hx, m.hy))); assert.equal(m.mhp, mobHp(m.k, m.s)); }
+  for (const m of g.mobs.filter((q) => q.z === 0)) { assert.equal(m.s, fieldStr(g.centerDist(m.hx, m.hy))); if (!m.lead) assert.equal(m.mhp, mobHp(m.k, m.s)); }
   for (let i = 0; i < 4; i++) assert.equal(g.base(i).core.hp, RULES.coreHp, '몬스터는 기지를 공격하지 않는다');
 });
 
@@ -157,6 +157,17 @@ test('기술: 무기 등급으로 열리고 직업별 3종이 모두 효과를 �
     p.inp.aim = 0; assert.ok(g.cmd(0, { c: 'skill', i }), `${cls}${i}`); assert.equal(g.cmd(0, { c: 'skill', i }), false, '재사용 대기');
     const x = p.x; run(g, 1.5);
     if (cls === 'warrior' && i === 2) assert.ok(p.buff > 0); else if (cls === 'archer' && i === 1) assert.ok(Math.abs(p.x - x) > 40); else assert.ok(m.hp < 5000, `${cls}${i} 피해`);
+  }
+});
+
+test('무쌍: 3연격이 이어지고 3타가 졸병을 띄우며, 게이지가 차면 무쌍난무로 무리를 쓸어버린다', () => {
+  for (const cls of ['warrior', 'mage', 'archer']) {
+    const g = quiet(mk([cls, 'mage', 'mage', 'mage'])), p = g.players[0]; g.addPack('goblin', p.x + 30, p.y, 0, 12, () => 1, true); for (const m of g.mobs) m.hp = m.mhp = 9999;
+    p.inp = { mx: 0, my: 0, aim: 0, atk: true }; let air = false; const seen = new Set();
+    for (let i = 0; i < 75; i++) { g.step(); g.flushEvents(); seen.add(p.combo); air ||= g.mobs.some((m) => m.air > 0); p.hp = p.st.hp; }
+    assert.equal(seen.size, 3, cls); assert.ok(air, `${cls} 띄우기`); assert.ok(p.hits > 5 && p.mu > 0);
+    p.mu = 50; assert.equal(g.cmd(0, { c: 'musou' }), false); p.mu = 100; assert.ok(g.cmd(0, { c: 'musou' }));
+    g.mobs.forEach((m, i) => { m.hp = 5; m.x = p.x + 20 + (i % 4) * 8; m.y = p.y + (i % 3) * 8; }); const hp = p.hp; run(g, 3.3); assert.equal(g.mobs.filter((m) => !m.dead).length, 0, `${cls} 전멸`); assert.ok(p.hp >= hp && p.ko >= 12);
   }
 });
 

@@ -1,8 +1,8 @@
-// VERSION: v2.0.0 — 2026-12-27 — 병사 창·입구 정보·병사 배치 모드, 제작/상점/건물 창 삭제
+// VERSION: v2.1.0 — 2026-12-27 — 무쌍 게이지, 연속 타격·격파 표시
 // HUD와 창(가방·병사), 입구 정보 카드. 상태는 서버가 준 me 만 믿고 다시 그린다.
 import {
   CLASSES, ITEMS, TIERS, TIER_COLORS, THEMES, UNITS, UNIT_KEYS, OPTIONS, PLAYER_COLORS, WEAPON_ATK, ARMOR_DEF, ARMOR_HP, RULES,
-  gearName, gearScore, dismantle, enhCost, enhChance, fuseCost, plusMul, weaponPower, unitPower, armyPower, josa,
+  gearName, gearScore, dismantle, enhCost, enhChance, fuseCost, plusMul, weaponPower, unitPower, armyPower, josa, MUSOU,
 } from '../shared/data.js';
 import { icon, gearIcon, heroSprite, unitSprite, url } from './sprites.js';
 import { sfx } from './audio.js';
@@ -38,7 +38,7 @@ export class UI {
     $('bbar').addEventListener('click', (e) => { const b = e.target.closest('[data-b]'); if (b) this.setPlace(b.dataset.b === 'x' ? null : +b.dataset.b); });
     $('quick').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-q]'); if (b) { e.preventDefault(); this.quick(b.dataset.q); } });
   }
-  quick(q) { if (+q < 3) this.cmd({ c: 'skill', i: +q }); else if (q === 'recall') this.cmd({ c: 'recall' }); else this.cmd({ c: 'pot', k: q }); }
+  quick(q) { if (+q < 3) this.cmd({ c: 'skill', i: +q }); else if (q === 'musou') this.cmd({ c: 'musou' }); else if (q === 'recall') this.cmd({ c: 'recall' }); else this.cmd({ c: 'pot', k: q }); }
 
   start(names, you) {
     this.names = names; this.you = you; this.me = null; this.sel = null; this.usel = null; this.close(); this.setPlace(null); this.gate(null); $('feed').textContent = ''; $('quick').textContent = '';
@@ -57,11 +57,14 @@ export class UI {
     const w = $('clock'), n = s.safe || Math.floor(s.now);
     w.className = s.ph === 'fight' ? 'fight' : ''; w.firstChild.textContent = s.safe ? '보호 시간' : `생존 ${this.score?.filter((q) => q.st !== 'out').length ?? 4}명`; w.lastChild.textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
     for (const b of $('quick').children) {
+      if (b.dataset.q === 'musou') { b.querySelector('s').style.height = `${100 - s.my.mu}%`; b.querySelector('u').textContent = s.my.mu < 100 ? `${s.my.mu}` : ''; b.classList.toggle('ready', s.my.mu >= 100); continue; }
       const q = b.dataset.q, sk = +q < 3 ? CLASSES[me.cls].skills[q] : null, cd = sk ? s.my.cd[q] : q === 'recall' ? 0 : s.my.pot, max = sk ? sk.cd : 4;
       b.querySelector('s').style.height = `${Math.min(100, (cd / max) * 100)}%`; b.querySelector('u').textContent = cd > 0 ? Math.ceil(cd) : '';
       b.classList.toggle('off', sk ? (me.w?.t || 0) < sk.t || s.my.mp < sk.mp : !me.items[q]);
       if (!sk) b.querySelector('em').textContent = me.items[q] || 0;
     }
+    const H = $('hits'), hot = s.my.hits > 4 || s.my.ko > 4; H.hidden = !hot;
+    if (hot) { const key = `${s.my.hits}/${s.my.ko}`; if (key !== this.hk) { this.hk = key; H.innerHTML = `${s.my.hits > 4 ? `<b>${s.my.hits}</b> HIT` : ''}<span>${s.my.ko} 연속 격파</span>`; H.style.setProperty('--h', Math.min(1.5, 1 + s.my.hits / 300)); } }
     const d = $('dead');
     d.hidden = s.my.st !== 'dead'; if (!d.hidden) d.textContent = `쓰러졌습니다. ${s.my.rs}초 뒤 기지에서 부활`;
   }
@@ -72,7 +75,7 @@ export class UI {
   }
   drawQuick() {
     const me = this.me, f = $('face').getContext('2d'); f.clearRect(0, 0, 22, 22); f.drawImage(heroSprite(me.cls, me.id, me.a?.t || 1, Math.PI / 2, 0), -2, -4);
-    $('quick').innerHTML = [...CLASSES[me.cls].skills.map((s, i) => [i, `${me.cls}${i}`, i + 1, `${s.name} (${TIERS[s.t]} 무기부터, MP ${s.mp}): ${s.desc}`]), ['hp', 'hp', 'Q', 'HP 물약'], ['mp', 'mp', 'E', 'MP 물약'], ['recall', 'recall', 'T', '귀환석: 기지로 이동']]
+    $('quick').innerHTML = [...CLASSES[me.cls].skills.map((s, i) => [i, `${me.cls}${i}`, i + 1, `${s.name} (${TIERS[s.t]} 무기부터, MP ${s.mp}): ${s.desc}`]), ['musou', 'musou', 'R', `무쌍난무 ${MUSOU[me.cls]}: 적을 때려 게이지를 채우면 3초간 무적으로 휩쓴다`], ['hp', 'hp', 'Q', 'HP 물약'], ['mp', 'mp', 'E', 'MP 물약'], ['recall', 'recall', 'T', '귀환석: 기지로 이동']]
       .map(([q, ic, key, t]) => `<button class="slot" data-q="${q}" title="${t}" aria-label="${t}">${img(ic)}<s></s><u></u><kbd>${key}</kbd><em></em></button>`).join('');
   }
 
@@ -83,8 +86,8 @@ export class UI {
     if (big) { const b = $('banner'); b.textContent = text; b.className = c; void b.offsetWidth; b.classList.add('on'); }
   }
   event(e) {
-    if (e.e === 'msg') this.feed(e.text, e.c, /보호 시간 종료|함락|탈락|생존자|기지 완성|게임 오버|침입/.test(e.text));
-    else if (e.e === 'get') { this.feed(`+ ${e.gold ? `${e.gold} 골드` : e.g ? `[${TIERS[e.g.t]}] ${gearName(e.g)}` : `${nameOf(e.k)} ${e.n}`}`, e.g && e.g.t > 2 ? 'warn' : ''); sfx(e.gold ? 'gold' : e.g ? 'gear' : 'item'); }
+    if (e.e === 'msg') this.feed(e.text, e.c, /보호 시간 종료|연속 격파|무쌍난무|함락|탈락|생존자|기지 완성|게임 오버|침입/.test(e.text));
+    else if (e.e === 'get') { if (!e.gold) this.feed(`+ ${e.gold ? `${e.gold} 골드` : e.g ? `[${TIERS[e.g.t]}] ${gearName(e.g)}` : `${nameOf(e.k)} ${e.n}`}`, e.g && e.g.t > 2 ? 'warn' : ''); sfx(e.gold ? 'gold' : e.g ? 'gear' : 'item'); }
     else if (e.e === 'forge') { this.feed(e.text, e.ok ? 'good' : 'bad'); sfx(e.ok ? 'forge' : 'fail'); }
   }
 
