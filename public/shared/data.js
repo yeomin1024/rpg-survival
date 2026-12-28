@@ -1,6 +1,6 @@
-// VERSION: v5.0.0 — 2026-12-28 — 무한 모드, 어디서나 정비, 낮은 체력 깜박임
+// VERSION: v6.0.0 — 2026-12-28 — 부양 이동, 칸 단위 본체 성장, 레벨에 따라 줄어드는 사거리·속도, 새 부품 20종, 던전 삭제
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v5.0.0';
+export const VERSION = 'v6.0.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -10,17 +10,23 @@ export const RULES = {
   botBack: 10,                          // 파괴된 AI가 처음부터 다시 시작하기까지의 시간(초)
   lowHp: 0.35,                          // 체력이 이 비율 아래인 블록은 빨갛게 깜박인다
   maxLv: 5, lvDmg: 1.9, lvHp: 1.5,      // 같은 부품 2개 합성 = 등급 +1
-  maxY: 7, maxParts: 110,
+  maxY: 7, maxParts: 150, maxBody: 121,   // 본체 최대 칸 수(11×11)
   pvpMul: 0.22, ultTime: 3, ultPvp: 0.5,
   regenWait: 4, regen: 0.02,            // 4초간 맞지 않으면 초당 2% 자동 수리
+  coreWait: 5, coreRegen: 0.015,        // 코어가 5초간 맞지 않으면 다른 부품이 맞는 중이어도 초당 1.5% 회복
   placeHp: 0.5,                         // 새로 단 부품은 체력 50%로 시작 → 전투 중 떼었다 붙이기 방지
   dropLock: 15,                         // 무너진 부품을 본인이 다시 줍기까지의 시간(초). 상대는 바로 줍는다
-  mids: 24, bosses: 10, mines: 38, lavas: 19, towers: 12,   // 맵에 유지되는 꾸러미와 함정 수
+  mids: 36, bosses: 15, mines: 38, lavas: 19, towers: 12,   // 맵에 유지되는 꾸러미와 함정 수
   loungeT: 120,                         // 안전구역에 한 번에 머무는 최대 시간
   sell: 0.4, maxProj: 4,
   farm: 3,                              // 몬스터가 쫓아오지 않아 줄어든 사냥량을 채우는 일반몹 보상 배율(돈·경험치·전리품 확률)
-  dungeons: 10, arenaR: 34, koStep: 100, koWait: 5, hitWait: 2.5,
+  koStep: 100, koWait: 5, hitWait: 2.5,
 };
+// 레벨업 n번째에 늘어나는 본체 칸 수: 6, 5, 4, 3, 2, 이후 1
+export const bodyGain = (n) => Math.max(1, 7 - n);
+// 이동 속도와 사거리 배율은 레벨만으로 정해진다(강화·부품으로 오르지 않음). n = 레벨 - 1
+export const speedAt = (n) => 7.5 + 5.5 * Math.exp(-n / 9);                // 레벨 1: 13 → 10: 9.5 → 30: 7.7
+export const rangeAt = (n) => 0.8 + 0.45 * Math.exp(-n / 9);               // 레벨 1: 1.25배 → 10: 0.97 → 30: 0.82
 export const need = (n) => 40 + n * 45 + n * n * 14;          // n레벨에서 다음 레벨까지 필요한 경험치
 export const mobHpMul = (min) => 1 + min * 0.45 + min * min * 0.12;       // 시간(분)에 따른 몬스터 강화
 export const mobAtkMul = (min) => 1 + min * 0.3;
@@ -28,14 +34,20 @@ export const mobTotal = (min) => Math.min(1200, 750 + min * 50);           // �
 
 export const DIFF = { easy: { mob: 0.75, bot: 0.7 }, normal: { mob: 1, bot: 0.9 }, hard: { mob: 1.25, bot: 1.05 } };
 
-// type: core·block 은 뼈대(다른 부품을 붙일 수 있음). wheel·weapon·util 은 뼈대 면에만 붙는다.
+// type: core·block 은 뼈대(다른 부품을 붙일 수 있음). weapon·util 은 뼈대 면에만, lift(부양 장치)는 본체 밑면에만 붙는다.
 export const PARTS = {
   core:     { type: 'core', name: '코어', hp: 420, m: 4, d: '기지의 중심. 체력이 다하면 기지가 부서진다. 본체 크기의 정육면체 안에서 옮길 수 있다' },
   frame:    { type: 'block', name: '나무 블록', hp: 80, m: 1, cost: 6, d: '가볍고 싸다' },
   iron:     { type: 'block', name: '철 블록', hp: 200, m: 2.2, cost: 18, d: '튼튼하지만 무겁다' },
   steel:    { type: 'block', name: '강철 블록', hp: 460, m: 3.4, cost: 48, d: '아주 튼튼하고 아주 무겁다' },
-  wheel:    { type: 'wheel', name: '바퀴', hp: 130, m: 1, load: 9, cost: 14, d: '무게 9를 버티고 부서지지 않는다. 한쪽만 남으면 그쪽으로 쏠린다' },
-  tread:    { type: 'wheel', name: '무한궤도', hp: 320, m: 2.5, load: 20, cost: 55, d: '무게 20을 버티고 부서지지 않는다' },
+  stone:    { type: 'block', name: '돌벽', hp: 150, m: 2, cost: 10, d: '값싸고 단단하지만 무거운 벽' },
+  alloy:    { type: 'block', name: '경량 합금', hp: 240, m: 1.2, cost: 62, d: '철보다 튼튼하고 나무만큼 가볍다' },
+  obsid:    { type: 'block', name: '흑요석 벽', hp: 950, m: 5.2, cost: 120, d: '가장 튼튼하고 가장 무겁다' },
+  spike:    { type: 'block', name: '가시벽', hp: 190, m: 2.3, cost: 40, d: '물어뜯는 몬스터에게 피해를 되돌려 준다' },
+  regrow:   { type: 'block', name: '재생벽', hp: 200, m: 1.8, cost: 55, d: '맞는 중에도 초당 4%씩 스스로 낫는다' },
+  boom:     { type: 'block', name: '폭발벽', hp: 110, m: 1.6, cost: 34, d: '부서질 때 크게 터져 주위 적을 날린다' },
+  hover:    { type: 'lift', name: '부양 장치', hp: 130, m: 1, load: 9, cost: 14, d: '본체 밑면에 단다. 무게 9를 띄우고 부서지지 않는다' },
+  grav:     { type: 'lift', name: '반중력 엔진', hp: 320, m: 2, load: 21, cost: 55, d: '본체 밑면에 단다. 무게 21을 띄우고 부서지지 않는다' },
   mg:       { type: 'weapon', name: '기관총', hp: 70, m: 1.2, dmg: 7, cd: 0.2, range: 17, evo: 'crew', evoName: '개틀링', d: '가까운 적을 빠르게 쏜다' },
   cannon:   { type: 'weapon', name: '대포', hp: 100, m: 3, dmg: 34, cd: 1.5, range: 20, r: 3.2, evo: 'radar', evoName: '거포', d: '터지는 포탄' },
   ballista: { type: 'weapon', name: '노포', hp: 80, m: 1.8, dmg: 21, cd: 1.0, range: 22, evo: 'crew', evoName: '공성 노포', d: '일직선을 꿰뚫는다' },
@@ -44,13 +56,27 @@ export const PARTS = {
   missile:  { type: 'weapon', name: '유도탄', hp: 70, m: 1.8, dmg: 18, cd: 1.8, range: 26, n: 3, r: 2.2, evo: 'radar', evoName: '유성 탄막', d: '여러 발이 흩어져 터진다' },
   saw:      { type: 'weapon', name: '톱날', hp: 170, m: 1.8, dmg: 20, cd: 0.25, range: 2.4, evo: 'engine', evoName: '분쇄기', d: '닿은 적을 갈아 버린다. 옆면에 달자' },
   frost:    { type: 'weapon', name: '냉기 방출기', hp: 80, m: 1.5, dmg: 8, cd: 1.6, range: 8, evo: 'battery', evoName: '절대영도', d: '주위를 얼려 느리게 한다' },
+  shotgun:  { type: 'weapon', name: '산탄포', hp: 90, m: 2, dmg: 19, cd: 1.1, range: 9.5, evo: 'crew', evoName: '폭풍 산탄포', d: '앞쪽 부채꼴의 무리를 밀쳐 낸다' },
+  laser:    { type: 'weapon', name: '레이저', hp: 60, m: 1.5, dmg: 4.6, cd: 0.2, range: 14, evo: 'lens', evoName: '태양 광선', d: '일직선의 적을 계속 태운다' },
+  mortar:   { type: 'weapon', name: '박격포', hp: 100, m: 3.4, dmg: 48, cd: 2.8, range: 28, r: 4.4, evo: 'radar', evoName: '대구경 박격포', d: '느리지만 멀리, 넓게 터진다' },
+  rail:     { type: 'weapon', name: '레일건', hp: 80, m: 2.8, dmg: 95, cd: 3.8, range: 30, evo: 'battery', evoName: '전자기 가속포', d: '한 줄을 통째로 꿰뚫는 강한 한 발' },
+  poison:   { type: 'weapon', name: '독 분사기', hp: 70, m: 1.4, dmg: 5, cd: 3.2, range: 14, r: 3.4, evo: 'vamp', evoName: '역병 구름', d: '4초간 남는 독구름을 던진다' },
+  gravity:  { type: 'weapon', name: '중력포', hp: 80, m: 2.2, dmg: 22, cd: 3.4, range: 17, r: 6, evo: 'shield', evoName: '블랙홀', d: '적을 한곳으로 끌어모은다' },
+  orbit:    { type: 'weapon', name: '회전 칼날', hp: 120, m: 1.8, dmg: 11, cd: 0.4, range: 4.2, evo: 'engine', evoName: '칼날 폭풍', d: '둘레를 도는 칼날로 가까운 적을 벤다' },
+  drone:    { type: 'weapon', name: '드론 격납고', hp: 70, m: 1.7, dmg: 11, cd: 1.3, range: 21, n: 3, evo: 'repair', evoName: '드론 편대', d: '드론 여러 대가 흩어져 공격한다' },
   ram:      { type: 'weapon', name: '충각', hp: 260, m: 2.2, dmg: 0, cd: 0, range: 0, d: '앞면 전용. 들이받는 피해 +60%. 기지 무게 80부터 효과가 난다' },
-  engine:   { type: 'util', name: '엔진', hp: 90, m: 1.8, v: 11, d: '출력 증가. 무거운 차에 필수' },
+  engine:   { type: 'util', name: '엔진', hp: 90, m: 1.8, v: 11, d: '버티는 무게 +11, 가속이 빨라진다' },
   crew:     { type: 'util', name: '병사석', hp: 80, m: 0.8, v: 0.25, d: '병사가 옆 칸 무기의 발사 속도를 25% 올린다' },
-  radar:    { type: 'util', name: '조준기', hp: 60, m: 0.6, v: 0.1, d: '모든 무기 사거리 +10%' },
+  radar:    { type: 'util', name: '조준기', hp: 60, m: 0.6, v: 0.05, d: '치명타 확률 +5%' },
   battery:  { type: 'util', name: '축전지', hp: 70, m: 1.2, v: 0.07, d: '모든 무기 발사 속도 +7%, 필살기 충전 +20%' },
   repair:   { type: 'util', name: '수리 로봇', hp: 80, m: 1, v: 5, d: '가장 많이 부서진 부품을 초당 5 수리' },
   shield:   { type: 'util', name: '보호막', hp: 80, m: 1.4, v: 70, d: '피해 70을 대신 막고 다시 찬다' },
+  lens:     { type: 'util', name: '증폭 수정', hp: 60, m: 0.8, v: 0.06, d: '모든 무기 피해 +6%' },
+  plate:    { type: 'util', name: '반응 장갑', hp: 160, m: 1.8, v: 0.04, d: '기지 전체가 받는 피해 -4%' },
+  vamp:     { type: 'util', name: '흡수 장치', hp: 70, m: 1, v: 1.2, d: '적을 잡을 때마다 가장 약한 부품 수리 +1.2' },
+  layer:    { type: 'util', name: '지뢰 살포기', hp: 80, m: 1.4, v: 1, d: '9초마다 뒤쪽에 지뢰를 떨어뜨린다' },
+  mint:     { type: 'util', name: '금화 압착기', hp: 60, m: 1, v: 0.12, d: '줍는 돈 +12%' },
+  heart:    { type: 'util', name: '코어 강화기', hp: 90, m: 1.4, v: 0.2, d: '코어 최대 체력 +20%' },
   magnet:   { type: 'util', name: '자석', hp: 60, m: 0.8, v: 3, d: '줍는 거리 +3' },
   booster:  { type: 'util', name: '부스터', hp: 70, m: 1, v: 0.2, d: '돌진 대기 시간 -20%, 돌진 위력 증가' },
 };
@@ -64,21 +90,21 @@ export const partHp = (k, lv) => PARTS[k].hp * RULES.lvHp ** (lv - 1);
 // 레벨이 오를 때 LEVEL_UPS 순서대로 저절로 적용되는 강화. max = 최대 횟수
 export const RELICS = {
   dmg:   { name: '공격력', d: '모든 무기 피해 +12%', v: 0.12 }, rate: { name: '공격속도', d: '발사 속도 +8%', v: 0.08 },
-  proj:  { name: '발사탄수', d: '모든 무기가 한 발씩 더 쏜다', v: 1, max: 4 }, body: { name: '본체 크기', d: '본체가 커져 바퀴와 블록을 더 달 수 있다', v: 1, max: 4 },
-  area:  { name: '공격 범위', d: '폭발·범위 +12%', v: 0.12 }, range: { name: '사거리', d: '사거리 +10%', v: 0.1 },
+  proj:  { name: '발사탄수', d: '모든 무기가 한 발씩 더 쏜다', v: 1, max: 4 },
+  area:  { name: '공격 범위', d: '폭발·범위 +12%', v: 0.12 },
   hull:  { name: '부품 체력', d: '코어와 모든 부품 체력 +15%', v: 0.15 }, armor: { name: '방어력', d: '받는 피해 -6%', v: 0.06, max: 8 },
-  crit:  { name: '치명타', d: '치명타 확률 +7%', v: 0.07 }, power: { name: '엔진 출력', d: '출력 +12%, 더 빨라진다', v: 0.12 },
+  crit:  { name: '치명타', d: '치명타 확률 +7%', v: 0.07 },
   ram:   { name: '충돌 피해', d: '들이받는 피해 +35%', v: 0.35 }, mend: { name: '흡수 수리', d: '적 격파 시 부품 수리 +0.6', v: 0.6 },
   luck:  { name: '행운', d: '돈 +10%, 전리품이 더 잘 나온다', v: 0.1 },
 };
-const LEVEL_UPS = ['dmg', 'hull', 'rate', 'body', 'armor', 'dmg', 'proj', 'mend', 'rate', 'body', 'crit', 'hull', 'dmg', 'proj', 'area', 'power', 'rate', 'armor', 'luck', 'range', 'ram'];
+const LEVEL_UPS = ['dmg', 'hull', 'rate', 'armor', 'dmg', 'proj', 'mend', 'rate', 'crit', 'hull', 'dmg', 'proj', 'area', 'rate', 'armor', 'luck', 'ram'];
 // n번째 레벨업에서 받을 강화. 최대 횟수에 닿은 것은 건너뛴다
 export const upgradeAt = (n, have) => { for (let i = 0; ; i++) { const k = LEVEL_UPS[(n - 1 + i) % LEVEL_UPS.length]; if ((have[k] || 0) < (RELICS[k].max || 99)) return k; } };
 
 export const CLASSES = {
   warrior: { name: '전사', color: '#c8402f', start: ['saw', 'ram'], mod: { hull: 0.45, ram: 0.5, dmg: 0.15, range: -0.1 }, pro: ['부품 체력 +45%', '무기 피해 +15%', '충돌 피해 +50%'], con: '사거리 -10%', kit: '톱날과 충각', ult: '폭풍 회전' },
   mage:    { name: '마법사', color: '#6a4bc4', start: ['tesla'], mod: { area: 0.25, dmg: 0.12, hull: -0.1 }, pro: ['폭발·범위 +25%', '무기 피해 +12%'], con: '부품 체력 -10%', kit: '번개 코일', ult: '별의 폭우' },
-  archer:  { name: '궁수', color: '#2f8f58', start: ['ballista'], mod: { range: 0.1, power: 0.15, area: -0.12 }, pro: ['사거리 +10%', '엔진 출력 +15%'], con: '폭발·범위 -12%', kit: '노포', ult: '천 개의 화살' },
+  archer:  { name: '궁수', color: '#2f8f58', start: ['ballista'], mod: { range: 0.1, crit: 0.1, area: -0.12 }, pro: ['사거리 +10%', '치명타 확률 +10%'], con: '폭발·범위 -12%', kit: '노포', ult: '천 개의 화살' },
 };
 export const CLASS_KEYS = Object.keys(CLASSES);
 
@@ -95,15 +121,10 @@ export const MOBS = {
   king:     { name: '폐허의 왕', hp: 9000, atk: 40, spd: 4.4, r: 3, xp: 300, boss: true },
 };
 export const MOB_KEYS = Object.keys(MOBS);
-export const GRADES = [
-  { name: '일반', min: 2, rec: 130, color: '#9fd080' }, { name: '희귀', min: 5, rec: 480, color: '#6fb8ff' },
-  { name: '영웅', min: 8, rec: 1200, color: '#d08aff' }, { name: '전설', min: 11, rec: 2600, color: '#ffc040' },
-];
-export const THEMES = [{ name: '고대 무덤', mobs: ['skeleton', 'goblin'] }, { name: '늑대 굴', mobs: ['wolf', 'goblin'] }, { name: '오크 요새', mobs: ['orc', 'goblin'] }, { name: '불타는 균열', mobs: ['imp', 'orc'] }];
 export const PICKUPS = ['coin', 'part', 'heal', 'magnet', 'bomb', 'box', 'hbox', 'item'];
 // 한 번 쓰면 사라지는 아이템. 대부분 맵에 새 요소를 만든다
 export const ITEMS = {
-  safe:   { name: '간이 안전구역', cost: 160, w: 2, d: '20초간 몬스터와 피해를 막는 구역. 안에서 기지를 정비할 수 있다' },
+  safe:   { name: '간이 안전구역', cost: 160, w: 2, d: '20초간 몬스터와 피해를 막는 구역. 안에서는 부품도 천천히 낫는다' },
   mine:   { name: '지뢰 묶음', cost: 60, w: 4, d: '뒤쪽에 지뢰 3개를 깐다. 나에게는 터지지 않는다' },
   lava:   { name: '용암병', cost: 80, w: 3, d: '뒤쪽에 25초간 용암 웅덩이를 만든다' },
   turret: { name: '임시 포탑', cost: 110, w: 3, d: '30초간 스스로 쏘는 포탑을 세운다' },

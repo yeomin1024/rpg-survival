@@ -1,4 +1,4 @@
-// VERSION: v4.0.0 — 2026-12-28 — 본체, 꾸러미·함정·설치물, 아이템, 블록 아바타 모델
+// VERSION: v6.0.0 — 2026-12-28 — 부양 장치와 새 무기·벽·유틸 모델, 칸 단위 본체
 import * as THREE from '../vendor/three.module.min.js';
 import { LV_COLORS } from '../shared/data.js';
 
@@ -18,7 +18,8 @@ export function mesh(list) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
 }
 const W = '#a8743e', W2 = '#7d5228', ST = '#8d95a3', S2 = '#5c6472', DK = '#33363f', BR = '#d9a441', RD = '#d8452f';
-const wheel = (r, t, c) => { const o = []; for (let i = 0; i < 4; i++) o.push([0, 0, 0, t, r * 2, r * 0.83, c, 0, (i * Math.PI) / 4]); return o; };
+const block = (c, d, x = []) => ({ base: [[0, 0, 0, 0.98, 0.98, 0.98, c], [0, 0.46, 0, 1.01, 0.08, 1.01, d], [0, -0.46, 0, 1.01, 0.08, 1.01, d], ...x] });
+const ring = (r, y, w, h, c, n = 8) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [Math.sin(a) * r, y, Math.cos(a) * r, w, h, 0.12, c, a]; });
 
 // base: 몸통(고정), top: 조준하며 도는 부분
 export const PART_MODEL = {
@@ -42,27 +43,42 @@ export const PART_MODEL = {
   repair: { base: [[0, -0.1, 0, 0.7, 0.62, 0.7, '#e8e2d0'], [0, 0.0, 0.36, 0.4, 0.13, 0.04, RD], [0, 0.0, 0.36, 0.13, 0.4, 0.04, RD]], spin: [[0, 0.38, 0, 0.3, 0.3, 0.3, ST], [0.3, 0.42, 0, 0.6, 0.1, 0.1, BR]] },
   shield: { base: [[0, -0.34, 0, 0.8, 0.3, 0.8, '#33508a']], spin: [[0, 0.18, 0, 0.5, 0.5, 0.5, '#6fc0ff', 0.78], [0, 0.18, 0, 0.8, 0.08, 0.8, '#cfeaff']] },
   magnet: { base: [[0, -0.34, 0, 0.6, 0.3, 0.6, S2]], spin: [[0, -0.06, 0, 0.7, 0.2, 0.24, RD], [0.26, 0.2, 0, 0.2, 0.4, 0.24, RD], [-0.26, 0.2, 0, 0.2, 0.4, 0.24, RD], [0.26, 0.46, 0, 0.2, 0.16, 0.24, '#fff'], [-0.26, 0.46, 0, 0.2, 0.16, 0.24, '#fff']] },
+  hover: { base: [[0, 0.28, 0, 0.5, 0.44, 0.5, S2], [0, 0.02, 0, 0.92, 0.2, 0.92, DK], [0, 0.02, 0, 0.92, 0.2, 0.92, DK, 0.78], [0, -0.12, 0, 0.7, 0.1, 0.7, '#5fe8ff'], [0, -0.12, 0, 0.7, 0.1, 0.7, '#5fe8ff', 0.78]], spin: ring(0.52, 0.02, 0.2, 0.12, BR, 6) },
+  grav: { base: [[0, 0.28, 0, 0.66, 0.44, 0.66, '#4a3a5c'], [0, 0, 0, 1, 0.26, 1, '#33283f'], [0, -0.17, 0, 0.8, 0.12, 0.8, '#d08aff'], [0, -0.17, 0, 0.8, 0.12, 0.8, '#d08aff', 0.78]], spin: ring(0.6, 0, 0.26, 0.3, '#ffcf5a', 6) },
+  stone: block('#98917f', '#7b7565', [[0.25, 0.16, 0, 0.5, 0.06, 1.01, '#7b7565'], [-0.2, -0.14, 0, 0.6, 0.06, 1.01, '#7b7565'], [0, 0.16, 0.2, 1.01, 0.06, 0.5, '#7b7565']]),
+  alloy: block('#cfe0ea', '#8fb4c8', [[0, 0, 0, 1.01, 0.12, 0.3, '#5fa8c8'], [0, 0, 0, 0.3, 0.12, 1.01, '#5fa8c8']]),
+  obsid: block('#2a2238', '#4b3a6a', [[0.2, 0.1, 0, 0.12, 0.5, 1.02, '#7a4fc0'], [0, -0.1, -0.2, 1.02, 0.4, 0.12, '#7a4fc0']]),
+  spike: block('#6a5a52', DK, [[0.6, 0, 0, 0.36, 0.16, 0.16, '#e4e9f0'], [-0.6, 0, 0, 0.36, 0.16, 0.16, '#e4e9f0'], [0, 0, 0.6, 0.16, 0.16, 0.36, '#e4e9f0'], [0, 0, -0.6, 0.16, 0.16, 0.36, '#e4e9f0'], [0, 0.6, 0, 0.16, 0.36, 0.16, '#e4e9f0']]),
+  regrow: block('#4f8a4a', '#2f5f34', [[0, 0, 0, 1.02, 0.5, 0.2, '#9fe07a'], [0, 0, 0, 0.2, 0.5, 1.02, '#9fe07a'], [0, 0, 0, 1.02, 0.18, 0.54, '#9fe07a'], [0, 0, 0, 0.54, 0.18, 1.02, '#9fe07a']]),
+  boom: block('#c8402f', '#7a2020', [[0, 0, 0, 1.02, 0.26, 1.02, '#ffd040'], [0, 0, 0, 1.03, 0.1, 1.03, DK]]),
+  shotgun: { base: [[0, -0.34, 0, 0.76, 0.3, 0.76, W2]], top: [[0, 0.04, -0.1, 0.5, 0.44, 0.6, '#8a4a30'], [0.13, 0.08, 0.45, 0.22, 0.24, 0.7, DK], [-0.13, 0.08, 0.45, 0.22, 0.24, 0.7, DK], [0, 0.08, 0.8, 0.62, 0.32, 0.12, BR]] },
+  laser: { base: [[0, -0.34, 0, 0.7, 0.3, 0.7, S2]], top: [[0, 0.04, -0.05, 0.4, 0.4, 0.7, '#e8ecf4'], [0, 0.04, 0.5, 0.14, 0.14, 0.6, DK], [0, 0.04, 0.82, 0.24, 0.24, 0.1, '#ff4a6a'], [0.24, 0.04, -0.05, 0.1, 0.24, 0.5, '#ff4a6a'], [-0.24, 0.04, -0.05, 0.1, 0.24, 0.5, '#ff4a6a']] },
+  mortar: { base: [[0, -0.3, 0, 0.98, 0.38, 0.98, S2]], top: [[0, 0.16, 0.05, 0.62, 0.7, 0.62, '#4d5644'], [0, 0.52, 0.14, 0.76, 0.16, 0.76, '#333b2c'], [0, 0.61, 0.14, 0.46, 0.04, 0.46, '#111']] },
+  rail: { base: [[0, -0.34, 0, 0.8, 0.3, 0.8, '#33508a']], top: [[0, 0, -0.2, 0.5, 0.4, 0.5, S2], [0.16, 0.06, 0.45, 0.1, 0.24, 1.4, '#cfd6e6'], [-0.16, 0.06, 0.45, 0.1, 0.24, 1.4, '#cfd6e6'], [0, 0.06, 0.4, 0.14, 0.1, 1.2, '#6fe0ff']] },
+  poison: { base: [[0, -0.34, 0, 0.7, 0.3, 0.7, S2]], top: [[0, 0.06, -0.12, 0.56, 0.6, 0.5, '#7ac040'], [0, 0.4, -0.12, 0.3, 0.12, 0.3, DK], [0, 0.04, 0.36, 0.2, 0.2, 0.6, DK], [0, 0.04, 0.68, 0.32, 0.32, 0.12, '#b8f060']] },
+  gravity: { base: [[0, -0.32, 0, 0.86, 0.34, 0.86, '#33283f'], [0, 0.18, 0, 0.44, 0.44, 0.44, '#140c20']], spin: ring(0.44, 0.18, 0.2, 0.12, '#b070ff', 8) },
+  orbit: { base: [[0, -0.2, 0, 0.5, 0.56, 0.5, S2], [0, 0.14, 0, 0.3, 0.16, 0.3, RD]], spin: [0, 1, 2].map((i) => { const a = (i * Math.PI * 2) / 3; return [Math.sin(a) * 1.1, 0.14, Math.cos(a) * 1.1, 0.24, 0.1, 1.5, '#e4e9f0', a]; }) },
+  drone: { base: [[0, -0.24, 0, 0.94, 0.5, 0.94, '#5a6472'], [0, 0.04, 0, 0.7, 0.06, 0.7, '#ffd040'], [0, 0.2, 0, 0.3, 0.16, 0.3, '#e8ecf4'], [0, 0.2, 0.17, 0.12, 0.08, 0.04, '#ff4a4a']], spin: [[0, 0.34, 0, 0.8, 0.04, 0.12, DK], [0, 0.34, 0, 0.12, 0.04, 0.8, DK]] },
+  lens: { base: [[0, -0.34, 0, 0.7, 0.3, 0.7, S2]], spin: [[0, 0.16, 0, 0.42, 0.7, 0.42, '#ff8ac0', 0.78], [0, 0.16, 0, 0.3, 0.9, 0.3, '#ffd0e8']] },
+  plate: { base: [[0, 0, 0, 0.9, 0.9, 0.9, '#5a6b46'], [0.24, 0.24, 0, 0.42, 0.42, 1, '#7c8f60'], [-0.24, -0.24, 0, 0.42, 0.42, 1, '#7c8f60'], [0, 0.24, 0.24, 1, 0.42, 0.42, '#7c8f60'], [0, -0.24, -0.24, 1, 0.42, 0.42, '#7c8f60']] },
+  vamp: { base: [[0, -0.3, 0, 0.8, 0.38, 0.8, '#3a1a28'], [0, 0.14, 0, 0.44, 0.5, 0.44, '#d8304a'], [0, 0.44, 0, 0.6, 0.12, 0.6, '#3a1a28'], [0.3, 0.12, 0.3, 0.1, 0.6, 0.1, BR], [-0.3, 0.12, 0.3, 0.1, 0.6, 0.1, BR], [0.3, 0.12, -0.3, 0.1, 0.6, 0.1, BR], [-0.3, 0.12, -0.3, 0.1, 0.6, 0.1, BR]] },
+  layer: { base: [[0, 0, 0.1, 0.84, 0.8, 0.7, '#4d5644'], [0, -0.16, -0.38, 0.6, 0.4, 0.3, DK], [0, -0.16, -0.5, 0.36, 0.16, 0.16, '#e03a2a'], [0, 0.44, 0.1, 0.4, 0.1, 0.4, '#ffd040']] },
+  mint: { base: [[0, -0.2, 0, 0.86, 0.5, 0.86, W2], [0.3, 0.2, 0, 0.12, 0.6, 0.2, S2], [-0.3, 0.2, 0, 0.12, 0.6, 0.2, S2], [0, 0.46, 0, 0.72, 0.12, 0.3, S2]], spin: [[0, 0.24, 0, 0.36, 0.36, 0.1, '#ffd440']] },
+  heart: { base: [[0, -0.3, 0, 0.84, 0.36, 0.84, '#4a3a5c'], [0.15, 0.3, 0, 0.3, 0.26, 0.26, '#7ff0ff'], [-0.15, 0.3, 0, 0.3, 0.26, 0.26, '#7ff0ff'], [0, 0.14, 0, 0.44, 0.22, 0.26, '#7ff0ff'], [0, -0.02, 0, 0.2, 0.2, 0.26, '#7ff0ff']] },
   booster: { base: [[0, 0, 0.1, 0.7, 0.7, 0.7, '#c8452c'], [0, 0, -0.36, 0.54, 0.54, 0.3, DK], [0, 0, -0.5, 0.36, 0.36, 0.06, '#ffb040'], [0, 0.4, 0.1, 0.12, 0.2, 0.6, '#fff']] },
 };
-// 바퀴는 X축으로 구른다. 회전 상자를 직접 만든다
-function roll(r, t, dark, hub) {
-  const g = [], tmp = new THREE.Matrix4(), out = [];
-  for (let i = 0; i < 4; i++) g.push([[0, 0, 0, t, r * 2, r * 0.83, dark], (i * Math.PI) / 4]);
-  g.push([[0, 0, 0, t + 0.08, r * 0.9, r * 0.9, hub], 0], [[0, 0, 0, t + 0.12, r * 1.5, r * 0.2, hub], 0]);
-  for (const [b, a] of g) out.push(mesh([b]).applyMatrix4(tmp.makeRotationX(a)));
-  return merge(out);
-}
 export function merge(L) {
   const g = new THREE.BufferGeometry(); let n = 0, k = 0; for (const q of L) { n += q.attributes.position.count; k += q.index.count; }
   for (const a of ['position', 'normal', 'color']) { const F = new Float32Array(n * 3); let o = 0; for (const q of L) { F.set(q.attributes[a].array, o); o += q.attributes[a].array.length; } g.setAttribute(a, new THREE.BufferAttribute(F, 3)); }
   const I = new Uint32Array(k); let o = 0, b = 0; for (const q of L) { for (const i of q.index.array) I[o++] = i + b; b += q.attributes.position.count; } g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
 }
-PART_MODEL.wheel = { base: [], roll: true }; PART_MODEL.tread = { base: [[0, 0.1, 0, 0.5, 0.5, 0.98, '#4d5644'], [0, -0.3, 0, 0.6, 0.6, 1.1, DK], [0, 0, 0, 0.56, 0.14, 1.2, S2]] };
 
 // 본체 판
-export function bodyGeo(a, b, color) {
-  const w = a * 2 + 1, l = b * 2 + 1, L = [[0, 0, 0, w - 0.02, 0.62, l - 0.02, '#4b5162'], [0, 0.34, 0, w - 0.1, 0.12, l - 0.1, '#6b7488'], [0, 0, 0, w + 0.06, 0.2, l + 0.06, color], [0, -0.36, 0, w * 0.6, 0.2, l + 0.1, DK]];
-  for (let i = -a; i <= a; i++) for (let j = -b; j <= b; j++) L.push([i, 0.41, j, 0.86, 0.06, 0.86, (i + j) & 1 ? '#7d879c' : '#8a94a8']);
+export function bodyGeo(cells, color) {
+  const L = [], has = new Set(cells.map((c) => c.join())); for (const [i, j] of cells) {
+    L.push([i, 0, j, 1, 0.62, 1, '#4b5162'], [i, 0.34, j, 0.98, 0.12, 0.98, '#6b7488'], [i, 0.41, j, 0.86, 0.06, 0.86, (i + j) & 1 ? '#7d879c' : '#8a94a8']);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has.has(`${i + a},${j + b}`)) L.push([i + a * 0.5, 0, j + b * 0.5, a ? 0.08 : 1.06, 0.2, b ? 0.08 : 1.06, color]);
+  }
   return mesh(L);
 }
 const cache = new Map(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -70,8 +86,7 @@ export const partMat = mat, hotMat = mat.clone();   // hotMat: 곧 부서질 부
 export function geo(k, slot, lv = 1, evo = 0) {
   const h = `${k}/${slot}/${lv}/${evo}`; if (cache.has(h)) return cache.get(h);
   let g; const M = PART_MODEL[k];
-  if (slot === 'roll') g = roll(0.68, 0.5, '#2c2a30', '#b98a4a');
-  else { let L = M[slot] || []; if (slot === 'base' && lv > 1) { const c = evo ? '#ff5ad0' : LV_COLORS[lv - 1]; L = [...L, [0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [0, -0.45, 0, 0.98, 0.1, 0.98, c]]; } g = mesh(L); }
+  { let L = M[slot] || []; if (slot === 'base' && lv > 1) { const c = evo ? '#ff5ad0' : LV_COLORS[lv - 1]; L = [...L, [0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [0, -0.45, 0, 0.98, 0.1, 0.98, c]]; } g = mesh(L); }
   cache.set(h, g); return g;
 }
 
@@ -125,7 +140,7 @@ export function thumbs(keys, items = []) {
   const out = {}, r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(112, 112, false);
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 20); c.position.set(2.7, 2.3, 3.5); c.lookAt(0, 0.02, 0.1);
   s.add(new THREE.HemisphereLight('#fff', '#8a7090', 2.2)); const d = new THREE.DirectionalLight('#fff', 2.2); d.position.set(3, 5, 2); s.add(d);
-  for (const k of keys) { const g = new THREE.Group(); for (const q of k === 'wheel' ? ['roll'] : ['base', 'top', 'spin']) if (q === 'roll' || PART_MODEL[k][q]) g.add(new THREE.Mesh(geo(k, q), mat)); if (k === 'ram') g.position.z = -0.1; if (k === 'saw') g.scale.setScalar(0.75); s.add(g); r.render(s, c); out[k] = r.domElement.toDataURL(); s.remove(g); }
+  for (const k of keys) { const g = new THREE.Group(); for (const q of ['base', 'top', 'spin']) if (PART_MODEL[k][q]) g.add(new THREE.Mesh(geo(k, q), mat)); if (k === 'ram') g.position.z = -0.1; if (k === 'saw' || k === 'orbit') g.scale.setScalar(0.75); s.add(g); r.render(s, c); out[k] = r.domElement.toDataURL(); s.remove(g); }
   for (const k of items) { const g = new THREE.Mesh(mesh(ITEM_MODEL[k] || DROP_MODEL[k]), mat); g.scale.setScalar(0.85); g.position.y = -0.5; s.add(g); r.render(s, c); out[k in out ? `i_${k}` : k] = out[`i_${k}`] = r.domElement.toDataURL(); s.remove(g); }
   r.dispose(); r.forceContextLoss(); return out;
 }

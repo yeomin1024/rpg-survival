@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <title>폐허의 왕관</title>
-<meta name="claude:search" content="바퀴 달린 이동 기지를 몰고 싸우는 3D 로그라이크 서바이벌 웹 게임. 본체 위에 블록, 무기, 유틸 부품을 비시즈처럼 붙여 조립하고, 몬스터 꾸러미를 풀어 싸우며 레벨 강화를 고른다. 맵 중앙 포탈의 안전구역에서는 블록 아바타로 걸어 다니며 기지를 정비하고 상점을 쓴다. 다른 차량 셋과 겨뤄 왕관을 차지한다. 복셀 그래픽, 키보드·마우스·터치 지원.">
+<meta name="claude:search" content="떠다니는 이동 기지를 몰고 싸우는 3D 로그라이크 서바이벌 웹 게임. 본체 위에 블록, 무기, 유틸 부품을 비시즈처럼 붙여 조립하고, 몬스터 꾸러미를 풀어 싸운다. 맵 중앙 포탈의 안전구역에서는 블록 아바타로 걸어 다니며 기지를 정비하고 상점을 쓴다. 다른 기지 아홉과 끝없이 겨룬다. 복셀 그래픽, 키보드·마우스·터치 지원.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,7 +12,7 @@
 <canvas id="game" aria-label="게임 화면"></canvas><canvas id="over" aria-hidden="true"></canvas>
 
 <main id="title">
-  <header><h1>폐허의 왕관</h1><p>바퀴 달린 기지를 조립해 몰고 나가라. 꾸러미를 풀어 보스를 잡고, 아홉 대의 적 기지를 무너뜨리며 끝없이 살아남아라.</p></header>
+  <header><h1>폐허의 왕관</h1><p>떠다니는 기지를 조립해 몰고 나가라. 꾸러미를 풀어 보스를 잡고, 아홉 대의 적 기지를 무너뜨리며 끝없이 살아남아라.</p></header>
   <section class="frame" id="setup">
     <div id="classes" role="radiogroup" aria-label="직업 선택"></div>
     <div class="row">
@@ -43,7 +43,7 @@
 
 <div id="hud" hidden>
   <div id="xp"><i></i><span></span></div>
-  <div id="status"><b id="who"></b><div class="bar hp"><i></i><span></span></div><div class="bar sh"><i></i><span></span></div><div id="pow"></div><div id="load"></div></div>
+  <div id="status"><b id="who"></b><div class="bar hp"><i></i><span></span></div><div class="bar wr"><i></i><span></span></div><div class="bar sh"><i></i><span></span></div><div id="pow"></div><div id="load"></div></div>
   <ul id="score"></ul>
   <div id="clock"><b></b><span></span></div>
   <canvas id="mini" width="220" height="220" aria-label="미니맵"></canvas>
