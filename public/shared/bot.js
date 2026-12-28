@@ -1,4 +1,4 @@
-// VERSION: v4.2.0 — 2026-12-28 — 쫓아오지 않는 몬스터를 직접 찾아가 사냥하는 AI
+// VERSION: v5.0.0 — 2026-12-28 — 끝나지 않는 세계에서 생존 시간에 맞춰 행동
 import { PARTS, GRADES, RULES, BUNDLE, LOUNGE, partCost } from './data.js';
 
 // 안전구역: 상점까지 걸어가 사고, 출구로 나온다
@@ -31,12 +31,12 @@ export function think(g, p, dt) {
     let best = null, bd = 25; for (const d of g.drops) { if (d.own === p.id && g.time < d.lock) continue; const q = Math.hypot(d.x - p.x, d.z - p.z) - (d.t === 'coin' ? 0 : 12); if (q < bd) { bd = q; best = d; } }
     if (best) go(best.x, best.z, hurt ? 0.5 : 1.6);
     for (const o of g.objs) if (o.own !== p.id && (o.t === 'mine' || o.t === 'lava' || o.t === 'tower')) { const u = p.x - o.x, v = p.z - o.z, d = Math.hypot(u, v), r = (o.t === 'mine' ? 2.5 : o.r) + p.rad; if (d < r + 3) { const w = 4 / Math.max(0.6, d - r + 2); x += (u / d + (v / d) * 0.7) * w; z += (v / d - (u / d) * 0.7) * w; } }
-    const min = g.time / 60, B = !hurt && g.objs.find((o) => BUNDLE[o.t] && Math.hypot(o.x - p.x, o.z - p.z) < 45 && p.power > BUNDLE[o.t].rec(min) * (o.t === 'mid' ? 0.8 : 1.1)); if (B && n < 25 && go(B.x, B.z, 1.8) < 5 + p.rad) g.cmd(p.id, { c: 'use' });
-    if (!g.king && g.time > (A.cool || 60) && (p.gold > 280 + min * 25 || (p.gold > 90 && p.parts.size < 11))) { if (go(0, 0, 3) < 6) { A.shop = 14; g.cmd(p.id, { c: 'use' }); return; } }
-    const foe = g.players.filter((q) => q !== p && q.state === 'alive' && !q.zone && q.power * (2 - g.time / 900) < p.power && g.time > 60).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    const min = g.age(p), B = !hurt && g.objs.find((o) => BUNDLE[o.t] && Math.hypot(o.x - p.x, o.z - p.z) < 45 && p.power > BUNDLE[o.t].rec(min) * (o.t === 'mid' ? 0.8 : 1.1)); if (B && n < 25 && go(B.x, B.z, 1.8) < 5 + p.rad) g.cmd(p.id, { c: 'use' });
+    if (min > 1 && g.time > (A.cool || 0) && (p.gold > 280 + min * 25 || (p.gold > 90 && p.parts.size < 11))) { if (go(0, 0, 3) < 6) { A.shop = 14; g.cmd(p.id, { c: 'use' }); return; } }
+    const foe = g.players.filter((q) => q !== p && q.state === 'alive' && !q.zone && q.power * Math.max(1.1, 2 - min / 15) < p.power && q.power > p.power * 0.2 && min > 1).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     const big = g.players.find((q) => q !== p && q.state === 'alive' && q.zone === p.zone && q.power > p.power * 1.3 && Math.hypot(q.x - p.x, q.z - p.z) < 26);
-    if (big && !g.king) go(big.x, big.z, -2.5);
-    if (g.king && !hurt) { const d = Math.hypot(g.king.x - p.x, g.king.z - p.z); go(g.king.x, g.king.z, d > 16 ? 3 : -1.5); }
+    if (big) go(big.x, big.z, -2.5);
+    if (g.king && !hurt && p.power > 1500) { const d = Math.hypot(g.king.x - p.x, g.king.z - p.z); go(g.king.x, g.king.z, d > 16 ? 3 : -1.5); }
     else if (foe && !hurt && Math.hypot(foe.x - p.x, foe.z - p.z) < 70) { const d = go(foe.x, foe.z, 1.6); if (d < 10 && d > 4 && p.st.mass >= RULES.ramMass) g.cmd(p.id, { c: 'boost' }); }
     else { const q = !hurt && g.gates.find((k) => !k.cleared && p.power > GRADES[k.grade].rec * 1.15 && Math.hypot(k.x - p.x, k.z - p.z) < 60); if (q && go(q.x, q.z, 2.2) < 5) g.cmd(p.id, { c: 'use' }); }
     const h = RULES.half - 16; if (Math.abs(p.x) > h) x -= Math.sign(p.x) * 4; if (Math.abs(p.z) > h) z -= Math.sign(p.z) * 4;

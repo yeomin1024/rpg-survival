@@ -66,7 +66,7 @@ export function bodyGeo(a, b, color) {
   return mesh(L);
 }
 const cache = new Map(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-export const partMat = mat;
+export const partMat = mat, hotMat = mat.clone();   // hotMat: 곧 부서질 부품. 렌더러가 매 프레임 붉은빛을 바꾼다
 export function geo(k, slot, lv = 1, evo = 0) {
   const h = `${k}/${slot}/${lv}/${evo}`; if (cache.has(h)) return cache.get(h);
   let g; const M = PART_MODEL[k];

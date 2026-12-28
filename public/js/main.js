@@ -1,4 +1,4 @@
-// VERSION: v4.2.0 — 2026-12-28 — 안전구역·몬스터 안내 갱신
+// VERSION: v5.0.0 — 2026-12-28 — 무한 모드(죽으면 처음부터), 어디서나 정비, 로블록스식 시점 조작
 import { View } from './render.js';
 import { thumbs } from './models.js';
 import { UI, $, esc } from './ui.js';
@@ -24,10 +24,10 @@ function drawClasses() {
 $('classes').onclick = (e) => { const b = e.target.closest('[data-c]'); if (!b) return; cls = b.dataset.c; store.set('cls', cls); drawClasses(); audio.unlock(); audio.sfx('ui'); };
 $('nick').value = store.get('nick') || ''; $('nick').oninput = () => store.set('nick', $('nick').value);
 const nick = () => $('nick').value.trim() || '모험가';
-function show(m) { mode = m; $('title').hidden = m !== 'title'; $('lobby').hidden = m !== 'lobby'; $('hud').hidden = m !== 'game'; if (m !== 'game') { $('build').hidden = true; $('shop').hidden = true; B = null; view.build = null; } }
+function show(m) { mode = m; view.follow = m === 'game'; $('title').hidden = m !== 'title'; $('lobby').hidden = m !== 'lobby'; $('hud').hidden = m !== 'game'; if (m !== 'game') { $('build').hidden = true; $('shop').hidden = true; B = null; view.build = null; } }
 function drop() { conn?.close(); conn = null; snap = null; ended = false; menu = false; ui.reset(); view.reset(); $('modal').hidden = true; }
-function demo() { drop(); show('title'); audio.setMode('calm'); conn = new LocalConn(onMsg, { name: 'A', cls: CLASS_KEYS[(Math.random() * 3) | 0], difficulty: 'easy', allBots: true }); for (let i = 0; i < 1500; i++) { conn.game.step(); conn.game.flushEvents(); } view.zoom = 0.8; }
-function solo() { drop(); ui.solo = true; show('game'); audio.unlock(); audio.setMode('fight'); view.zoom = 1; view.yaw = Math.PI; conn = new LocalConn(onMsg, { name: nick(), cls, difficulty: $('diff').value }); }
+function demo() { drop(); show('title'); audio.setMode('calm'); conn = new LocalConn(onMsg, { name: 'A', cls: CLASS_KEYS[(Math.random() * 3) | 0], difficulty: 'easy', allBots: true }); for (let i = 0; i < 1500; i++) { conn.game.step(); conn.game.flushEvents(); } view.zoom = 1.5; view.pitch = 0.45; }
+function solo() { drop(); ui.solo = true; show('game'); audio.unlock(); audio.setMode('fight'); view.zoom = 1; view.behind = true; conn = new LocalConn(onMsg, { name: nick(), cls, difficulty: $('diff').value }); }
 $('solo').onclick = solo;
 function online(first) {
   drop(); audio.unlock(); ui.solo = false; $('err').textContent = '';
@@ -43,51 +43,51 @@ function onMsg(m) {
     if (!conn) return; snap = m; view.onSnap(m); if (m.me) ui.full(m.me, m.names);
     view.events(m.ev, mode === 'game' ? audio.sfx : () => {});
     if (mode !== 'game') return;
-    ui.gold = m.my.gold; for (const e of m.ev) { if (e.e === 'open') { if (e.k === 'shop') openShop(); else openBuild(); } ui.event(e); } ui.update(m); if (!$('shop').hidden && (m.P[you][7] !== SAFE || ui.lg !== ui.gold)) { ui.lg = ui.gold; if (m.P[you][7] === SAFE) ui.shop(); else $('shop').hidden = true; } if (B && !m.my.safe) closeBuild();
+    ui.gold = m.my.gold; for (const e of m.ev) { if (e.e === 'open') { if (e.k === 'shop') openShop(); else openBuild(); } ui.event(e); } ui.update(m); if (!$('shop').hidden && (m.P[you][7] !== SAFE || ui.lg !== ui.gold)) { ui.lg = ui.gold; if (m.P[you][7] === SAFE) ui.shop(); else $('shop').hidden = true; }
     audio.setMode(m.P[m.cam][7] === SAFE ? 'calm' : 'fight'); ui.gate(m, view.G); if (B) { view.build.hp = m.my.hp; if (m.me || B.gold !== m.my.gold) { B.gold = m.my.gold; ui.build(B); } }
-    if (ui.me && !ended && (m.over || ui.me.state === 'dead')) { ended = true; closeBuild(); $('shop').hidden = true; setTimeout(() => mode === 'game' && result(), 1400); } else if (ended && m.over && !$('modal').hidden && !$('modal').dataset.over) result();
-  } else if (m.t === 'start') { you = m.you; ui.you = you; if (m.multi) { ui.solo = false; ended = false; view.reset(); ui.reset(); $('modal').hidden = true; show('game'); audio.setMode('fight'); view.zoom = 1; } }
+    if (ui.me && !ended && ui.me.state === 'dead') { ended = true; closeBuild(); $('shop').hidden = true; setTimeout(() => mode === 'game' && ended && result(), 1400); } else if (ended && ui.me.state === 'alive') { ended = false; $('modal').hidden = true; view.behind = true; }
+  } else if (m.t === 'start') { you = m.you; ui.you = you; if (m.multi) { ui.solo = false; ended = false; view.reset(); ui.reset(); $('modal').hidden = true; show('game'); audio.setMode('fight'); view.zoom = 1; view.behind = true; } }
   else if (m.t === 'lobby') { show('lobby'); $('modal').hidden = true; $('lcode').textContent = m.code; $('slots').innerHTML = m.slots.map((s, i) => `<li><img src="${ui.th[CLASSES[s.cls].start[0]]}" alt="" style="width:40px;height:40px"><b>${esc(s.name)}</b> ${CLASSES[s.cls].name}${i === m.you ? ' (나)' : ''}</li>`).join(''); $('lclass').innerHTML = CLASS_KEYS.map((k) => `<button data-c="${k}" aria-pressed="${m.slots[m.you].cls === k}" ${m.slots[m.you].cls === k ? 'class="big"' : ''}>${CLASSES[k].name}</button>`).join(''); $('lstart').hidden = m.you !== 0; $('lwait').hidden = m.you === 0; }
   else if (m.t === 'err') { demo(); $('err').textContent = m.m; }
 }
 
 // ── 창
-function modal(html) { $('modal').firstElementChild.innerHTML = html; $('modal').hidden = false; delete $('modal').dataset.over; }
+function modal(html) { $('modal').firstElementChild.innerHTML = html; $('modal').hidden = false; }
 function help() {
   modal(`<h2>조작법과 규칙</h2><table>
-<tr><th>운전</th><td>${touch ? '화면 왼쪽을 누른 채 밀기' : 'WASD 또는 방향키. 마우스로 끌거나 Q·E로 시점 회전, 휠로 확대'}</td></tr>
+<tr><th>운전</th><td>${touch ? '화면 왼쪽을 누른 채 밀기' : 'WASD 또는 방향키. 가는 방향은 보는 방향 기준입니다'}</td></tr>
+<tr><th>시점</th><td>${touch ? '화면 오른쪽을 끌면 돌아가고, 두 손가락으로 벌리면 가까워집니다' : '마우스로 끌면 상하좌우로 돌아갑니다. Q·E로도 돌리고 휠로 가까이, 멀리 봅니다'}. 손을 떼고 달리면 뒤로 따라옵니다.</td></tr>
 <tr><th>공격</th><td>무기는 스스로 쏩니다. 기지 무게가 ${RULES.ramMass} 이상이면 들이받아도 피해를 줍니다. 가벼우면 밀어내기만 합니다. 몬스터는 쫓아오지 않고 자기 자리에서 가까이 온 상대만 공격합니다. 잡으면 돈과 경험치를 얻고, 가끔 전리품이 나옵니다.</td></tr>
 <tr><th>돌진, 필살기</th><td>${touch ? '오른쪽 아래 버튼' : 'Space, R'}. 필살기는 적을 때리거나 맞으면 차고, 3초간 무적입니다.</td></tr>
 <tr><th>레벨</th><td>레벨이 오르면 공격력, 공격속도, 발사탄수, 본체 크기 같은 강화가 정해진 순서대로 저절로 적용됩니다. 부품은 전리품, 랜덤상자, 상점에서 얻고 같은 등급의 같은 무기·유틸 2개는 합성됩니다.</td></tr>
 <tr><th>꾸러미${touch ? '' : ' (F)'}</th><td>맵에 놓인 중간몹·보스 꾸러미를 풀면 몬스터가 나옵니다. 잡으면 랜덤상자를 줍니다.</td></tr>
-<tr><th>안전구역${touch ? '' : ' (F)'}</th><td>맵 중앙 포탈로 들어가 아바타로 걸어 다니며 기지 정비와 상점을 이용합니다. 한 번에 ${RULES.loungeT / 60}분까지 머물 수 있습니다. 싸우는 중에도 언제든 들어갈 수 있습니다.</td></tr>
+<tr><th>안전구역${touch ? '' : ' (F)'}</th><td>맵 중앙 포탈로 들어가 아바타로 걸어 다니며 상점을 이용합니다. 한 번에 ${RULES.loungeT / 60}분까지 머물 수 있습니다. 싸우는 중에도 언제든 들어갈 수 있습니다.</td></tr>
 <tr><th>함정</th><td>지뢰, 용암, 감전탑은 범위 피해를 줍니다. 몬스터를 끌어들여 맞힐 수도 있습니다.</td></tr>
-<tr><th>아이템${touch ? '' : ' (1~6)'}</th><td>한 번 쓰면 사라집니다. 간이 안전구역 안에서도 기지를 정비할 수 있습니다.</td></tr>
-<tr><th>조립${touch ? '' : ' (B)'}</th><td>부품을 고르고 차의 원하는 면을 누르면 붙습니다. 본체와 바퀴는 부서지지 않고, 코어는 본체 크기의 정육면체 안에 둡니다. 코어와 연결이 끊긴 부분은 무너져 떨어지며, 나는 ${RULES.dropLock}초 뒤, 상대는 바로 주울 수 있습니다.</td></tr>
+<tr><th>아이템${touch ? '' : ' (1~6)'}</th><td>한 번 쓰면 사라집니다. 간이 안전구역 안에서는 공격받지 않습니다.</td></tr>
+<tr><th>조립${touch ? '' : ' (B)'}</th><td>싸우는 중에도 어디서나 할 수 있습니다. ${ui.solo ? '조립하는 동안 게임이 멈춥니다.' : '조립하는 동안에도 공격받습니다.'} 부품을 고르고 차의 원하는 면을 누르면 붙습니다. 본체와 바퀴는 부서지지 않고, 코어는 본체 크기의 정육면체 안에 둡니다. 코어와 연결이 끊긴 부분은 무너져 떨어집니다. 빨갛게 깜박이는 부품은 곧 부서집니다. 떨어진 부품은 나는 ${RULES.dropLock}초 뒤, 상대는 바로 주울 수 있습니다.</td></tr>
 <tr><th>각성</th><td>${PART_KEYS.filter((k) => PARTS[k].evo).map((k) => `${PARTS[k].name}+${PARTS[PARTS[k].evo].name}=${PARTS[k].evoName}`).join(', ')}. 무기가 3등급 이상이고 두 부품이 맞닿아야 합니다.</td></tr>
 <tr><th>던전${touch ? '' : ' (F)'}</th><td>무작위로 열리는 입구에 들어가 우두머리를 잡으면 고급 랜덤상자가 나옵니다.</td></tr>
-<tr><th>승리</th><td>코어가 부서지면 모든 부품과 아이템을 떨어뜨리고 끝납니다. 마지막까지 남거나, ${RULES.kingAt / 60}분에 깨어나는 폐허의 왕에게 가장 큰 피해를 주고 쓰러뜨리면 왕관을 얻습니다. 다른 유저는 시작부터 언제든 공격할 수 있습니다. 안전구역 안에서만 서로 공격하지 못합니다.</td></tr>
+<tr><th>무한 모드</th><td>끝이 없습니다. 오래 살아남을수록 주위 몬스터가 강해집니다. 코어가 부서지면 모든 부품과 아이템을 떨어뜨리고 레벨 1부터 다시 시작합니다. ${RULES.kingAt / 60}분에 폐허의 왕이 깨어나고, 가장 큰 피해를 준 사람이 왕관과 보물을 얻습니다. 다른 유저는 시작부터 언제든 공격할 수 있습니다. 안전구역 안에서만 서로 공격하지 못합니다.</td></tr>
 </table><div class="row"><button data-m="close" class="big">닫기</button></div>`);
 }
 function openMenu() { if (mode !== 'game' || ended) return; menu = true; modal(`<h2>${ui.solo ? '일시 정지' : '메뉴'}</h2><p class="note">폐허의 왕관 ${VERSION}</p><div class="row"><button data-m="close" class="big">계속하기</button><button data-m="help">조작법과 규칙</button><button data-m="sound">소리 ${audio.isOn() ? '끄기' : '켜기'}</button><button data-m="quit">처음 화면으로</button></div>`); }
 function result() {
-  const m = ui.me, o = snap.over, win = o && o.id === you; closeBuild(); menu = false;
-  modal(`<h2>${win ? '왕관을 차지했습니다!' : m.state === 'dead' ? '코어가 파괴되었습니다' : '왕관을 놓쳤습니다'}</h2><p class="note">${o ? (o.id >= 0 ? `${esc(ui.names[o.id].name)}의 승리 (${o.why === 'king' ? '폐허의 왕 격파' : '마지막 생존'})` : '살아남은 차량이 없습니다') : `${m.place}위로 탈락했습니다. 다른 차량들은 아직 싸우고 있습니다.`}</p><table>
-<tr><th>생존 시간</th><td>${fmtTime(snap.time)}</td></tr><tr><th>격파</th><td>몬스터 ${m.kills}마리, 차량 ${m.pk}대, 최다 연속 ${m.koBest}마리</td></tr><tr><th>던전 정복</th><td>${m.cleared}곳</td></tr><tr><th>총 피해량</th><td>${m.dealt.toLocaleString()}</td></tr><tr><th>레벨</th><td>${m.n + 1}</td></tr></table>
-<div class="row">${ui.solo ? '<button data-m="retry" class="big">다시 도전</button>' : o ? '<button data-m="again" class="big">같은 방에서 다시</button>' : ''}${o ? '' : '<button data-m="watch">관전하기</button>'}<button data-m="quit">처음 화면으로</button></div>`);
-  if (o) $('modal').dataset.over = 1; audio.sfx(win ? 'level' : 'pdie');
+  const m = ui.me, life = snap.my.life, best = Number(store.get('best')) || 0; closeBuild(); menu = false; if (life > best) store.set('best', life);
+  modal(`<h2>코어가 파괴되었습니다</h2><p class="note">${life > best ? '최고 기록입니다! ' : `최고 기록 ${fmtTime(best)}. `}레벨 1, 기본 기지로 처음부터 다시 시작합니다.</p><table>
+<tr><th>생존 시간</th><td>${fmtTime(life)}</td></tr><tr><th>격파</th><td>몬스터 ${m.kills}마리, 차량 ${m.pk}대, 최다 연속 ${m.koBest}마리</td></tr><tr><th>던전 정복</th><td>${m.cleared}곳</td></tr><tr><th>왕관</th><td>${m.crowns}개</td></tr><tr><th>총 피해량</th><td>${m.dealt.toLocaleString()}</td></tr><tr><th>레벨</th><td>${m.n + 1}</td></tr></table>
+<div class="row"><button data-m="${ui.solo ? 'retry' : 'respawn'}" class="big">처음부터 다시</button><button data-m="quit">처음 화면으로</button></div>`);
+  audio.sfx('pdie');
 }
 $('modal').onclick = (e) => {
   const a = e.target.closest('[data-m]')?.dataset.m; if (!a) return; audio.sfx('ui');
-  if (a === 'close') { $('modal').hidden = true; menu = false; } else if (a === 'help') help(); else if (a === 'sound') { audio.toggle(); openMenu(); } else if (a === 'quit') demo(); else if (a === 'retry') solo(); else if (a === 'again') conn.send({ t: 'again' });
-  else if (a === 'watch') { $('modal').hidden = true; ui.event({ e: 'msg', m: '관전 중입니다. 메뉴에서 처음 화면으로 돌아갈 수 있습니다', k: 'info' }); ended = 'watch'; }
+  if (a === 'close') { $('modal').hidden = true; menu = false; } else if (a === 'help') help(); else if (a === 'sound') { audio.toggle(); openMenu(); } else if (a === 'quit') demo(); else if (a === 'retry') solo(); else if (a === 'respawn') cmd({ c: 'respawn' });
 };
 $('help1').onclick = help; $('menu').onclick = () => { if (ended) { $('modal').hidden = false; result(); } else openMenu(); };
 
 // ── 조립
 function openShop() { $('shop').hidden = false; ui.lg = ui.gold; ui.shop(); audio.sfx('open'); }
 $('shop').onclick = (e) => { const b = e.target.closest('[data-s]'); if (!b) return; const q = b.dataset; if (q.s === 'close') { $('shop').hidden = true; return; } if (q.s === 'sell') cmd({ c: 'sell', k: q.k, lv: +q.lv }); else cmd({ c: 'buy', s: q.s, k: q.k, i: +q.i }); };
-function openBuild() { if (mode !== 'game' || B || !ui.me || ui.me.state !== 'alive' || ended) return; if (!snap.my.safe) { ui.event({ e: 'msg', m: '기지 정비는 맵 중앙의 안전구역이나 간이 안전구역 안에서 할 수 있습니다', k: 'bad' }); audio.sfx('deny'); return; } $('shop').hidden = true; B = view.build = { sel: null, tool: 'place', at: null, gold: snap.my.gold, hp: snap.my.hp }; view.orbit.yaw = (snap.P[you][7] === SAFE ? Math.PI : snap.P[you][3]) + 0.75; $('build').hidden = false; $('hud').hidden = true; cmd({ c: 'build', on: true }); ui.build(B); audio.sfx('open'); }
+function openBuild() { if (mode !== 'game' || B || !ui.me || ui.me.state !== 'alive' || ended) return; $('shop').hidden = true; B = view.build = { sel: null, tool: 'place', at: null, gold: snap.my.gold, hp: snap.my.hp }; view.orbit.yaw = (snap.P[you][7] === SAFE ? Math.PI : snap.P[you][3]) + 0.75; $('build').hidden = false; $('hud').hidden = true; cmd({ c: 'build', on: true }); ui.build(B); audio.sfx('open'); }
 function closeBuild() { if (!B) return; B = view.build = null; view.first = true; $('build').hidden = true; if (mode === 'game') $('hud').hidden = false; cmd({ c: 'build', on: false }); }
 $('btools').onclick = (e) => { const a = e.target.closest('[data-b]')?.dataset.b; if (!a) return; if (a === 'close') closeBuild(); else if (a === 'remove') { B.tool = B.tool === 'remove' ? 'place' : 'remove'; ui.build(B); } else if (a === 'auto') cmd({ c: 'auto', on: !ui.me.auto }); else cmd({ c: a }); };
 $('bparts').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; B.sel = { k: b.dataset.k, lv: +b.dataset.lv }; B.tool = 'place'; ui.build(B); audio.sfx('ui'); };
@@ -107,11 +107,13 @@ cv.onpointermove = (e) => {
   if (e.pointerId === stick.id) { const a = e.clientX - stick.x, b = e.clientY - stick.y, L = Math.hypot(a, b) || 1, m = Math.min(52, L); stick.mx = (a / L) * (m / 52); stick.my = (-b / L) * (m / 52); $('stick').firstElementChild.style.translate = `${(a / L) * m}px ${(b / L) * m}px`; q.x = e.clientX; q.y = e.clientY; return; }
   if (!q.moved) return; const o = view.orbit;
   if (B && ptr.size === 2) { const p = [...ptr.entries()].find(([i]) => i !== e.pointerId)[1], d0 = Math.hypot(q.x - p.x, q.y - p.y), d1 = Math.hypot(e.clientX - p.x, e.clientY - p.y); o.d = Math.max(6, Math.min(20, o.d * (d0 / Math.max(1, d1)))); }
-  else if (B) { o.yaw -= dx * 0.008; o.pitch = Math.max(-0.05, Math.min(1.45, o.pitch + dy * 0.007)); } else view.yaw -= dx * 0.006;
+  else if (B) { o.yaw -= dx * 0.008; o.pitch = Math.max(-0.05, Math.min(1.45, o.pitch + dy * 0.007)); } else if ([...ptr.keys()].filter((i) => i !== stick.id).length === 2) { const p = [...ptr.entries()].find(([i]) => i !== e.pointerId && i !== stick.id)[1]; zoomBy(Math.hypot(q.x - p.x, q.y - p.y) / Math.max(1, Math.hypot(e.clientX - p.x, e.clientY - p.y))); }
+  else { view.yaw -= dx * 0.006; view.pitch = Math.max(-0.12, Math.min(1.4, view.pitch + dy * 0.005)); view.dragT = performance.now(); }
   q.x = e.clientX; q.y = e.clientY;
 };
 cv.onpointerup = cv.onpointercancel = (e) => { const q = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (e.pointerId === stick.id) { stick.id = null; stick.mx = stick.my = 0; $('stick').hidden = true; } if (q && !q.moved && B && e.type === 'pointerup') buildTap(e.clientX, e.clientY, q.b === 2); };
-cv.onwheel = (e) => { e.preventDefault(); const k = e.deltaY > 0 ? 1.1 : 0.91; if (B) view.orbit.d = Math.max(6, Math.min(20, view.orbit.d * k)); else if (mode === 'game') view.zoom = Math.max(0.6, Math.min(1.45, view.zoom * k)); };
+cv.onwheel = (e) => { e.preventDefault(); const k = e.deltaY > 0 ? 1.1 : 0.91; if (B) view.orbit.d = Math.max(6, Math.min(20, view.orbit.d * k)); else if (mode === 'game') zoomBy(k); };
+function zoomBy(k) { view.zoom = Math.max(0.45, Math.min(2.2, view.zoom * k)); }
 addEventListener('keydown', (e) => {
   if (/INPUT|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || mode !== 'game') return; const c = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(c)) e.preventDefault(); if (e.repeat) return; audio.unlock(); keys.add(c);
   if (c === 'Escape') { if (!$('shop').hidden) $('shop').hidden = true; else if (B) closeBuild(); else if (menu) { $('modal').hidden = true; menu = false; } else openMenu(); return; }
@@ -129,7 +131,7 @@ function input(now) {
 }
 function loop(now) {
   requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (conn) { if (mode === 'game') { if (!B) view.yaw += ((keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0)) * dt * 2; input(now); if (conn.local) conn.paused = !!(B || menu || !$('shop').hidden); } conn?.update(dt); }
+  if (conn) { if (mode === 'game') { const t = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0); if (!B && t) { view.yaw += t * dt * 2; view.dragT = now; } input(now); if (conn.local) conn.paused = !!(B || menu || !$('shop').hidden); } conn?.update(dt); }
   if (mode === 'title') view.yaw += dt * 0.05; view.frame(now, dt); if (mode === 'game' && snap && now - mt > 200) { mt = now; view.minimap($('mini'), snap); }
 }
 drawClasses(); demo(); requestAnimationFrame(loop);

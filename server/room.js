@@ -1,5 +1,5 @@
-// VERSION: v4.1.0 — 2026-12-28 — 한 방 10명
-// 방 하나 = 로비 + 게임 1판. 빈자리는 AI가 채우고, 끊긴 유저는 토큰으로 복귀할 수 있다.
+// VERSION: v5.0.0 — 2026-12-28 — 끝나지 않는 방, 진행 중 참가
+// 방 하나 = 로비 + 끝나지 않는 세계 하나. 진행 중에도 AI 자리로 참가할 수 있다. 빈자리는 AI가 채우고, 끊긴 유저는 토큰으로 복귀할 수 있다.
 import { randomBytes } from 'node:crypto';
 import { Game } from '../public/shared/sim.js';
 import { BOT_NAMES, CLASSES, RULES, TICK } from '../public/shared/data.js';
@@ -17,9 +17,14 @@ export class Room {
   online() { return this.seats.filter((s) => s.ws); }
 
   join(ws, name, cls) {
-    if (this.game) return '이미 시작된 방입니다';
-    if (this.seats.length >= RULES.maxPlayers) return '방이 가득 찼습니다';
+    if (!this.game && this.seats.length >= RULES.maxPlayers) return '방이 가득 찼습니다';
     const seat = { ws, name: cleanName(name), cls: cleanCls(cls), token: randomBytes(12).toString('hex') };
+    if (this.game) {                                                     // AI가 맡은 자리를 레벨 1부터 이어받는다
+      const p = this.game.players.find((q) => q.bot && !this.seats.some((s) => s.pid === q.id && s.token)); if (!p) return '방이 가득 찼습니다';
+      this.seats = this.seats.filter((s) => s.pid !== p.id); seat.pid = p.id; this.seats.push(seat); this.bind(ws, seat);
+      this.game.respawn(p.id, { name: seat.name, cls: seat.cls, bot: false, force: true }); this.game.msg(null, `${seat.name} 참가`, 'info');
+      log.info('ROOM', { room: this.code, event: 'join_running', player: seat.name, cls: seat.cls, slot: p.id }); this.sendStart(seat); return null;
+    }
     this.seats.push(seat); this.bind(ws, seat);
     log.info('ROOM', { room: this.code, event: 'join', player: seat.name, cls: seat.cls, seats: this.seats.length });
     this.lobby();
@@ -61,8 +66,7 @@ export class Room {
       case 'cls': if (!this.game) { seat.cls = cleanCls(m.cls); this.lobby(); } break;
       case 'start': if (!this.game && host) this.start(); break;
       case 'in': this.game?.setInput(seat.pid, m); break;
-      case 'cmd': if (m.c === 'watch') this.game?.watch(seat.pid, m.id); else this.game?.cmd(seat.pid, m); break;
-      case 'again': if (this.game?.over) this.toLobby(); break;
+      case 'cmd': if (m.c === 'watch') this.game?.watch(seat.pid, m.id); else if (m.c === 'respawn') this.game?.respawn(seat.pid); else this.game?.cmd(seat.pid, m); break;
       default: log.warn('ROOM', { room: this.code, event: 'unknown_message', type: String(m.t).slice(0, 20) });
     }
   }
@@ -94,11 +98,6 @@ export class Room {
   broadcast() {
     for (const s of this.seats) if (s.ws) { if (s.ws.bufferedAmount > 262144) continue; this.send(s, this.game.snapshot(s.pid, s.full)); s.full = false; }
     this.game.flushEvents();
-  }
-  toLobby() {
-    clearInterval(this.timer); this.game = null; this.seats = this.online();
-    log.info('ROOM', { room: this.code, event: 'rematch_lobby', seats: this.seats.length });
-    this.lobby();
   }
   close(reason) {
     clearInterval(this.timer); this.game = null;

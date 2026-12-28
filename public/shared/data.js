@@ -1,12 +1,14 @@
-// VERSION: v4.2.0 — 2026-12-28 — 몬스터는 맵 전체에 고르게 살고 유저를 쫓지 않는다
+// VERSION: v5.0.0 — 2026-12-28 — 무한 모드, 어디서나 정비, 낮은 체력 깜박임
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v4.2.0';
+export const VERSION = 'v5.0.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
   maxPlayers: 10, half: 170,            // 필드는 한 변 340칸의 평지
   ramMass: 80,                          // 기지가 이 무게 이상이어야 들이받아 피해를 준다(시작 기지는 약 20)
-  kingAt: 720,                          // 폐허의 왕 등장 시각. 가장 큰 피해를 준 사람이 왕관을 얻는다
+  kingAt: 720, kingEvery: 480,          // 폐허의 왕 첫 등장 시각과, 쓰러진 뒤 더 강해져 돌아오기까지의 시간
+  botBack: 10,                          // 파괴된 AI가 처음부터 다시 시작하기까지의 시간(초)
+  lowHp: 0.35,                          // 체력이 이 비율 아래인 블록은 빨갛게 깜박인다
   maxLv: 5, lvDmg: 1.9, lvHp: 1.5,      // 같은 부품 2개 합성 = 등급 +1
   maxY: 7, maxParts: 110,
   pvpMul: 0.22, ultTime: 3, ultPvp: 0.5,

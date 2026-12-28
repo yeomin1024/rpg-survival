@@ -1,4 +1,4 @@
-// VERSION: v4.1.0 — 2026-12-28 — 10명 접속
+// VERSION: v5.0.0 — 2026-12-28 — 진행 중 참가
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -36,6 +36,9 @@ test('10명이 한 방에서 만나 이동이 서로에게 전달되고, 끊겼�
     const back = await client(port); back.send({ t: 'resume', code, token: starts[2].token });
     assert.equal((await back.next((m) => m.t === 'start')).you, 2); assert.equal(g.players[2].bot, false);
     assert.ok((await back.next((m) => m.t === 'snap')).me, '복귀 직후 전체 상태 수신');
+    cs[3].send({ t: 'leave' }); await new Promise((r) => setTimeout(r, 100)); const late = await client(port); late.send({ t: 'join', code, name: '늦은이', cls: 'archer' });
+    assert.equal((await late.next((m) => m.t === 'start')).you, 3); assert.deepEqual([g.players[3].name, g.players[3].cls, g.players[3].bot, g.players[3].n], ['늦은이', 'archer', false, 0]);
+    g.killCar(g.players[3], null); late.send({ t: 'cmd', c: 'respawn' }); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[3].state, 'alive'); late.ws.terminate();
     for (const c of [...cs, back]) c.ws.terminate();
   } finally { for (const c of wss.clients) c.terminate(); server.close(); }
 });
