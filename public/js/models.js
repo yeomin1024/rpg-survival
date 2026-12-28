@@ -1,4 +1,4 @@
-// VERSION: v6.0.0 — 2026-12-28 — 부양 장치와 새 무기·벽·유틸 모델, 칸 단위 본체
+// VERSION: v7.0.0 — 2026-12-28 — 굴러가는 전방향 바퀴 모델
 import * as THREE from '../vendor/three.module.min.js';
 import { LV_COLORS } from '../shared/data.js';
 
@@ -43,8 +43,8 @@ export const PART_MODEL = {
   repair: { base: [[0, -0.1, 0, 0.7, 0.62, 0.7, '#e8e2d0'], [0, 0.0, 0.36, 0.4, 0.13, 0.04, RD], [0, 0.0, 0.36, 0.13, 0.4, 0.04, RD]], spin: [[0, 0.38, 0, 0.3, 0.3, 0.3, ST], [0.3, 0.42, 0, 0.6, 0.1, 0.1, BR]] },
   shield: { base: [[0, -0.34, 0, 0.8, 0.3, 0.8, '#33508a']], spin: [[0, 0.18, 0, 0.5, 0.5, 0.5, '#6fc0ff', 0.78], [0, 0.18, 0, 0.8, 0.08, 0.8, '#cfeaff']] },
   magnet: { base: [[0, -0.34, 0, 0.6, 0.3, 0.6, S2]], spin: [[0, -0.06, 0, 0.7, 0.2, 0.24, RD], [0.26, 0.2, 0, 0.2, 0.4, 0.24, RD], [-0.26, 0.2, 0, 0.2, 0.4, 0.24, RD], [0.26, 0.46, 0, 0.2, 0.16, 0.24, '#fff'], [-0.26, 0.46, 0, 0.2, 0.16, 0.24, '#fff']] },
-  hover: { base: [[0, 0.28, 0, 0.5, 0.44, 0.5, S2], [0, 0.02, 0, 0.92, 0.2, 0.92, DK], [0, 0.02, 0, 0.92, 0.2, 0.92, DK, 0.78], [0, -0.12, 0, 0.7, 0.1, 0.7, '#5fe8ff'], [0, -0.12, 0, 0.7, 0.1, 0.7, '#5fe8ff', 0.78]], spin: ring(0.52, 0.02, 0.2, 0.12, BR, 6) },
-  grav: { base: [[0, 0.28, 0, 0.66, 0.44, 0.66, '#4a3a5c'], [0, 0, 0, 1, 0.26, 1, '#33283f'], [0, -0.17, 0, 0.8, 0.12, 0.8, '#d08aff'], [0, -0.17, 0, 0.8, 0.12, 0.8, '#d08aff', 0.78]], spin: ring(0.6, 0, 0.26, 0.3, '#ffcf5a', 6) },
+  hover: { base: [[0, 0.4, 0, 0.6, 0.2, 0.6, S2], [0, 0.26, 0, 0.98, 0.14, 0.98, DK], [0.43, 0.14, 0.43, 0.12, 0.2, 0.12, BR], [-0.43, 0.14, 0.43, 0.12, 0.2, 0.12, BR], [0.43, 0.14, -0.43, 0.12, 0.2, 0.12, BR], [-0.43, 0.14, -0.43, 0.12, 0.2, 0.12, BR]], ball: ['#6a6478', '#ffe9b8', 0.47] },
+  grav: { base: [[0, 0.4, 0, 0.8, 0.2, 0.8, '#4a3a5c'], [0, 0.24, 0, 1.02, 0.2, 1.02, '#33283f'], [0.45, 0.12, 0.45, 0.14, 0.24, 0.14, '#ffcf5a'], [-0.45, 0.12, 0.45, 0.14, 0.24, 0.14, '#ffcf5a'], [0.45, 0.12, -0.45, 0.14, 0.24, 0.14, '#ffcf5a'], [-0.45, 0.12, -0.45, 0.14, 0.24, 0.14, '#ffcf5a']], ball: ['#6a4a94', '#ffcf5a', 0.54] },
   stone: block('#98917f', '#7b7565', [[0.25, 0.16, 0, 0.5, 0.06, 1.01, '#7b7565'], [-0.2, -0.14, 0, 0.6, 0.06, 1.01, '#7b7565'], [0, 0.16, 0.2, 1.01, 0.06, 0.5, '#7b7565']]),
   alloy: block('#cfe0ea', '#8fb4c8', [[0, 0, 0, 1.01, 0.12, 0.3, '#5fa8c8'], [0, 0, 0, 0.3, 0.12, 1.01, '#5fa8c8']]),
   obsid: block('#2a2238', '#4b3a6a', [[0.2, 0.1, 0, 0.12, 0.5, 1.02, '#7a4fc0'], [0, -0.1, -0.2, 1.02, 0.4, 0.12, '#7a4fc0']]),
@@ -81,12 +81,18 @@ export function bodyGeo(cells, color) {
   }
   return mesh(L);
 }
+// 어느 쪽으로든 구르는 공 바퀴. 줄무늬가 있어 구르는 것이 보인다
+function ball(dark, light, r) {
+  const g = new THREE.SphereGeometry(r, 16, 12), P = g.attributes.position.array, N = P.length / 3, C = new Float32Array(N * 3), a = new THREE.Color(dark), b = new THREE.Color(light);
+  for (let i = 0; i < N; i++) { const x = Math.abs(P[i * 3]) / r, y = Math.abs(P[i * 3 + 1]) / r, z = Math.abs(P[i * 3 + 2]) / r, c = Math.min(x, y, z) < 0.12 ? b : a; C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.deleteAttribute('uv'); return g;
+}
 const cache = new Map(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
 export const partMat = mat, hotMat = mat.clone();   // hotMat: 곧 부서질 부품. 렌더러가 매 프레임 붉은빛을 바꾼다
 export function geo(k, slot, lv = 1, evo = 0) {
   const h = `${k}/${slot}/${lv}/${evo}`; if (cache.has(h)) return cache.get(h);
   let g; const M = PART_MODEL[k];
-  { let L = M[slot] || []; if (slot === 'base' && lv > 1) { const c = evo ? '#ff5ad0' : LV_COLORS[lv - 1]; L = [...L, [0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [0, -0.45, 0, 0.98, 0.1, 0.98, c]]; } g = mesh(L); }
+  if (slot === 'ball') g = ball(...M.ball); else { let L = M[slot] || []; if (slot === 'base' && lv > 1) { const c = evo ? '#ff5ad0' : LV_COLORS[lv - 1]; L = [...L, [0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [0, -0.45, 0, 0.98, 0.1, 0.98, c]]; } g = mesh(L); }
   cache.set(h, g); return g;
 }
 
@@ -140,7 +146,7 @@ export function thumbs(keys, items = []) {
   const out = {}, r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(112, 112, false);
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 20); c.position.set(2.7, 2.3, 3.5); c.lookAt(0, 0.02, 0.1);
   s.add(new THREE.HemisphereLight('#fff', '#8a7090', 2.2)); const d = new THREE.DirectionalLight('#fff', 2.2); d.position.set(3, 5, 2); s.add(d);
-  for (const k of keys) { const g = new THREE.Group(); for (const q of ['base', 'top', 'spin']) if (PART_MODEL[k][q]) g.add(new THREE.Mesh(geo(k, q), mat)); if (k === 'ram') g.position.z = -0.1; if (k === 'saw' || k === 'orbit') g.scale.setScalar(0.75); s.add(g); r.render(s, c); out[k] = r.domElement.toDataURL(); s.remove(g); }
+  for (const k of keys) { const g = new THREE.Group(); for (const q of ['base', 'top', 'spin', 'ball']) if (PART_MODEL[k][q]) g.add(new THREE.Mesh(geo(k, q), mat)); if (k === 'ram') g.position.z = -0.1; if (k === 'saw' || k === 'orbit') g.scale.setScalar(0.75); s.add(g); r.render(s, c); out[k] = r.domElement.toDataURL(); s.remove(g); }
   for (const k of items) { const g = new THREE.Mesh(mesh(ITEM_MODEL[k] || DROP_MODEL[k]), mat); g.scale.setScalar(0.85); g.position.y = -0.5; s.add(g); r.render(s, c); out[k in out ? `i_${k}` : k] = out[`i_${k}`] = r.domElement.toDataURL(); s.remove(g); }
   r.dispose(); r.forceContextLoss(); return out;
 }

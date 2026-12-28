@@ -1,4 +1,4 @@
-// VERSION: v5.0.0 — 2026-12-28 — 진행 중 참가
+// VERSION: v7.0.0 — 2026-12-28 — 20인 방
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -13,20 +13,20 @@ const client = (port) => new Promise((ok) => {
   ws.on('open', () => ok({ ws, box, send: (m) => ws.send(JSON.stringify(m)), next: (f) => new Promise((r, j) => { const h = box.find(f); if (h) return r(h); const t = setTimeout(() => j(new Error('timeout')), 4000); wait.push({ f, ok: (m) => { clearTimeout(t); r(m); } }); }) }));
 });
 
-test('10명이 한 방에서 만나 이동이 서로에게 전달되고, 끊겼다가 복귀한다', async () => {
+test('20명이 한 방에서 만나 이동이 서로에게 전달되고, 끊겼다가 복귀한다', async () => {
   const { server, wss, rooms } = createServer();
   await new Promise((r) => server.listen(0, r));
   const { port } = server.address();
   try {
-    const cs = await Promise.all(Array.from({ length: 11 }, () => client(port)));
+    const cs = await Promise.all(Array.from({ length: 21 }, () => client(port)));
     cs[0].send({ t: 'create', name: '<b>하나</b>', cls: 'warrior' });
     const { code } = await cs[0].next((m) => m.t === 'lobby');
-    for (let i = 1; i < 10; i++) { cs[i].send({ t: 'join', code, name: `P${i}`, cls: 'mage' }); await cs[i].next((m) => m.t === 'lobby'); }
-    cs[10].send({ t: 'join', code, name: 'late' }); assert.match((await cs[10].next((m) => m.t === 'err')).m, /가득/);
+    for (let i = 1; i < 20; i++) { cs[i].send({ t: 'join', code, name: `P${i}`, cls: 'mage' }); await cs[i].next((m) => m.t === 'lobby'); }
+    cs[20].send({ t: 'join', code, name: 'late' }); assert.match((await cs[20].next((m) => m.t === 'err')).m, /가득/);
     cs[1].send({ t: 'start' }); await new Promise((r) => setTimeout(r, 100)); assert.equal(rooms.get(code).game, null, '방장만 시작 가능');
     cs[0].send({ t: 'start' });
-    const starts = await Promise.all(cs.slice(0, 10).map((c) => c.next((m) => m.t === 'start')));
-    assert.equal(new Set(starts.map((s) => s.seed)).size, 1); assert.deepEqual(starts.map((s) => s.you), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const starts = await Promise.all(cs.slice(0, 20).map((c) => c.next((m) => m.t === 'start')));
+    assert.equal(new Set(starts.map((s) => s.seed)).size, 1); assert.deepEqual(starts.map((s) => s.you), Array.from({ length: 20 }, (_, i) => i));
     const g = rooms.get(code).game; assert.ok(g.players.every((p) => !p.bot)); assert.ok(!g.players[0].name.includes('<'));
     const z0 = g.players[0].z; cs[0].send({ t: 'in', mx: 0, mz: 1 });
     await cs[1].next((m) => m.t === 'snap' && m.P[0][2] > z0 + 2);

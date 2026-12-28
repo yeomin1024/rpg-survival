@@ -1,4 +1,4 @@
-// VERSION: v6.0.0 — 2026-12-28 — 상하좌우 부양 이동, 보는 방향으로 도는 기지, 던전 삭제
+// VERSION: v7.0.0 — 2026-12-28 — 커서로 시점 조정, 클릭한 대상만 공격
 import { View } from './render.js';
 import { thumbs } from './models.js';
 import { UI, $, esc } from './ui.js';
@@ -56,17 +56,17 @@ function modal(html) { $('modal').firstElementChild.innerHTML = html; $('modal')
 function help() {
   modal(`<h2>조작법과 규칙</h2><table>
 <tr><th>운전</th><td>${touch ? '화면 왼쪽을 누른 채 밀기' : 'WASD 또는 방향키'}. 몸을 돌리지 않고 앞뒤좌우 어디로든 바로 움직입니다. 기지 앞면은 보는 방향을 향합니다</td></tr>
-<tr><th>시점</th><td>${touch ? '화면 오른쪽을 끌면 돌아가고, 두 손가락으로 벌리면 가까워집니다' : '마우스로 끌면 상하좌우로 돌아갑니다. Q·E로도 돌리고 휠로 가까이, 멀리 봅니다'}.</td></tr>
-<tr><th>공격</th><td>무기는 스스로 쏩니다. 기지 무게가 ${RULES.ramMass} 이상이면 들이받아도 피해를 줍니다. 가벼우면 밀어내기만 합니다. 몬스터는 쫓아오지 않고 자기 자리에서 가까이 온 상대만 공격합니다. 잡으면 돈과 경험치를 얻고, 가끔 전리품이 나옵니다.</td></tr>
+<tr><th>시점</th><td>${touch ? '화면 오른쪽을 끌면 돌아가고, 두 손가락으로 벌리면 가까워집니다' : '커서를 움직이면 상하좌우로 돌아갑니다. 커서를 화면 양옆 끝에 두면 계속 돕니다. Q·E로도 돌리고 휠로 가까이, 멀리 봅니다'}.</td></tr>
+<tr><th>공격</th><td>무기는 스스로 쏩니다. 몬스터나 상대 기지를 ${touch ? '누르면' : '클릭하면'} 그 대상만 공격하고, 빈 땅을 ${touch ? '누르면' : '클릭하면'} 풀립니다. 대상이 쓰러지거나 멀어져도 풀립니다. 기지 무게가 ${RULES.ramMass} 이상이면 들이받아도 피해를 줍니다. 가벼우면 밀어내기만 합니다. 몬스터는 쫓아오지 않고 자기 자리에서 가까이 온 상대만 공격합니다. 잡으면 돈과 경험치를 얻고, 가끔 전리품이 나옵니다.</td></tr>
 <tr><th>돌진, 필살기</th><td>${touch ? '오른쪽 아래 버튼' : 'Space, R'}. 돌진은 움직이는 방향으로 튀어 나갑니다. 필살기는 적을 때리거나 맞으면 차고, 3초간 무적입니다.</td></tr>
 <tr><th>레벨</th><td>레벨이 오르면 강화가 하나씩 저절로 적용되고 본체가 넓어집니다. 늘어나는 칸은 6, 5, 4, 3, 2칸으로 줄다가 이후 1칸씩입니다. 이동 속도와 사거리는 레벨 1에서 가장 좋고 레벨이 오를수록 줄어듭니다. 부품은 전리품, 랜덤상자, 상점에서 얻고 같은 등급의 같은 무기·유틸 2개는 합성됩니다.</td></tr>
 <tr><th>꾸러미${touch ? '' : ' (F)'}</th><td>맵에 놓인 중간몹·보스 꾸러미를 풀면 몬스터가 나옵니다. 잡으면 랜덤상자를 줍니다.</td></tr>
 <tr><th>안전구역${touch ? '' : ' (F)'}</th><td>맵 중앙 포탈로 들어가 아바타로 걸어 다니며 상점을 이용합니다. 한 번에 ${RULES.loungeT / 60}분까지 머물 수 있습니다. 싸우는 중에도 언제든 들어갈 수 있습니다.</td></tr>
 <tr><th>함정</th><td>지뢰, 용암, 감전탑은 범위 피해를 줍니다. 몬스터를 끌어들여 맞힐 수도 있습니다.</td></tr>
 <tr><th>아이템${touch ? '' : ' (1~6)'}</th><td>한 번 쓰면 사라집니다. 간이 안전구역 안에서는 공격받지 않습니다.</td></tr>
-<tr><th>조립${touch ? '' : ' (B)'}</th><td>싸우는 중에도 어디서나 할 수 있습니다. ${ui.solo ? '조립하는 동안 게임이 멈춥니다.' : '조립하는 동안에도 공격받습니다.'} 부품을 고르고 차의 원하는 면을 누르면 붙습니다. 부양 장치는 누른 칸 아래에 붙습니다. 본체와 부양 장치는 부서지지 않고, 코어는 본체 크기의 정육면체 안에 둡니다. 코어와 연결이 끊긴 부분은 무너져 떨어집니다. 빨갛게 깜박이는 부품은 곧 부서집니다. 코어는 ${RULES.coreWait}초 동안 맞지 않으면 서서히 회복합니다. 떨어진 부품은 나는 ${RULES.dropLock}초 뒤, 상대는 바로 주울 수 있습니다.</td></tr>
+<tr><th>조립${touch ? '' : ' (B)'}</th><td>싸우는 중에도 어디서나 할 수 있습니다. ${ui.solo ? '조립하는 동안 게임이 멈춥니다.' : '조립하는 동안에도 공격받습니다.'} 부품을 고르고 차의 원하는 면을 누르면 붙습니다. 바퀴는 누른 칸 아래에 붙습니다. 본체와 바퀴는 부서지지 않고, 코어는 본체 크기의 정육면체 안에 둡니다. 코어와 연결이 끊긴 부분은 무너져 떨어집니다. 빨갛게 깜박이는 부품은 곧 부서집니다. 코어는 ${RULES.coreWait}초 동안 맞지 않으면 서서히 회복합니다. 떨어진 부품은 나는 ${RULES.dropLock}초 뒤, 상대는 바로 주울 수 있습니다.</td></tr>
 <tr><th>각성</th><td>${PART_KEYS.filter((k) => PARTS[k].evo).map((k) => `${PARTS[k].name}+${PARTS[PARTS[k].evo].name}=${PARTS[k].evoName}`).join(', ')}. 무기가 3등급 이상이고 두 부품이 맞닿아야 합니다.</td></tr>
-<tr><th>무한 모드</th><td>끝이 없습니다. 오래 살아남을수록 주위 몬스터가 강해집니다. 코어가 부서지면 모든 부품과 아이템을 떨어뜨리고 레벨 1부터 다시 시작합니다. ${RULES.kingAt / 60}분에 폐허의 왕이 깨어나고, 가장 큰 피해를 준 사람이 왕관과 보물을 얻습니다. 다른 유저는 시작부터 언제든 공격할 수 있습니다. 안전구역 안에서만 서로 공격하지 못합니다.</td></tr>
+<tr><th>무한 모드</th><td>맵의 양쪽 끝은 이어져 있어 한 방향으로 계속 갈 수 있습니다. 끝이 없습니다. 오래 살아남을수록 주위 몬스터가 강해집니다. 코어가 부서지면 모든 부품과 아이템을 떨어뜨리고 레벨 1부터 다시 시작합니다. ${RULES.kingAt / 60}분에 폐허의 왕이 깨어나고, 가장 큰 피해를 준 사람이 왕관과 보물을 얻습니다. 다른 유저는 시작부터 언제든 공격할 수 있지만, 나보다 레벨이 낮은 상대에게는 피해가 줄어듭니다. 안전구역 안에서만 서로 공격하지 못합니다.</td></tr>
 </table><div class="row"><button data-m="close" class="big">닫기</button></div>`);
 }
 function openMenu() { if (mode !== 'game' || ended) return; menu = true; modal(`<h2>${ui.solo ? '일시 정지' : '메뉴'}</h2><p class="note">폐허의 왕관 ${VERSION}</p><div class="row"><button data-m="close" class="big">계속하기</button><button data-m="help">조작법과 규칙</button><button data-m="sound">소리 ${audio.isOn() ? '끄기' : '켜기'}</button><button data-m="quit">처음 화면으로</button></div>`); }
@@ -101,17 +101,27 @@ $('qbuild').onclick = openBuild; $('qult').onclick = () => cmd({ c: 'ult' }); $(
 const ptr = new Map(), cv = $('game'); cv.oncontextmenu = (e) => e.preventDefault();
 cv.onpointerdown = (e) => { audio.unlock(); document.activeElement?.blur?.(); if (mode !== 'game') return; cv.setPointerCapture(e.pointerId); const q = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, b: e.button, moved: false, t: e.pointerType }; ptr.set(e.pointerId, q); if (!B && e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.6 && stick.id === null) { stick.id = e.pointerId; stick.x = q.x; stick.y = q.y; stick.mx = stick.my = 0; const s = $('stick'); s.hidden = false; s.style.left = `${q.x}px`; s.style.top = `${q.y}px`; s.firstElementChild.style.translate = '0 0'; } };
 cv.onpointermove = (e) => {
-  const q = ptr.get(e.pointerId); if (B && e.pointerType === 'mouse' && (!q || !q.moved)) B.at = view.rayCell(e.clientX, e.clientY); if (!q) return;
+  const q = ptr.get(e.pointerId); if (e.pointerType === 'mouse' && !B) return; if (B && e.pointerType === 'mouse' && (!q || !q.moved)) B.at = view.rayCell(e.clientX, e.clientY); if (!q) return;
   const dx = e.clientX - q.x, dy = e.clientY - q.y; if (Math.hypot(e.clientX - q.sx, e.clientY - q.sy) > 7) q.moved = true;
-  if (e.pointerId === stick.id) { const a = e.clientX - stick.x, b = e.clientY - stick.y, L = Math.hypot(a, b) || 1, m = Math.min(52, L); stick.mx = (a / L) * (m / 52); stick.my = (-b / L) * (m / 52); $('stick').firstElementChild.style.translate = `${(a / L) * m}px ${(b / L) * m}px`; q.x = e.clientX; q.y = e.clientY; return; }
+  if (e.pointerId === stick.id) { const a = e.clientX - stick.x, b = e.clientY - stick.y, L = Math.hypot(a, b) || 1, m = Math.min(52, L); if (L > 8) q.moved = true; stick.mx = (a / L) * (m / 52); stick.my = (-b / L) * (m / 52); $('stick').firstElementChild.style.translate = `${(a / L) * m}px ${(b / L) * m}px`; q.x = e.clientX; q.y = e.clientY; return; }
   if (!q.moved) return; const o = view.orbit;
   if (B && ptr.size === 2) { const p = [...ptr.entries()].find(([i]) => i !== e.pointerId)[1], d0 = Math.hypot(q.x - p.x, q.y - p.y), d1 = Math.hypot(e.clientX - p.x, e.clientY - p.y); o.d = Math.max(6, Math.min(30, o.d * (d0 / Math.max(1, d1)))); }
   else if (B) { o.yaw -= dx * 0.008; o.pitch = Math.max(-0.8, Math.min(1.45, o.pitch + dy * 0.007)); } else if ([...ptr.keys()].filter((i) => i !== stick.id).length === 2) { const p = [...ptr.entries()].find(([i]) => i !== e.pointerId && i !== stick.id)[1]; zoomBy(Math.hypot(q.x - p.x, q.y - p.y) / Math.max(1, Math.hypot(e.clientX - p.x, e.clientY - p.y))); }
   else { view.yaw -= dx * 0.006; view.pitch = Math.max(-0.12, Math.min(1.4, view.pitch + dy * 0.005)); view.dragT = performance.now(); }
   q.x = e.clientX; q.y = e.clientY;
 };
-cv.onpointerup = cv.onpointercancel = (e) => { const q = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (e.pointerId === stick.id) { stick.id = null; stick.mx = stick.my = 0; $('stick').hidden = true; } if (q && !q.moved && B && e.type === 'pointerup') buildTap(e.clientX, e.clientY, q.b === 2); };
+cv.onpointerup = cv.onpointercancel = (e) => { const q = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (e.pointerId === stick.id) { stick.id = null; stick.mx = stick.my = 0; $('stick').hidden = true; } if (q && !q.moved && B && e.type === 'pointerup') buildTap(e.clientX, e.clientY, q.b === 2); else if (q && !B && mode === 'game' && e.type === 'pointerup' && q.b === 0 && (!q.moved || q.t === 'mouse')) aim(e.clientX, e.clientY, q.t !== 'mouse'); };
 cv.onwheel = (e) => { e.preventDefault(); const k = e.deltaY > 0 ? 1.1 : 0.91; if (B) view.orbit.d = Math.max(6, Math.min(30, view.orbit.d * k)); else if (mode === 'game') zoomBy(k); };
+// 클릭한 몬스터나 상대 기지만 공격. 빈 곳이면 풀린다
+function aim(x, y, finger) { const h = view.pick(x, y, finger ? 26 : 16); if (h) { cmd({ c: 'target', k: h[0], id: h[1] }); audio.sfx('ui'); } else if (snap?.my.tg) cmd({ c: 'target', k: 'none' }); }
+// 커서로 시점 조정: 움직인 만큼 돌고, 양옆 끝에 두면 계속 돈다. 버튼 위에서는 멈춘다
+let mx0 = null, edge = 0; const looking = () => mode === 'game' && !B && !menu && !ended && $('modal').hidden && $('shop').hidden;
+addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return; const on = looking(), over = e.target === cv; view.mouse = on && over ? [e.clientX, e.clientY] : null; const u = (e.clientX / innerWidth) * 2 - 1; edge = on && over && Math.abs(u) > 0.8 ? Math.sign(u) * ((Math.abs(u) - 0.8) / 0.2) : 0;
+  if (on && mx0) { const dx = clampD(e.clientX - mx0[0]), dy = clampD(e.clientY - mx0[1]); view.yaw -= (dx / innerWidth) * 2.6; view.pitch = Math.max(-0.12, Math.min(1.4, view.pitch + (dy / innerHeight) * 1.5)); } mx0 = [e.clientX, e.clientY];
+});
+const clampD = (v) => Math.max(-160, Math.min(160, v));
+document.documentElement.addEventListener('pointerleave', () => { mx0 = null; edge = 0; view.mouse = null; });
 function zoomBy(k) { view.zoom = Math.max(0.45, Math.min(4, view.zoom * k)); }
 addEventListener('keydown', (e) => {
   if (/INPUT|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || mode !== 'game') return; const c = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(c)) e.preventDefault(); if (e.repeat) return; audio.unlock(); keys.add(c);
@@ -130,7 +140,7 @@ function input(now) {
 }
 function loop(now) {
   requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (conn) { if (mode === 'game') { const t = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0); if (!B && t) { view.yaw += t * dt * 2; view.dragT = now; } input(now); if (conn.local) conn.paused = !!(B || menu || !$('shop').hidden); } conn?.update(dt); }
+  if (conn) { if (mode === 'game') { const t = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0); if (!B && t) view.yaw += t * dt * 2; if (edge && looking()) view.yaw -= edge * dt * 2.4; input(now); if (conn.local) conn.paused = !!(B || menu || !$('shop').hidden); } conn?.update(dt); }
   if (mode === 'title') view.yaw += dt * 0.05; view.frame(now, dt); if (mode === 'game' && snap && now - mt > 200) { mt = now; view.minimap($('mini'), snap); }
 }
 drawClasses(); demo(); requestAnimationFrame(loop);

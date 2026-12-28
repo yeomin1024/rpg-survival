@@ -1,40 +1,42 @@
-// VERSION: v6.0.0 — 2026-12-28 — 부양 이동, 칸 단위 본체 성장, 레벨에 따라 줄어드는 사거리·속도, 새 부품 20종, 던전 삭제
+// VERSION: v7.0.0 — 2026-12-28 — 20인, 끝이 이어진 넓은 맵, 전방향 바퀴, 저레벨에게 유리한 사거리·속도
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v6.0.0';
+export const VERSION = 'v7.0.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
-  maxPlayers: 10, half: 170,            // 필드는 한 변 340칸의 평지
+  maxPlayers: 20, half: 320,            // 필드는 한 변 640칸의 평지. 양쪽 끝이 이어져 계속 갈 수 있다
   ramMass: 80,                          // 기지가 이 무게 이상이어야 들이받아 피해를 준다(시작 기지는 약 20)
   kingAt: 720, kingEvery: 480,          // 폐허의 왕 첫 등장 시각과, 쓰러진 뒤 더 강해져 돌아오기까지의 시간
   botBack: 10,                          // 파괴된 AI가 처음부터 다시 시작하기까지의 시간(초)
   lowHp: 0.35,                          // 체력이 이 비율 아래인 블록은 빨갛게 깜박인다
   maxLv: 5, lvDmg: 1.9, lvHp: 1.5,      // 같은 부품 2개 합성 = 등급 +1
   maxY: 7, maxParts: 150, maxBody: 121,   // 본체 최대 칸 수(11×11)
+  gapCut: 0.06, gapMin: 0.35,           // 레벨이 낮은 상대에게 주는 피해: 1레벨 차이마다 -6%, 최소 35%
+  focusR: 100,                          // 클릭해 지정한 대상이 이보다 멀어지면 지정이 풀린다
   pvpMul: 0.22, ultTime: 3, ultPvp: 0.5,
   regenWait: 4, regen: 0.02,            // 4초간 맞지 않으면 초당 2% 자동 수리
   coreWait: 5, coreRegen: 0.015,        // 코어가 5초간 맞지 않으면 다른 부품이 맞는 중이어도 초당 1.5% 회복
   placeHp: 0.5,                         // 새로 단 부품은 체력 50%로 시작 → 전투 중 떼었다 붙이기 방지
   dropLock: 15,                         // 무너진 부품을 본인이 다시 줍기까지의 시간(초). 상대는 바로 줍는다
-  mids: 36, bosses: 15, mines: 38, lavas: 19, towers: 12,   // 맵에 유지되는 꾸러미와 함정 수
+  mids: 100, bosses: 42, mines: 75, lavas: 38, towers: 26,   // 맵에 유지되는 꾸러미와 함정 수
   loungeT: 120,                         // 안전구역에 한 번에 머무는 최대 시간
   sell: 0.4, maxProj: 4,
-  farm: 3,                              // 몬스터가 쫓아오지 않아 줄어든 사냥량을 채우는 일반몹 보상 배율(돈·경험치·전리품 확률)
+  farm: 1.8,                              // 몬스터가 쫓아오지 않아 줄어든 사냥량을 채우는 일반몹 보상 배율(돈·경험치·전리품 확률)
   koStep: 100, koWait: 5, hitWait: 2.5,
 };
 // 레벨업 n번째에 늘어나는 본체 칸 수: 6, 5, 4, 3, 2, 이후 1
 export const bodyGain = (n) => Math.max(1, 7 - n);
 // 이동 속도와 사거리 배율은 레벨만으로 정해진다(강화·부품으로 오르지 않음). n = 레벨 - 1
-export const speedAt = (n) => 7.5 + 5.5 * Math.exp(-n / 9);                // 레벨 1: 13 → 10: 9.5 → 30: 7.7
-export const rangeAt = (n) => 0.8 + 0.45 * Math.exp(-n / 9);               // 레벨 1: 1.25배 → 10: 0.97 → 30: 0.82
+export const speedAt = (n) => 8 + 9 * Math.exp(-n / 9);                    // 레벨 1: 17 → 10: 11.3 → 30: 8.4
+export const rangeAt = (n) => 0.8 + 0.85 * Math.exp(-n / 9);               // 레벨 1: 1.65배 → 10: 1.11 → 30: 0.83
 export const need = (n) => 40 + n * 45 + n * n * 14;          // n레벨에서 다음 레벨까지 필요한 경험치
 export const mobHpMul = (min) => 1 + min * 0.45 + min * min * 0.12;       // 시간(분)에 따른 몬스터 강화
 export const mobAtkMul = (min) => 1 + min * 0.3;
-export const mobTotal = (min) => Math.min(1200, 750 + min * 50);           // 필드 전체의 목표 몬스터 수(유저 위치와 무관)
+export const mobTotal = (min) => Math.min(3000, 2400 + min * 50);           // 필드 전체의 목표 몬스터 수(유저 위치와 무관)
 
-export const DIFF = { easy: { mob: 0.75, bot: 0.7 }, normal: { mob: 1, bot: 0.9 }, hard: { mob: 1.25, bot: 1.05 } };
+export const DIFF = { easy: { mob: 0.75, bot: 0.75 }, normal: { mob: 1, bot: 1 }, hard: { mob: 1.25, bot: 1.2 } };
 
-// type: core·block 은 뼈대(다른 부품을 붙일 수 있음). weapon·util 은 뼈대 면에만, lift(부양 장치)는 본체 밑면에만 붙는다.
+// type: core·block 은 뼈대(다른 부품을 붙일 수 있음). weapon·util 은 뼈대 면에만, lift(전방향 바퀴)는 본체 밑면에만 붙는다.
 export const PARTS = {
   core:     { type: 'core', name: '코어', hp: 420, m: 4, d: '기지의 중심. 체력이 다하면 기지가 부서진다. 본체 크기의 정육면체 안에서 옮길 수 있다' },
   frame:    { type: 'block', name: '나무 블록', hp: 80, m: 1, cost: 6, d: '가볍고 싸다' },
@@ -46,8 +48,8 @@ export const PARTS = {
   spike:    { type: 'block', name: '가시벽', hp: 190, m: 2.3, cost: 40, d: '물어뜯는 몬스터에게 피해를 되돌려 준다' },
   regrow:   { type: 'block', name: '재생벽', hp: 200, m: 1.8, cost: 55, d: '맞는 중에도 초당 4%씩 스스로 낫는다' },
   boom:     { type: 'block', name: '폭발벽', hp: 110, m: 1.6, cost: 34, d: '부서질 때 크게 터져 주위 적을 날린다' },
-  hover:    { type: 'lift', name: '부양 장치', hp: 130, m: 1, load: 9, cost: 14, d: '본체 밑면에 단다. 무게 9를 띄우고 부서지지 않는다' },
-  grav:     { type: 'lift', name: '반중력 엔진', hp: 320, m: 2, load: 21, cost: 55, d: '본체 밑면에 단다. 무게 21을 띄우고 부서지지 않는다' },
+  hover:    { type: 'lift', name: '전방향 바퀴', hp: 130, m: 1, load: 9, cost: 14, d: '본체 밑면에 단다. 무게 9를 버티고 부서지지 않는다' },
+  grav:     { type: 'lift', name: '대형 전방향 바퀴', hp: 320, m: 2, load: 21, cost: 55, d: '본체 밑면에 단다. 무게 21을 버티고 부서지지 않는다' },
   mg:       { type: 'weapon', name: '기관총', hp: 70, m: 1.2, dmg: 7, cd: 0.2, range: 17, evo: 'crew', evoName: '개틀링', d: '가까운 적을 빠르게 쏜다' },
   cannon:   { type: 'weapon', name: '대포', hp: 100, m: 3, dmg: 34, cd: 1.5, range: 20, r: 3.2, evo: 'radar', evoName: '거포', d: '터지는 포탄' },
   ballista: { type: 'weapon', name: '노포', hp: 80, m: 1.8, dmg: 21, cd: 1.0, range: 22, evo: 'crew', evoName: '공성 노포', d: '일직선을 꿰뚫는다' },
@@ -137,9 +139,11 @@ export const partCost = (k, lv = 1) => PARTS[k].cost || (PARTS[k].type === 'weap
 export const OBJS = ['mid', 'boss', 'mine', 'lava', 'tower', 'safe', 'turret'];
 export const BUNDLE = { mid: { name: '중간몹 꾸러미', rec: (min) => Math.round((50 + min * 55) / 10) * 10 }, boss: { name: '보스 꾸러미', rec: (min) => Math.round((130 + min * 130) / 10) * 10 } };
 export const SAFE = -1;                                                       // 안전구역 공간 번호
-export const LOUNGE = { cx: 5000, hx: 27, hz: 23, exit: [9, 11], shop: [0, 10], pads: Array.from({ length: 10 }, (_, i) => [i & 1 ? 21 : -21, 18 - (i >> 1) * 9]) };   // 정비대는 유저마다 하나
-export const PLAYER_COLORS = ['#e8483c', '#3a86e8', '#f0a828', '#a058d8', '#3ec46a', '#ff7ac0', '#30c8d0', '#f0ead8', '#a87048', '#c8e040'];
-export const BOT_NAMES = ['칼리온', '세이라', '드레이크', '루시안', '브리엔', '카이론', '미라벨', '오르단', '페넬라', '타르곤'];
+export const LOUNGE = { cx: 5000, hx: 40, hz: 23, exit: [9, 11], shop: [0, 10], pads: Array.from({ length: 20 }, (_, i) => [[-21, 21, -33, 33][i % 4], 18 - (i >> 2) * 9]) };   // 정비대는 유저마다 하나
+export const PLAYER_COLORS = ['#e8483c', '#3a86e8', '#f0a828', '#a058d8', '#3ec46a', '#ff7ac0', '#30c8d0', '#f0ead8', '#a87048', '#c8e040', '#7a7fe8', '#8a2f4a', '#2f7a5a', '#ffb8a0', '#7fd8b0', '#b0b8c8', '#d8a0ff', '#8a8a30', '#ff6a20', '#406080'];
+export const BOT_NAMES = ['칼리온', '세이라', '드레이크', '루시안', '브리엔', '카이론', '미라벨', '오르단', '페넬라', '타르곤', '아르벤', '실비아', '고르단', '에이라', '발더', '이졸데', '라그나', '셀렌', '토르빈', '노아'];
+// 이어진 맵에서 두 좌표의 차이를 가까운 쪽으로 잰다. 안전구역(멀리 떨어진 별도 공간)과의 차이는 그대로 둔다
+const H = RULES.half, H2 = H * 2; export const wd = (v) => (v > H ? (v < H * 3 ? v - H2 : v) : v < -H ? (v > -H * 3 ? v + H2 : v) : v);
 export const LV_COLORS = ['#d8cbb0', '#7fd070', '#5fb0ff', '#c980ff', '#ffb830'];
 
 export const fmtTime = (t) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`;

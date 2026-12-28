@@ -1,4 +1,4 @@
-/* VERSION: v6.0.0 — 2026-12-28 — 기지 파괴율 막대 */
+/* VERSION: v7.0.0 — 2026-12-28 — 조준 커서 */
 @font-face{font-family:Galmuri11;src:url(fonts/Galmuri11.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Galmuri11;font-weight:700;src:url(fonts/Galmuri11-Bold.woff2) format("woff2");font-display:swap}
 :root{color-scheme:light;--ink:#2e1a2b;--paper:#f3e3bb;--paper2:#e4cd98;--edge:#54283a;--edge2:#8d4a4c;--teal:#177a78;--red:#c23a2e;--gold:#e9b53c;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
@@ -6,7 +6,7 @@
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#23142a;color:var(--ink);font:15px/1.5 Galmuri11,"Malgun Gothic",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;word-break:keep-all;overflow-wrap:break-word}
 #over{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-#game{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#game{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:crosshair}
 h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
 button,input,select{font:inherit;color:inherit}
 button{min-height:44px;padding:6px 14px;background:var(--paper2);border:2px solid var(--edge);box-shadow:inset 0 -4px 0 #c5a467,inset 0 2px 0 #fff3cf;cursor:pointer;touch-action:manipulation}

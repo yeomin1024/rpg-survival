@@ -1,6 +1,6 @@
-// VERSION: v6.0.0 — 2026-12-28 — 칸 단위로 자라는 본체, 본체 밑면에 다는 부양 장치
+// VERSION: v7.0.0 — 2026-12-28 — 본체 밑면에 다는 전방향 바퀴
 // 부품 지도: Map<"x,y,z", { x, y, z, k, lv, hp }>, 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
-// 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 블록은 윗면·옆면에, 부양 장치는 밑면(y=-1)에 붙는다.
+// 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 블록은 윗면·옆면에, 전방향 바퀴는 밑면(y=-1)에 붙는다.
 import { PARTS, RULES, isFrame } from './data.js';
 
 export const key = (x, y, z) => `${x},${y},${z}`;
@@ -15,7 +15,7 @@ export const bodyName = (n) => `${9 + n}칸`;
 export const inBody = (parts, x, y, z) => y === 0 && (CI.get(`${x},${z}`) ?? 1e9) < bodyN(parts);
 export const frameAt = (parts, x, y, z) => { if (inBody(parts, x, y, z)) return true; const q = parts.get(key(x, y, z)); return !!q && isFrame(q.k); };
 export const coreOf = (parts) => { for (const q of parts.values()) if (q.k === 'core') return q; return null; };
-// 코어를 감싸는 기본 블록과 부양 장치 4개
+// 코어를 감싸는 기본 블록과 전방향 바퀴 4개
 export function baseOf(parts) {
   const c = coreOf(parts) || { x: 0, y: 1, z: 0 }, L = [];
   for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) L.push(['frame', c.x + x, c.y, c.z + z]);
@@ -37,8 +37,8 @@ export function whyNot(parts, k, x, y, z) {
   if (![x, y, z].every(Number.isInteger) || Math.abs(x) > a + 2 || y < -1 || y > RULES.maxY || Math.abs(z) > b + 3) return '기지 크기를 벗어났습니다';
   if (inBody(parts, x, y, z) || parts.has(key(x, y, z))) return '이미 부품이 있습니다';
   if (parts.size >= RULES.maxParts) return `부품은 ${RULES.maxParts}개까지입니다`;
-  if (d.type === 'lift') return y === -1 && inBody(parts, x, 0, z) ? null : '부양 장치는 본체 밑면에 답니다';
-  if (y < 0) return '본체 밑면에는 부양 장치만 답니다';
+  if (d.type === 'lift') return y === -1 && inBody(parts, x, 0, z) ? null : '전방향 바퀴는 본체 밑면에 답니다';
+  if (y < 0) return '본체 밑면에는 전방향 바퀴만 답니다';
   if (k === 'ram') return y <= 1 && frameAt(parts, x, y, z - 1) ? null : '충각은 블록이나 본체 앞면에 답니다';
   return DIRS.some(([p, q, r]) => frameAt(parts, x + p, y + q, z + r)) ? null : '블록이나 본체에 붙여야 합니다';
 }
