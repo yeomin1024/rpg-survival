@@ -1,4 +1,4 @@
-// VERSION: v4.0.0 — 2026-12-28 — 안전구역·상점·아이템 입력, 정비 제한
+// VERSION: v4.1.0 — 2026-12-28 — 강화 선택 입력 삭제, 아이템 1~6 키, 10인 안내
 import { View } from './render.js';
 import { thumbs } from './models.js';
 import { UI, $, esc } from './ui.js';
@@ -56,17 +56,17 @@ function modal(html) { $('modal').firstElementChild.innerHTML = html; $('modal')
 function help() {
   modal(`<h2>조작법과 규칙</h2><table>
 <tr><th>운전</th><td>${touch ? '화면 왼쪽을 누른 채 밀기' : 'WASD 또는 방향키. 마우스로 끌거나 Q·E로 시점 회전, 휠로 확대'}</td></tr>
-<tr><th>공격</th><td>무기는 스스로 쏩니다. 속도를 내서 들이받아도 피해를 줍니다. 몬스터를 잡으면 돈과 경험치를 얻고, 가끔 전리품이 나옵니다.</td></tr>
+<tr><th>공격</th><td>무기는 스스로 쏩니다. 기지 무게가 ${RULES.ramMass} 이상이면 들이받아도 피해를 줍니다. 가벼우면 밀어내기만 합니다. 몬스터를 잡으면 돈과 경험치를 얻고, 가끔 전리품이 나옵니다.</td></tr>
 <tr><th>돌진, 필살기</th><td>${touch ? '오른쪽 아래 버튼' : 'Space, R'}. 필살기는 적을 때리거나 맞으면 차고, 3초간 무적입니다.</td></tr>
-<tr><th>레벨</th><td>레벨이 오르면 공격력, 공격속도, 발사탄수, 본체 크기 같은 강화를 고릅니다. 부품은 전리품, 랜덤상자, 상점에서 얻고 같은 등급의 같은 무기·유틸 2개는 합성됩니다.</td></tr>
+<tr><th>레벨</th><td>레벨이 오르면 공격력, 공격속도, 발사탄수, 본체 크기 같은 강화가 정해진 순서대로 저절로 적용됩니다. 부품은 전리품, 랜덤상자, 상점에서 얻고 같은 등급의 같은 무기·유틸 2개는 합성됩니다.</td></tr>
 <tr><th>꾸러미${touch ? '' : ' (F)'}</th><td>맵에 놓인 중간몹·보스 꾸러미를 풀면 몬스터가 나옵니다. 잡으면 랜덤상자를 줍니다.</td></tr>
 <tr><th>안전구역${touch ? '' : ' (F)'}</th><td>맵 중앙 포탈로 들어가 아바타로 걸어 다니며 기지 정비와 상점을 이용합니다. 한 번에 ${RULES.loungeT / 60}분까지 머물 수 있고, 폐허의 왕이 나오면 닫힙니다.</td></tr>
 <tr><th>함정</th><td>지뢰, 용암, 감전탑은 범위 피해를 줍니다. 몬스터를 끌어들여 맞힐 수도 있습니다.</td></tr>
-<tr><th>아이템${touch ? '' : ' (4~9)'}</th><td>한 번 쓰면 사라집니다. 간이 안전구역 안에서도 기지를 정비할 수 있습니다.</td></tr>
+<tr><th>아이템${touch ? '' : ' (1~6)'}</th><td>한 번 쓰면 사라집니다. 간이 안전구역 안에서도 기지를 정비할 수 있습니다.</td></tr>
 <tr><th>조립${touch ? '' : ' (B)'}</th><td>부품을 고르고 차의 원하는 면을 누르면 붙습니다. 본체는 부서지지 않고, 코어는 본체 크기의 정육면체 안에 둡니다. 코어와 연결이 끊긴 부분은 무너져 떨어지며, 나는 ${RULES.dropLock}초 뒤, 상대는 바로 주울 수 있습니다.</td></tr>
 <tr><th>각성</th><td>${PART_KEYS.filter((k) => PARTS[k].evo).map((k) => `${PARTS[k].name}+${PARTS[PARTS[k].evo].name}=${PARTS[k].evoName}`).join(', ')}. 무기가 3등급 이상이고 두 부품이 맞닿아야 합니다.</td></tr>
 <tr><th>던전${touch ? '' : ' (F)'}</th><td>무작위로 열리는 입구에 들어가 우두머리를 잡으면 고급 랜덤상자가 나옵니다.</td></tr>
-<tr><th>승리</th><td>코어가 부서지면 모든 부품과 아이템을 떨어뜨리고 끝납니다. 마지막까지 남거나, ${RULES.kingAt / 60}분에 깨어나는 폐허의 왕에게 가장 큰 피해를 주고 쓰러뜨리면 왕관을 얻습니다. 유저 대전은 ${RULES.safe / 60}분 뒤 시작됩니다.</td></tr>
+<tr><th>승리</th><td>코어가 부서지면 모든 부품과 아이템을 떨어뜨리고 끝납니다. 마지막까지 남거나, ${RULES.kingAt / 60}분에 깨어나는 폐허의 왕에게 가장 큰 피해를 주고 쓰러뜨리면 왕관을 얻습니다. 다른 유저는 시작부터 언제든 공격할 수 있습니다. 안전구역 안에서만 서로 공격하지 못합니다.</td></tr>
 </table><div class="row"><button data-m="close" class="big">닫기</button></div>`);
 }
 function openMenu() { if (mode !== 'game' || ended) return; menu = true; modal(`<h2>${ui.solo ? '일시 정지' : '메뉴'}</h2><p class="note">폐허의 왕관 ${VERSION}</p><div class="row"><button data-m="close" class="big">계속하기</button><button data-m="help">조작법과 규칙</button><button data-m="sound">소리 ${audio.isOn() ? '끄기' : '켜기'}</button><button data-m="quit">처음 화면으로</button></div>`); }
@@ -87,7 +87,7 @@ $('help1').onclick = help; $('menu').onclick = () => { if (ended) { $('modal').h
 // ── 조립
 function openShop() { $('shop').hidden = false; ui.lg = ui.gold; ui.shop(); audio.sfx('open'); }
 $('shop').onclick = (e) => { const b = e.target.closest('[data-s]'); if (!b) return; const q = b.dataset; if (q.s === 'close') { $('shop').hidden = true; return; } if (q.s === 'sell') cmd({ c: 'sell', k: q.k, lv: +q.lv }); else cmd({ c: 'buy', s: q.s, k: q.k, i: +q.i }); };
-function openBuild() { if (mode !== 'game' || B || !ui.me || ui.me.state !== 'alive' || ended || (ui.solo && ui.me.cards)) return; if (!snap.my.safe) { ui.event({ e: 'msg', m: '기지 정비는 맵 중앙의 안전구역이나 간이 안전구역 안에서 할 수 있습니다', k: 'bad' }); audio.sfx('deny'); return; } $('shop').hidden = true; B = view.build = { sel: null, tool: 'place', at: null, gold: snap.my.gold, hp: snap.my.hp }; view.orbit.yaw = (snap.P[you][7] === SAFE ? Math.PI : snap.P[you][3]) + 0.75; $('build').hidden = false; $('hud').hidden = true; cmd({ c: 'build', on: true }); ui.build(B); audio.sfx('open'); }
+function openBuild() { if (mode !== 'game' || B || !ui.me || ui.me.state !== 'alive' || ended) return; if (!snap.my.safe) { ui.event({ e: 'msg', m: '기지 정비는 맵 중앙의 안전구역이나 간이 안전구역 안에서 할 수 있습니다', k: 'bad' }); audio.sfx('deny'); return; } $('shop').hidden = true; B = view.build = { sel: null, tool: 'place', at: null, gold: snap.my.gold, hp: snap.my.hp }; view.orbit.yaw = (snap.P[you][7] === SAFE ? Math.PI : snap.P[you][3]) + 0.75; $('build').hidden = false; $('hud').hidden = true; cmd({ c: 'build', on: true }); ui.build(B); audio.sfx('open'); }
 function closeBuild() { if (!B) return; B = view.build = null; view.first = true; $('build').hidden = true; if (mode === 'game') $('hud').hidden = false; cmd({ c: 'build', on: false }); }
 $('btools').onclick = (e) => { const a = e.target.closest('[data-b]')?.dataset.b; if (!a) return; if (a === 'close') closeBuild(); else if (a === 'remove') { B.tool = B.tool === 'remove' ? 'place' : 'remove'; ui.build(B); } else if (a === 'auto') cmd({ c: 'auto', on: !ui.me.auto }); else cmd({ c: a }); };
 $('bparts').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; B.sel = { k: b.dataset.k, lv: +b.dataset.lv }; B.tool = 'place'; ui.build(B); audio.sfx('ui'); };
@@ -116,7 +116,7 @@ addEventListener('keydown', (e) => {
   if (/INPUT|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || mode !== 'game') return; const c = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(c)) e.preventDefault(); if (e.repeat) return; audio.unlock(); keys.add(c);
   if (c === 'Escape') { if (!$('shop').hidden) $('shop').hidden = true; else if (B) closeBuild(); else if (menu) { $('modal').hidden = true; menu = false; } else openMenu(); return; }
   if (menu || !$('modal').hidden) return; if (c === 'KeyB') return B ? closeBuild() : openBuild(); if (B) { if (c === 'KeyX') { B.tool = B.tool === 'remove' ? 'place' : 'remove'; ui.build(B); } return; }
-  const n = /^(?:Digit|Numpad)([1-3])$/.exec(c); if (n) ui.pick(n[1] - 1); else if (c === 'Space') cmd({ c: 'boost' }); else if (c === 'KeyR') cmd({ c: 'ult' }); else if (c === 'KeyF') { if ($('shop').hidden) cmd({ c: 'use' }); else $('shop').hidden = true; } else if (/^Digit[4-9]$/.test(c)) ui.useItem(c[5] - 4);
+  if (c === 'Space') cmd({ c: 'boost' }); else if (c === 'KeyR') cmd({ c: 'ult' }); else if (c === 'KeyF') { if ($('shop').hidden) cmd({ c: 'use' }); else $('shop').hidden = true; } else if (/^Digit[1-6]$/.test(c)) ui.useItem(c[5] - 1);
 });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (ui.solo && mode === 'game' && !B && !menu && !ended && conn?.local && !document.hasFocus() && document.hidden) openMenu(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && ui.solo && !B && !menu) openMenu(); });
@@ -129,7 +129,7 @@ function input(now) {
 }
 function loop(now) {
   requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (conn) { if (mode === 'game') { if (!B) view.yaw += ((keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0)) * dt * 2; input(now); if (conn.local) conn.paused = !!(B || menu || !$('shop').hidden || (ui.me?.cards && ui.me.state === 'alive')); } conn?.update(dt); }
+  if (conn) { if (mode === 'game') { if (!B) view.yaw += ((keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0)) * dt * 2; input(now); if (conn.local) conn.paused = !!(B || menu || !$('shop').hidden); } conn?.update(dt); }
   if (mode === 'title') view.yaw += dt * 0.05; view.frame(now, dt); if (mode === 'game' && snap && now - mt > 200) { mt = now; view.minimap($('mini'), snap); }
 }
 drawClasses(); demo(); requestAnimationFrame(loop);

@@ -1,9 +1,9 @@
-// VERSION: v4.0.0 — 2026-12-28 — 본체·코어 붕괴, 꾸러미, 안전구역, 상점, 아이템 검증 추가
+// VERSION: v4.1.0 — 2026-12-28 — 10인, 자동 레벨 강화, 돌진 무게 기준, 상시 유저 대전 검증
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
 import { key, whyNot, whyNotCore, autoSpot, loose, coreOf, bodyOf } from '../public/shared/build.js';
-import { PARTS, PART_KEYS, RULES, WEAPONS, need, CLASS_KEYS, SAFE, LOUNGE, ITEM_KEYS, partCost } from '../public/shared/data.js';
+import { PARTS, PART_KEYS, RULES, WEAPONS, need, CLASS_KEYS, SAFE, LOUNGE, ITEM_KEYS, partCost, RELICS, upgradeAt, PLAYER_COLORS } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 
@@ -55,9 +55,22 @@ test('모든 무기가 몬스터에게 피해를 주고, 3등급 무기는 짝 �
   }
 });
 
-test('몬스터를 잡으면 돈과 경험치, 레벨이 오르면 강화 3장', () => {
-  const g = quiet(mk()), p = g.players[1]; clearDist(g); const gold = p.gold; for (let i = 0; i < 16; i++) g.hitMob(g.addMob('goblin', p.x + 1, p.z + 3, 0), 1e6, p); run(g, 2); assert.ok(p.gold > gold + 8); assert.equal(p.n, 1); assert.equal(p.cards.length, 3); assert.ok(p.cards.every((c) => c.t === 'relic'));
-  p.cards = [{ t: 'relic', k: 'proj' }]; g.cmd(1, { c: 'pick', i: 0 }); assert.equal(p.st.proj, 1); p.relics.body = 4; for (let i = 0; i < 80; i++) { const c = g.genCards(p); assert.equal(new Set(c.map((q) => q.k)).size, 3); assert.ok(!c.some((q) => q.k === 'body')); }
+test('몬스터를 잡으면 돈과 경험치, 레벨이 오르면 선택 없이 강화가 순서대로 적용된다', () => {
+  const g = quiet(mk()), p = g.players[1]; clearDist(g); const gold = p.gold; for (let i = 0; i < 45; i++) g.hitMob(g.addMob('goblin', p.x + 1, p.z + 3, 0), 1e6, p); run(g, 2); assert.ok(p.gold > gold + 8); assert.equal(p.n, 1); assert.deepEqual(p.relics, { dmg: 1 });
+  let xp = 0; for (let i = 1; i < 7; i++) xp += need(i); g.gainXp(p, xp); run(g, 0.1); assert.equal(p.n, 7); assert.equal(p.st.proj, 1); assert.equal(p.parts.body, 1); assert.equal(Object.values(p.relics).reduce((a, b) => a + b, 0), 7); assert.equal(g.cmd(1, { c: 'pick', i: 0 }), false);
+  const have = {}; for (let i = 1; i <= 200; i++) { const k = upgradeAt(i, have); have[k] = (have[k] || 0) + 1; } for (const k in RELICS) assert.ok(have[k] > 0 && have[k] <= (RELICS[k].max || 99), k);
+});
+test('돌진 피해는 기지 무게가 기준 이상일 때만', () => {
+  for (const heavy of [false, true]) {
+    const g = quiet(mk()), [p, q] = g.players; clearDist(g); strip(p, g); strip(q, g); p.gold = 0; for (let i = 0; heavy && p.st.mass < RULES.ramMass; i++) { const s = autoSpot(p.parts, 'steel'); p.parts.set(key(...s), { x: s[0], y: s[1], z: s[2], k: 'steel', lv: 1, hp: 1 }); g.recalc(p); }
+    const m = g.addMob('orc', p.x, p.z + p.rad + 1.5, 0); m.hp = m.mhp = 1e6; m.d = { ...m.d, spd: 0 }; p.a = 0; p.vz = 14; run(g, 0.3); assert.equal(m.hp < 1e6, heavy);
+    q.x = p.x; q.z = p.z + 4; p.vx = q.vx = q.vz = 0; p.vz = 14; const h = () => [...q.parts.values()].reduce((a, o) => a + o.hp, 0), h0 = h(); g.bump(); assert.equal(h() < h0, heavy);
+  }
+});
+test('10인: 서로 떨어져 시작하고 정비대가 겹치지 않는다', () => {
+  const g = new Game(Array.from({ length: 12 }, (_, i) => ({ name: `P${i}`, cls: CLASS_KEYS[i % 3] })), { seed: 3 }); assert.equal(g.players.length, 10); assert.equal(LOUNGE.pads.length, 10); assert.equal(new Set(PLAYER_COLORS).size, 10);
+  const far = (L, d) => L.every((a, i) => L.every((b, j) => i === j || Math.hypot(a[0] - b[0], a[1] - b[1]) >= d)); assert.ok(far(g.players.map((p) => [p.x, p.z]), 60)); assert.ok(far([...LOUNGE.pads, LOUNGE.shop, LOUNGE.exit], 8));
+  for (const p of g.players) { p.x = p.z = 0; assert.ok(g.cmd(p.id, { c: 'use' })); p.x = LOUNGE.cx + LOUNGE.pads[p.id][0]; p.z = LOUNGE.pads[p.id][1]; assert.ok(g.cmd(p.id, { c: 'use' }), '내 정비대'); g.leaveLounge(p); } assert.ok(far(g.players.map((p) => [p.x, p.z]), 5));
 });
 test('발사탄수: 같은 시간에 더 많은 피해', () => {
   const dps = (n, k) => { const g = quiet(mk()), p = g.players[1]; clearDist(g); strip(p, g); p.relics.proj = n; p.parts.set('1,1,1', { x: 1, y: 1, z: 1, k, lv: 1, hp: 1 }); g.recalc(p); const L = [0, 1, 2, 3, 4, 5].map((i) => { const m = g.addMob('orc', p.x + 6, p.z - 5 + i * 2, 0); m.hp = 1e7; m.d = { ...m.d, spd: 0, boss: true }; return m; }); run(g, 4); return L.reduce((a, m) => a + 1e7 - m.hp, 0); };
@@ -75,7 +88,7 @@ test('안전구역: 중앙 포탈로 들어가 걷고, 상점에서 사고팔고
   run(g, RULES.loungeT); assert.equal(p.zone, 0); assert.ok(!p.foot);
 });
 test('함정과 1회용 아이템', () => {
-  const g = quiet(mk()), [p, q] = g.players; clearDist(g); g.time = RULES.safe; run(g, 0.1); for (const c of g.players) c.inv0 = 0; for (const k of ITEM_KEYS) p.items[k] = 1;
+  const g = quiet(mk()), [p, q] = g.players; clearDist(g); for (const k of ITEM_KEYS) p.items[k] = 1;
   const hp = (c) => [...c.parts.values()].reduce((a, o) => a + o.hp, 0); let h = hp(p); g.addObj('mine', { x: p.x, z: p.z }); run(g, 0.1); assert.ok(hp(p) < h); assert.ok(!g.objs.length);
   h = hp(p); g.cmd(0, { c: 'item', k: 'repair' }); assert.ok(hp(p) > h); g.cmd(0, { c: 'item', k: 'mine' }); assert.equal(g.objs.filter((o) => o.t === 'mine').length, 3); h = hp(p); const m = g.objs[0]; p.x = m.x; p.z = m.z; run(g, 0.1); assert.ok(hp(p) >= h, '내 지뢰는 안전'); q.x = m.x; q.z = m.z + 1; p.x = -80; h = hp(q); run(g, 0.1); assert.ok(hp(q) < h, '상대는 피해');
   g.objs = []; g.cmd(0, { c: 'item', k: 'safe' }); run(g, 0.1); assert.ok(p.safe && g.cmd(0, { c: 'build', on: true })); g.cmd(0, { c: 'build', on: false }); g.addMob('goblin', p.x + 3, p.z, 0); run(g, 1); assert.ok(g.mobs.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 7)); run(g, 20); assert.ok(!p.safe);
@@ -83,9 +96,9 @@ test('함정과 1회용 아이템', () => {
 });
 test('자동 장착은 과적으로 멈추지 않는다', () => { const g = quiet(mk()), p = g.players[0]; p.gold = 0; for (let i = 0; i < 40; i++) g.give(p, ['steel', 'cannon', 'engine', 'frame'][i % 4], 1); assert.ok(p.st.top > 5, `${p.st.top}`); assert.ok(Object.keys(p.inv).length); });
 
-test('유저 대전: 보호 시간에는 무피해, 이후 격파하면 부품이 떨어지고 마지막 생존자가 이긴다', () => {
-  const g = quiet(mk()), [a, b, c, d] = g.players; clearDist(g); a.x = b.x - 6; run(g, 3); assert.equal(b.hurtT, -99);
-  g.time = RULES.safe; run(g, 0.2); for (const p of g.players) p.inv0 = 0; g.core(b).hp = 1; for (const q of [...b.parts.keys()]) if (q !== '0,1,0') b.parts.delete(q); g.recalc(b); g.give(b, 'iron', 1, 1); const left = [...b.parts.values()].filter((q) => q.k !== 'core').length; b.inv = { 'mg:2': 2 }; b.items = { lava: 3 }; b.gold = 200; g.drops = []; g.core(b).hp = 1; g.killCar(b, a);
+test('유저 대전: 시작부터 피해를 주고, 격파하면 부품이 떨어지고 마지막 생존자가 이긴다', () => {
+  const g = quiet(mk()), [a, b, c, d] = g.players; clearDist(g); a.x = b.x - 6; run(g, 3); assert.ok(a.hurtT > 0 && a.hurtT < 3, '보호 시간 없음'); const hp0 = g.core(b).hp; b.safe = true; g.hitCar(b, b.x, b.z, 50, a); assert.equal(g.core(b).hp, hp0, '안전구역은 예외'); b.safe = false;
+  g.core(b).hp = 1; for (const q of [...b.parts.keys()]) if (q !== '0,1,0') b.parts.delete(q); g.recalc(b); g.give(b, 'iron', 1, 1); const left = [...b.parts.values()].filter((q) => q.k !== 'core').length; b.inv = { 'mg:2': 2 }; b.items = { lava: 3 }; b.gold = 200; g.drops = []; g.core(b).hp = 1; g.killCar(b, a);
   assert.equal(b.state, 'dead'); assert.equal(a.pk, 1); assert.equal(g.drops.filter((q) => q.t === 'part').length, left + 2, '모든 재료'); assert.equal(g.drops.filter((q) => q.t === 'item').length, 3); assert.equal(g.drops.filter((q) => q.t === 'coin').reduce((n, q) => n + q.v, 0), 200); assert.equal(g.cmd(1, { c: 'boost' }), false);
   g.killCar(c, null); g.killCar(d, a); assert.deepEqual(g.over, { id: 0, why: 'last' });
 });
@@ -104,6 +117,6 @@ test('돌진과 필살기: 게이지가 차야 쓰고, 쓰는 동안 무적으�
 });
 
 test('같은 시드는 같은 결과, 스냅샷은 통신 가능한 크기', () => {
-  const play = () => { const g = new Game([0, 1, 2, 3].map((i) => ({ name: `B${i}`, cls: CLASS_KEYS[i % 3], bot: true })), { seed: 11 }); run(g, 60); return g; }, a = play(), b = play();
+  const play = () => { const g = new Game(Array.from({ length: 10 }, (_, i) => ({ name: `B${i}`, cls: CLASS_KEYS[i % 3], bot: true })), { seed: 11 }); run(g, 40); return g; }, a = play(), b = play();
   assert.deepEqual(a.players.map((p) => [p.x, p.kills, p.power]), b.players.map((p) => [p.x, p.kills, p.power])); const s = JSON.stringify(a.snapshot(0)); assert.ok(s.length < 24000, `${s.length}`); assert.ok(JSON.parse(JSON.stringify(a.snapshot(0, true))).me);
 });

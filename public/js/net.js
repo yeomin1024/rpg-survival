@@ -1,14 +1,14 @@
-// VERSION: v3.0.0 — 2026-12-27 — 멈춘 상태(조립·카드 선택)에서도 명령을 처리
+// VERSION: v4.1.0 — 2026-12-28 — AI 9명과 솔로 시작
 // 연결 계층. 솔로(브라우저 안에서 엔진 실행)와 온라인(WebSocket)이 같은 메시지를 주고받는다.
 import { Game } from '../shared/sim.js';
-import { CLASS_KEYS, TICK } from '../shared/data.js';
+import { BOT_NAMES, CLASS_KEYS, RULES, TICK } from '../shared/data.js';
 import { log } from '../shared/log.js';
 
 export class LocalConn {
   constructor(onMsg, { name, cls, difficulty, allBots = false, seed }) {
     this.onMsg = onMsg; this.paused = false; this.acc = 0; this.full = true; this.local = true;
-    const names = ['칼리온', '세이라', '드레이크', '루시안'], others = CLASS_KEYS.filter((c) => c !== cls);
-    const slots = [{ name, cls, bot: allBots }, ...[others[0], others[1], CLASS_KEYS[Math.floor(Math.random() * 3)]].map((c, i) => ({ name: names[i + 1], cls: c, bot: true }))];
+    const at = CLASS_KEYS.indexOf(cls);
+    const slots = [{ name, cls, bot: allBots }, ...BOT_NAMES.slice(1, RULES.maxPlayers).map((n, i) => ({ name: n, cls: CLASS_KEYS[(at + i + 1) % CLASS_KEYS.length], bot: true }))];
     this.game = new Game(slots, { difficulty, seed });
     queueMicrotask(() => onMsg({ t: 'start', seed: this.game.seed, you: 0, multi: false }));   // 호출자가 conn 을 받은 뒤에 시작
   }

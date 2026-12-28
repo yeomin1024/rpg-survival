@@ -1,5 +1,5 @@
-// VERSION: v4.0.0 — 2026-12-28 — 레벨·돈·아이템 칸, 상점, 상자 결과 알림
-import { SAFE, ITEMS, ITEM_KEYS, BOXES, BUNDLE, OBJS, MOBS, MOB_KEYS, LOUNGE, partCost, PARTS, PART_KEYS, RELICS, CLASSES, RULES, LV_COLORS, PLAYER_COLORS, GRADES, THEMES, need, lvMul, fmtTime } from '../shared/data.js';
+// VERSION: v4.1.0 — 2026-12-28 — 강화 선택 화면 삭제, 레벨업 결과 알림, 10인 순위
+import { SAFE, ITEMS, ITEM_KEYS, BOXES, BUNDLE, OBJS, MOBS, MOB_KEYS, LOUNGE, partCost, PARTS, PART_KEYS, RELICS, CLASSES, RULES, LV_COLORS, PLAYER_COLORS, GRADES, THEMES, need, upgradeAt, lvMul, fmtTime } from '../shared/data.js';
 import { bodyName } from '../shared/build.js';
 import { sfx } from './audio.js';
 
@@ -13,31 +13,22 @@ export class UI {
   constructor(cmd) {
     this.cmd = cmd; this.th = {}; this.feedN = 0;
     $('items').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) this.cmd({ c: 'item', k: b.dataset.k }); };
-    $('cards').onclick = (e) => { const b = e.target.closest('button'); if (!b || performance.now() - this.cardAt < 350) return; if (b.dataset.re) this.cmd({ c: 'reroll' }); else this.pick(+b.dataset.i); };
   }
-  reset() { this.me = null; this.cardKey = ''; $('feed').innerHTML = ''; $('cards').hidden = true; $('banner').className = ''; $('loot').innerHTML = ''; $('shop').hidden = true; this.hk = this.ik = ''; }
-  pick(i) { if (!this.me?.cards?.[i] || performance.now() - this.cardAt < 350) return; sfx('item'); this.cmd({ c: 'pick', i }); }
+  reset() { this.me = null; $('feed').innerHTML = ''; $('banner').className = ''; $('loot').innerHTML = ''; $('shop').hidden = true; this.hk = this.ik = ''; }
   partText(k, lv) {
     const d = PARTS[k], n = d.type === 'weapon' && d.dmg ? `피해 ${Math.round(d.dmg * lvMul(lv))}, 초당 ${(1 / d.cd).toFixed(1)}회. ` : '';
     return `${d.d}. ${n}무게 ${d.m}${d.evo ? `. 3등급부터 ${PARTS[d.evo].name} 옆에 두면 ${d.evoName}(으)로 각성` : ''}`.replace(/(.)\(으\)로/, (m, c) => { const j = (c.charCodeAt(0) - 0xac00) % 28; return c + (j && j !== 8 ? '으로' : '로'); });
   }
-  full(me, names) { this.me = me; if (names) this.names = names; this.cards(); this.items(); if (!$('shop').hidden) this.shop(); }
-  items() { const L = ITEM_KEYS.filter((k) => this.me.items[k]), h = JSON.stringify(this.me.items); if (h === this.ik) return; this.ik = h; this.itemList = L; $('items').innerHTML = L.map((k, i) => `<button data-k="${k}" title="${ITEMS[k].name}: ${ITEMS[k].d}"><img src="${this.th[`i_${k}`]}" alt="${ITEMS[k].name}"><sup>${this.me.items[k]}</sup><kbd>${i + 4}</kbd></button>`).join(''); }
+  full(me, names) { this.me = me; if (names) this.names = names; this.items(); if (!$('shop').hidden) this.shop(); }
+  items() { const L = ITEM_KEYS.filter((k) => this.me.items[k]), h = JSON.stringify(this.me.items); if (h === this.ik) return; this.ik = h; this.itemList = L; $('items').innerHTML = L.map((k, i) => `<button data-k="${k}" title="${ITEMS[k].name}: ${ITEMS[k].d}"><img src="${this.th[`i_${k}`]}" alt="${ITEMS[k].name}"><sup>${this.me.items[k]}</sup><kbd>${i + 1}</kbd></button>`).join(''); }
   useItem(i) { const k = this.itemList?.[i]; if (k) this.cmd({ c: 'item', k }); }
-  cards() {
-    const c = this.me.state === 'alive' && this.me.cards, box = $('cards'), key = c ? JSON.stringify(c) + this.me.picks : ''; if (key === this.cardKey) return; const fresh = !this.cardKey; this.cardKey = key; box.hidden = !c; if (!c) return;
-    this.cardAt = fresh ? performance.now() : 0; box.className = this.solo ? '' : 'live'; if (fresh) sfx('level');
-    const own = new Map(); for (const p of this.me.parts) own.set(`${p[3]}:${p[4]}`, 1);
-    box.innerHTML = `<h2>${`레벨 ${this.me.n + 1 - this.me.picks}! 강화를 고르세요`}${this.me.picks ? ` (${this.me.picks}번 더)` : ''}</h2><div>${c.map((q, i) => { const r = q.t === 'relic', d = r ? RELICS[q.k] : PARTS[q.k], n = r ? this.me.relics[q.k] || 0 : 0, fuse = !r && ['weapon', 'util'].includes(d.type) && own.has(`${q.k}:${q.lv}`) && q.lv < RULES.maxLv;
-      return `<button class="card" data-i="${i}" style="--c:${r ? '#e08a5a' : LV_COLORS[q.lv - 1]}">${r ? relicSvg(q.k) : `<img src="${this.th[q.k]}" alt="">`}<b>${d.name}${q.n > 1 ? ` ×${q.n}` : ''}</b><em>${r ? q.k === 'body' ? `${bodyName(this.me.body)} → ${bodyName(this.me.body + 1)}` : n ? `현재 ${n}단계` : '새 강화' : fuse ? `합성: ${q.lv + 1}등급이 됩니다` : q.lv > 1 ? `${q.lv}등급 ${{ weapon: '무기', util: '유틸' }[d.type]}` : { weapon: '무기', util: '유틸', wheel: '바퀴', block: '블록' }[d.type]}</em><small>${r ? d.d : this.partText(q.k, q.lv)}</small></button>`; }).join('')}</div>${this.solo ? `<button class="re" data-re="1">다시 뽑기 (돈 ${RULES.rerollCost})</button>` : ''}`;
-  }
   update(s) {
     const m = s.my, me = this.me; if (!me) return; const set = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; }, bar = (q, v, t) => { const b = document.querySelector(q); b.firstElementChild.style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; b.lastElementChild.textContent = t; };
-    bar('#xp', m.xp, `레벨 ${me.n + 1}, 경험치 ${Math.floor(m.xp * need(me.n))} / ${need(me.n)}`); bar('.bar.hp', m.cr / m.cm, `코어 ${Math.max(0, m.cr)} / ${m.cm}`); document.querySelector('.bar.sh').hidden = !m.sm; if (m.sm) bar('.bar.sh', m.sh / m.sm, `보호막 ${m.sh}`);
+    bar('#xp', m.xp, `레벨 ${me.n + 1}, 경험치 ${Math.floor(m.xp * need(me.n))} / ${need(me.n)}, 다음 강화: ${RELICS[upgradeAt(me.n + 1, me.relics)].name}`); bar('.bar.hp', m.cr / m.cm, `코어 ${Math.max(0, m.cr)} / ${m.cm}`); document.querySelector('.bar.sh').hidden = !m.sm; if (m.sm) bar('.bar.sh', m.sh / m.sm, `보호막 ${m.sh}`);
     set('who', `${this.names[this.you]?.name || ''} (${CLASSES[me.cls].name})`); const pw = `전투력 <b>${me.power}</b>, 돈 ${m.gold}`; if (this.pw !== pw) $('pow').innerHTML = this.pw = pw;
-    const st = me.st; set('load', st.over > 0 ? '무게 초과! 바퀴를 늘리세요' : `무게 ${st.mass} / ${st.load}, 최고 속도 ${st.top}`); $('load').className = st.over > 0 ? 'warn' : '';
-    document.querySelector('#clock b').textContent = fmtTime(s.time); document.querySelector('#clock span').textContent = s.king ? `폐허의 왕 체력 ${Math.ceil(s.king[2] * 100)}%` : m.lt > 0 && s.P[this.you][7] === SAFE ? `안전구역 ${fmtTime(m.lt)} 남음` : !s.pvp ? `보호 시간 ${fmtTime(RULES.safe - s.time)}` : `폐허의 왕까지 ${fmtTime(RULES.kingAt - s.time)}`;
-    const sk = s.P.map((p) => [p[4], p[6], p[7], p[12]].join()).join('|'); if (sk !== this.sk) { this.sk = sk; $('score').innerHTML = [...s.P].sort((a, b) => b[4] - a[4] || b[6] - a[6]).map((p) => `<li class="${p[4] ? '' : 'dead'}" style="--c:${PLAYER_COLORS[p[0]]}"><i></i><span>${esc(this.names[p[0]]?.name || '')}${p[0] === this.you ? ' (나)' : ''}</span><b>${!p[4] || !p[7] ? '' : p[7] === SAFE ? '안전구역 ' : '던전 '}Lv.${p[12]} ${p[6]}</b></li>`).join(''); }
+    const st = me.st; set('load', st.over > 0 ? '무게 초과! 바퀴를 늘리세요' : `무게 ${Math.floor(st.mass)}/${st.load}, 돌진 피해 ${st.mass >= RULES.ramMass ? '가능' : `${RULES.ramMass}부터`}`); $('load').className = st.over > 0 ? 'warn' : '';
+    document.querySelector('#clock b').textContent = fmtTime(s.time); document.querySelector('#clock span').textContent = s.king ? `폐허의 왕 체력 ${Math.ceil(s.king[2] * 100)}%` : m.lt > 0 && s.P[this.you][7] === SAFE ? `안전구역 ${fmtTime(m.lt)} 남음` : `폐허의 왕까지 ${fmtTime(RULES.kingAt - s.time)}`;
+    const sk = s.P.map((p) => [p[4], p[6], p[7], p[12]].join()).join('|'); if (sk !== this.sk) { this.sk = sk; const L = [...s.P].sort((a, b) => b[4] - a[4] || b[6] - a[6]), top = L.slice(0, 5); if (!top.some((p) => p[0] === this.you)) top[4] = s.P[this.you]; $('score').innerHTML = `<li class="n"><span>생존</span><b>${L.filter((p) => p[4]).length} / ${L.length}</b></li>` + top.map((p) => `<li class="${p[4] ? '' : 'dead'}" style="--c:${PLAYER_COLORS[p[0]]}"><i></i><span>${esc(this.names[p[0]]?.name || '')}${p[0] === this.you ? ' (나)' : ''}</span><b>${!p[4] || !p[7] ? '' : p[7] === SAFE ? '안전구역 ' : '던전 '}Lv.${p[12]} ${p[6]}</b></li>`).join(''); }
     const inv = Object.values(me.inv).reduce((a, b) => a + b, 0), sup = document.querySelector('#qbuild sup'); sup.hidden = !inv; sup.textContent = inv; $('qbuild').classList.toggle('off', !m.safe); $('qult').hidden = s.P[this.you][7] === SAFE; const bt = s.P[this.you][7] === SAFE ? '점프' : '돌진', be = $('qboost').querySelector('b'); if (be.textContent !== bt) be.textContent = bt;
     $('qult').firstElementChild.style.transform = `scaleY(${1 - m.ult / 100})`; $('qult').classList.toggle('on', m.ult >= 100); $('qboost').firstElementChild.style.transform = `scaleY(${Math.min(1, m.bc / 5)})`;
     const hot = m.hits > 9 || m.ko > 9; $('hits').hidden = !hot; if (hot) { const h = `${m.hits > 9 ? `<b>${m.hits}</b> 연타` : ''}<span>${m.ko}마리 연속 격파</span>`; if (h !== this.hk) $('hits').innerHTML = this.hk = h; }
@@ -48,6 +39,7 @@ export class UI {
   }
   event(e) {
     if (e.e === 'loot') return this.loot(e);
+    if (e.e === 'lvup') return this.pop('up', `<b>레벨 ${e.n}</b><p><span style="--c:#ffe08a">${relicSvg(e.k)}${RELICS[e.k].name} ${e.c}단계</span></p><small>${RELICS[e.k].d}</small>`, 'level');
     if (e.e === 'msg') {
       if (!$('build').hidden) { $('binfo').textContent = e.m; return; }
       const li = document.createElement('li'); li.className = e.k; li.textContent = e.m; $('feed').append(li); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => li.remove(), 5000);
@@ -56,9 +48,9 @@ export class UI {
   }
   // 랜덤상자 결과
   loot(e) {
-    const d = document.createElement('div'); d.className = e.box === 'hbox' ? 'hi' : ''; d.innerHTML = `<b>${BOXES[e.box].name}</b><p>${e.L.map((q) => (q.t === 'part' ? `<span style="--c:${LV_COLORS[q.lv - 1]}"><img src="${this.th[q.k]}" alt="">${PARTS[q.k].name}${q.lv > 1 ? ` ${q.lv}등급` : ''}${q.n > 1 ? ` ×${q.n}` : ''}</span>` : q.t === 'item' ? `<span style="--c:#7fd0c0"><img src="${this.th[`i_${q.k}`]}" alt="">${ITEMS[q.k].name}${q.n > 1 ? ` ×${q.n}` : ''}</span>` : `<span style="--c:#ffd860"><img src="${this.th.coin}" alt="">${q.t === 'gold' ? '돈' : '경험치'} ${q.n}</span>`)).join('')}</p>`;
-    $('loot').prepend(d); while ($('loot').children.length > 2) $('loot').lastChild.remove(); setTimeout(() => d.remove(), 3600); sfx('forge');
+    this.pop(e.box === 'hbox' ? 'hi' : '', `<b>${BOXES[e.box].name}</b><p>${e.L.map((q) => (q.t === 'part' ? `<span style="--c:${LV_COLORS[q.lv - 1]}"><img src="${this.th[q.k]}" alt="">${PARTS[q.k].name}${q.lv > 1 ? ` ${q.lv}등급` : ''}${q.n > 1 ? ` ×${q.n}` : ''}</span>` : q.t === 'item' ? `<span style="--c:#7fd0c0"><img src="${this.th[`i_${q.k}`]}" alt="">${ITEMS[q.k].name}${q.n > 1 ? ` ×${q.n}` : ''}</span>` : `<span style="--c:#ffd860"><img src="${this.th.coin}" alt="">${q.t === 'gold' ? '돈' : '경험치'} ${q.n}</span>`)).join('')}</p>`, 'forge');
   }
+  pop(cls, html, snd) { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('loot').prepend(d); while ($('loot').children.length > 2) $('loot').lastChild.remove(); setTimeout(() => d.remove(), 3600); sfx(snd); }
   shop() {
     const me = this.me, g = this.gold ?? 0, row = (a, img, n, d, c) => `<button ${a} ${g < c ? 'class="no"' : ''}><img src="${img}" alt=""><b>${n}</b><small>${d}</small><em>${c}</em></button>`, sc = $('shop').firstElementChild?.scrollTop || 0;
     $('shop').innerHTML = `<section class="frame"><header><h2>상점</h2><b>돈 ${g}</b><button data-s="close" class="big">닫기</button></header>
@@ -70,7 +62,7 @@ ${Object.keys(me.inv).length ? `<h3>보관함 팔기</h3><div>${Object.entries(m
   // ── 조립 화면
   build(B) {
     const me = this.me, st = me.st; if (!me) return;
-    $('bstat').innerHTML = `<h2>기지 정비</h2><p>전투력<b>${me.power}</b></p><p>본체<b>${bodyName(me.body)}</b></p><p>무게<b>${st.mass} / ${st.load}</b></p><p>최고 속도<b>${st.top}</b></p><p>무기 피해<b>×${st.dmg}</b></p><p>발사 속도<b>×${st.rate}</b></p><p>사거리<b>×${st.range}</b></p><p>발사탄수<b>+${st.proj}</b></p><p>돈<b>${B.gold}</b></p>${st.over > 0 ? '<p class="w">바퀴가 버티는 무게를 넘어 느려집니다. 바퀴를 더 달아 주세요.</p>' : ''}${Math.abs(st.pull) > 0.05 ? `<p class="w">${st.pull > 0 ? '왼쪽' : '오른쪽'}으로 쏠립니다. 양쪽 바퀴 수와 무게를 맞추세요.</p>` : ''}`;
+    $('bstat').innerHTML = `<h2>기지 정비</h2><p>전투력<b>${me.power}</b></p><p>본체<b>${bodyName(me.body)}</b></p><p>무게<b>${st.mass} / ${st.load}</b></p><p>최고 속도<b>${st.top}</b></p><p>무기 피해<b>×${st.dmg}</b></p><p>발사 속도<b>×${st.rate}</b></p><p>사거리<b>×${st.range}</b></p><p>발사탄수<b>+${st.proj}</b></p><p>돌진 피해<b>${st.mass >= RULES.ramMass ? '가능' : `무게 ${RULES.ramMass}부터`}</b></p><p>돈<b>${B.gold}</b></p>${st.over > 0 ? '<p class="w">바퀴가 버티는 무게를 넘어 느려집니다. 바퀴를 더 달아 주세요.</p>' : ''}${Math.abs(st.pull) > 0.05 ? `<p class="w">${st.pull > 0 ? '왼쪽' : '오른쪽'}으로 쏠립니다. 양쪽 바퀴 수와 무게를 맞추세요.</p>` : ''}`;
     $('btools').innerHTML = `<button data-b="close" class="big">완료</button><button data-b="remove" aria-pressed="${B.tool === 'remove'}">부품 떼기</button><button data-b="mountAll">모두 자동 장착</button><button data-b="rebuild">기본 블록 복구</button><button data-b="auto" aria-pressed="${me.auto}">자동 장착 ${me.auto ? '켬' : '끔'}</button>`;
     const L = Object.entries(me.inv).map(([h, n]) => { const [k, lv] = h.split(':'); return { k, lv: +lv, n }; }).sort((a, b) => b.lv - a.lv || PART_KEYS.indexOf(a.k) - PART_KEYS.indexOf(b.k)); for (const k of BUY) if (!me.inv[`${k}:1`]) L.push({ k, lv: 1, n: 0, cost: PARTS[k].cost }); L.push({ k: 'core', lv: 1, n: 0, core: 1 });
     if (!B.sel || !L.some((q) => q.k === B.sel.k && q.lv === B.sel.lv)) B.sel = L[0]; const s = B.sel, sc = $('bparts').scrollLeft;

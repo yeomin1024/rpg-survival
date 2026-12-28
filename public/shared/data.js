@@ -1,11 +1,11 @@
-// VERSION: v4.0.0 — 2026-12-28 — 꾸러미·레벨 강화·안전구역·상점·1회용 아이템·함정 수치
+// VERSION: v4.1.0 — 2026-12-28 — 10인, 자동 레벨 강화, 느린 레벨업, 돌진 무게 기준, 보호 시간 삭제
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v4.0.0';
+export const VERSION = 'v4.1.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
-  maxPlayers: 4, half: 110,             // 필드는 한 변 220칸의 평지
-  safe: 120,                            // 시작 후 유저끼리 피해가 없는 시간
+  maxPlayers: 10, half: 170,            // 필드는 한 변 340칸의 평지
+  ramMass: 80,                          // 기지가 이 무게 이상이어야 들이받아 피해를 준다(시작 기지는 약 20)
   kingAt: 720,                          // 폐허의 왕 등장 시각. 가장 큰 피해를 준 사람이 왕관을 얻는다
   maxLv: 5, lvDmg: 1.9, lvHp: 1.5,      // 같은 부품 2개 합성 = 등급 +1
   maxY: 7, maxParts: 110,
@@ -13,12 +13,12 @@ export const RULES = {
   regenWait: 4, regen: 0.02,            // 4초간 맞지 않으면 초당 2% 자동 수리
   placeHp: 0.5,                         // 새로 단 부품은 체력 50%로 시작 → 전투 중 떼었다 붙이기 방지
   dropLock: 15,                         // 무너진 부품을 본인이 다시 줍기까지의 시간(초). 상대는 바로 줍는다
-  mids: 10, bosses: 4, mines: 16, lavas: 8, towers: 5,   // 맵에 유지되는 꾸러미와 함정 수
+  mids: 24, bosses: 10, mines: 38, lavas: 19, towers: 12,   // 맵에 유지되는 꾸러미와 함정 수
   loungeT: 120,                         // 안전구역에 한 번에 머무는 최대 시간
   sell: 0.4, maxProj: 4,
-  dungeons: 5, arenaR: 34, koStep: 100, koWait: 5, hitWait: 2.5, rerollCost: 30,
+  dungeons: 10, arenaR: 34, koStep: 100, koWait: 5, hitWait: 2.5,
 };
-export const need = (n) => 14 + n * 12 + Math.floor(n * n * 1.1);          // n레벨에서 다음 레벨까지 필요한 경험치
+export const need = (n) => 40 + n * 45 + n * n * 14;          // n레벨에서 다음 레벨까지 필요한 경험치
 export const mobHpMul = (min) => 1 + min * 0.45 + min * min * 0.12;       // 시간(분)에 따른 몬스터 강화
 export const mobAtkMul = (min) => 1 + min * 0.3;
 export const mobCount = (min) => Math.min(90, 32 + min * 8);               // 유저 한 명 주변의 목표 몬스터 수
@@ -35,13 +35,13 @@ export const PARTS = {
   tread:    { type: 'wheel', name: '무한궤도', hp: 320, m: 2.5, load: 20, cost: 55, d: '무게 20을 버틴다' },
   mg:       { type: 'weapon', name: '기관총', hp: 70, m: 1.2, dmg: 7, cd: 0.2, range: 17, evo: 'crew', evoName: '개틀링', d: '가까운 적을 빠르게 쏜다' },
   cannon:   { type: 'weapon', name: '대포', hp: 100, m: 3, dmg: 34, cd: 1.5, range: 20, r: 3.2, evo: 'radar', evoName: '거포', d: '터지는 포탄' },
-  ballista: { type: 'weapon', name: '노포', hp: 80, m: 1.8, dmg: 17, cd: 1.0, range: 21, evo: 'crew', evoName: '공성 노포', d: '일직선을 꿰뚫는다' },
+  ballista: { type: 'weapon', name: '노포', hp: 80, m: 1.8, dmg: 21, cd: 1.0, range: 22, evo: 'crew', evoName: '공성 노포', d: '일직선을 꿰뚫는다' },
   flame:    { type: 'weapon', name: '화염방사기', hp: 80, m: 1.5, dmg: 6, cd: 0.16, range: 7.5, evo: 'engine', evoName: '지옥불', d: '가까운 무리를 태운다' },
   tesla:    { type: 'weapon', name: '번개 코일', hp: 70, m: 1.6, dmg: 17, cd: 0.8, range: 13, n: 4, evo: 'battery', evoName: '뇌신', d: '적 사이를 옮겨 다닌다' },
   missile:  { type: 'weapon', name: '유도탄', hp: 70, m: 1.8, dmg: 18, cd: 1.8, range: 26, n: 3, r: 2.2, evo: 'radar', evoName: '유성 탄막', d: '여러 발이 흩어져 터진다' },
   saw:      { type: 'weapon', name: '톱날', hp: 170, m: 1.8, dmg: 20, cd: 0.25, range: 2.4, evo: 'engine', evoName: '분쇄기', d: '닿은 적을 갈아 버린다. 옆면에 달자' },
   frost:    { type: 'weapon', name: '냉기 방출기', hp: 80, m: 1.5, dmg: 8, cd: 1.6, range: 8, evo: 'battery', evoName: '절대영도', d: '주위를 얼려 느리게 한다' },
-  ram:      { type: 'weapon', name: '충각', hp: 260, m: 2.2, dmg: 0, cd: 0, range: 0, d: '앞면 전용. 들이받는 피해 +60%' },
+  ram:      { type: 'weapon', name: '충각', hp: 260, m: 2.2, dmg: 0, cd: 0, range: 0, d: '앞면 전용. 들이받는 피해 +60%. 기지 무게 80부터 효과가 난다' },
   engine:   { type: 'util', name: '엔진', hp: 90, m: 1.8, v: 11, d: '출력 증가. 무거운 차에 필수' },
   crew:     { type: 'util', name: '병사석', hp: 80, m: 0.8, v: 0.25, d: '병사가 옆 칸 무기의 발사 속도를 25% 올린다' },
   radar:    { type: 'util', name: '조준기', hp: 60, m: 0.6, v: 0.1, d: '모든 무기 사거리 +10%' },
@@ -58,17 +58,19 @@ export const isFrame = (k) => PARTS[k].type === 'block' || k === 'core';
 export const lvMul = (lv) => RULES.lvDmg ** (lv - 1);
 export const partHp = (k, lv) => PARTS[k].hp * RULES.lvHp ** (lv - 1);
 
-// 레벨이 오를 때 고르는 강화. w = 나올 가중치, max = 최대 횟수
+// 레벨이 오를 때 LEVEL_UPS 순서대로 저절로 적용되는 강화. max = 최대 횟수
 export const RELICS = {
-  dmg:   { name: '공격력', d: '모든 무기 피해 +12%', v: 0.12, w: 10 }, rate: { name: '공격속도', d: '발사 속도 +8%', v: 0.08, w: 10 },
-  proj:  { name: '발사탄수', d: '모든 무기가 한 발씩 더 쏜다', v: 1, w: 3, max: 4 }, body: { name: '본체 크기', d: '본체가 커져 바퀴와 블록을 더 달 수 있다', v: 1, w: 4, max: 4 },
-  area:  { name: '공격 범위', d: '폭발·범위 +12%', v: 0.12, w: 6 }, range: { name: '사거리', d: '사거리 +10%', v: 0.1, w: 6 },
-  hull:  { name: '부품 체력', d: '코어와 모든 부품 체력 +15%', v: 0.15, w: 8 }, armor: { name: '방어력', d: '받는 피해 -6%', v: 0.06, w: 6, max: 8 },
-  crit:  { name: '치명타', d: '치명타 확률 +7%', v: 0.07, w: 6 }, power: { name: '엔진 출력', d: '출력 +12%, 더 빨라진다', v: 0.12, w: 6 },
-  ram:   { name: '충돌 피해', d: '들이받는 피해 +35%', v: 0.35, w: 4 }, mend: { name: '흡수 수리', d: '적 격파 시 부품 수리 +0.6', v: 0.6, w: 4 },
-  luck:  { name: '행운', d: '돈 +10%, 전리품이 더 잘 나온다', v: 0.1, w: 4 },
+  dmg:   { name: '공격력', d: '모든 무기 피해 +12%', v: 0.12 }, rate: { name: '공격속도', d: '발사 속도 +8%', v: 0.08 },
+  proj:  { name: '발사탄수', d: '모든 무기가 한 발씩 더 쏜다', v: 1, max: 4 }, body: { name: '본체 크기', d: '본체가 커져 바퀴와 블록을 더 달 수 있다', v: 1, max: 4 },
+  area:  { name: '공격 범위', d: '폭발·범위 +12%', v: 0.12 }, range: { name: '사거리', d: '사거리 +10%', v: 0.1 },
+  hull:  { name: '부품 체력', d: '코어와 모든 부품 체력 +15%', v: 0.15 }, armor: { name: '방어력', d: '받는 피해 -6%', v: 0.06, max: 8 },
+  crit:  { name: '치명타', d: '치명타 확률 +7%', v: 0.07 }, power: { name: '엔진 출력', d: '출력 +12%, 더 빨라진다', v: 0.12 },
+  ram:   { name: '충돌 피해', d: '들이받는 피해 +35%', v: 0.35 }, mend: { name: '흡수 수리', d: '적 격파 시 부품 수리 +0.6', v: 0.6 },
+  luck:  { name: '행운', d: '돈 +10%, 전리품이 더 잘 나온다', v: 0.1 },
 };
-export const RELIC_KEYS = Object.keys(RELICS);
+const LEVEL_UPS = ['dmg', 'hull', 'rate', 'body', 'armor', 'dmg', 'proj', 'mend', 'rate', 'body', 'crit', 'hull', 'dmg', 'proj', 'area', 'power', 'rate', 'armor', 'luck', 'range', 'ram'];
+// n번째 레벨업에서 받을 강화. 최대 횟수에 닿은 것은 건너뛴다
+export const upgradeAt = (n, have) => { for (let i = 0; ; i++) { const k = LEVEL_UPS[(n - 1 + i) % LEVEL_UPS.length]; if ((have[k] || 0) < (RELICS[k].max || 99)) return k; } };
 
 export const CLASSES = {
   warrior: { name: '전사', color: '#c8402f', start: ['saw', 'ram'], mod: { hull: 0.45, ram: 0.5, dmg: 0.15, range: -0.1 }, pro: ['부품 체력 +45%', '무기 피해 +15%', '충돌 피해 +50%'], con: '사거리 -10%', kit: '톱날과 충각', ult: '폭풍 회전' },
@@ -109,10 +111,11 @@ export const ITEM_KEYS = Object.keys(ITEMS);
 export const BOXES = { box: { name: '랜덤상자', cost: 130 }, hbox: { name: '고급 랜덤상자', cost: 380 } };
 export const partCost = (k, lv = 1) => PARTS[k].cost || (PARTS[k].type === 'weapon' ? 110 : 85) * 2 ** (lv - 1);
 export const OBJS = ['mid', 'boss', 'mine', 'lava', 'tower', 'safe', 'turret'];
-export const BUNDLE = { mid: { name: '중간몹 꾸러미', rec: (min) => Math.round((60 + min * 90) / 10) * 10 }, boss: { name: '보스 꾸러미', rec: (min) => Math.round((180 + min * 220) / 10) * 10 } };
+export const BUNDLE = { mid: { name: '중간몹 꾸러미', rec: (min) => Math.round((50 + min * 55) / 10) * 10 }, boss: { name: '보스 꾸러미', rec: (min) => Math.round((130 + min * 130) / 10) * 10 } };
 export const SAFE = -1;                                                       // 안전구역 공간 번호
-export const LOUNGE = { cx: 5000, hx: 21, hz: 16, exit: [8, 12], shop: [0, 11], pads: [[-15, 6], [15, 6], [-15, -6], [15, -6]] };
-export const PLAYER_COLORS = ['#e8483c', '#3a86e8', '#f0a828', '#a058d8'];
+export const LOUNGE = { cx: 5000, hx: 27, hz: 23, exit: [9, 11], shop: [0, 10], pads: Array.from({ length: 10 }, (_, i) => [i & 1 ? 21 : -21, 18 - (i >> 1) * 9]) };   // 정비대는 유저마다 하나
+export const PLAYER_COLORS = ['#e8483c', '#3a86e8', '#f0a828', '#a058d8', '#3ec46a', '#ff7ac0', '#30c8d0', '#f0ead8', '#a87048', '#c8e040'];
+export const BOT_NAMES = ['칼리온', '세이라', '드레이크', '루시안', '브리엔', '카이론', '미라벨', '오르단', '페넬라', '타르곤'];
 export const LV_COLORS = ['#d8cbb0', '#7fd070', '#5fb0ff', '#c980ff', '#ffb830'];
 
 export const fmtTime = (t) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`;

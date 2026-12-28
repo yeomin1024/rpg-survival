@@ -1,4 +1,4 @@
-// VERSION: v4.0.0 — 2026-12-28 — 본체, 꾸러미·함정, 안전구역과 아바타, 돈·상자
+// VERSION: v4.1.0 — 2026-12-28 — 넓어진 필드, 정비대 10곳, 가까운 상대만 화살표
 import * as THREE from '../vendor/three.module.min.js';
 import { mesh, geo, partMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, AVATAR, bodyGeo } from './models.js';
 import { OBJS, BUNDLE, SAFE, LOUNGE, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, GRADES, THEMES, RULES, PLAYER_COLORS, fmtTime } from '../shared/data.js';
@@ -24,25 +24,25 @@ export class View {
   world() {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 64; i++) for (let j = 0; j < 64; j++) { const q = R(); x.fillStyle = q < 0.08 ? '#7d9150' : q < 0.16 ? '#6b8044' : q < 0.17 ? '#9fa868' : '#738a4a'; x.fillRect(i, j, 1, 1); }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(24, 24); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(37, 37); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const H = RULES.half, g = new THREE.Mesh(new THREE.PlaneGeometry(H * 2 + 6, H * 2 + 6), new THREE.MeshLambertMaterial({ map: t })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; this.s.add(g);
-    const out = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshLambertMaterial({ color: '#a9875a' })); out.rotation.x = -Math.PI / 2; out.position.y = -0.4; this.s.add(out);
+    const out = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ color: '#a9875a' })); out.rotation.x = -Math.PI / 2; out.position.y = -0.4; this.s.add(out);
     const inst = (L, n, f, sh) => { const m = new THREE.InstancedMesh(mesh(L), partMat, n); for (let i = 0; i < n; i++) { f(i); O.updateMatrix(); m.setMatrixAt(i, O.matrix); } m.castShadow = sh; m.receiveShadow = sh; m.frustumCulled = false; this.s.add(m); return m; };
     const spot = (s) => () => { O.position.set((R() * 2 - 1) * H, 0, (R() * 2 - 1) * H); O.rotation.set(0, R() * 6, 0); O.scale.setScalar(s * (0.7 + R() * 0.7)); };
-    inst([[0, 0.2, 0, 0.09, 0.44, 0.09, '#5c7d2f'], [0.16, 0.14, 0.06, 0.08, 0.3, 0.08, '#6d9038'], [-0.14, 0.16, 0.05, 0.08, 0.34, 0.08, '#6d9038']], 1500, spot(1), false);
-    inst([[0, 0.16, 0, 0.06, 0.34, 0.06, '#5c7d2f'], [0, 0.36, 0, 0.24, 0.12, 0.24, '#f2e6d0'], [0, 0.4, 0, 0.1, 0.12, 0.1, '#f0b030']], 380, spot(1), false);
-    inst([[0, 0.02, 0, 1.2, 0.06, 0.9, '#a49a84'], [0.8, 0.01, 0.5, 0.6, 0.05, 0.6, '#948a76']], 260, spot(1.4), false);
-    inst([[0, 1.2, 0, 3.9, 2.4, 1.4, '#a0937e'], [0, 0.4, 0.1, 4, 0.8, 1.6, '#857a68'], [-1.2, 2.7, 0, 1, 0.7, 1.4, '#a0937e'], [0.9, 2.7, 0, 1, 0.7, 1.4, '#b0a38c']], 224, (i) => { const s = i % 4, a = -H + (i >> 2) * 4 + 2; O.position.set(s < 2 ? a : s === 2 ? H + 1 : -H - 1, R() * -0.9, s < 2 ? (s ? H + 1 : -H - 1) : a); O.rotation.set(0, s < 2 ? 0 : Math.PI / 2, 0); O.scale.setScalar(1); }, true);
+    inst([[0, 0.2, 0, 0.09, 0.44, 0.09, '#5c7d2f'], [0.16, 0.14, 0.06, 0.08, 0.3, 0.08, '#6d9038'], [-0.14, 0.16, 0.05, 0.08, 0.34, 0.08, '#6d9038']], 2800, spot(1), false);
+    inst([[0, 0.16, 0, 0.06, 0.34, 0.06, '#5c7d2f'], [0, 0.36, 0, 0.24, 0.12, 0.24, '#f2e6d0'], [0, 0.4, 0, 0.1, 0.12, 0.1, '#f0b030']], 800, spot(1), false);
+    inst([[0, 0.02, 0, 1.2, 0.06, 0.9, '#a49a84'], [0.8, 0.01, 0.5, 0.6, 0.05, 0.6, '#948a76']], 560, spot(1.4), false);
+    inst([[0, 1.2, 0, 3.9, 2.4, 1.4, '#a0937e'], [0, 0.4, 0.1, 4, 0.8, 1.6, '#857a68'], [-1.2, 2.7, 0, 1, 0.7, 1.4, '#a0937e'], [0.9, 2.7, 0, 1, 0.7, 1.4, '#b0a38c']], H * 2, (i) => { const s = i % 4, a = -H + (i >> 2) * 4 + 2; O.position.set(s < 2 ? a : s === 2 ? H + 1 : -H - 1, R() * -0.9, s < 2 ? (s ? H + 1 : -H - 1) : a); O.rotation.set(0, s < 2 ? 0 : Math.PI / 2, 0); O.scale.setScalar(1); }, true);
   }
-  // 안전구역: 필드와 떨어진 별도 공간. 광장, 상점, 정비대 4곳, 출구
+  // 안전구역: 필드와 떨어진 별도 공간. 광장, 상점, 정비대 10곳, 출구
   lounge() {
     const g = (this.lg = new THREE.Group()), L = [], X = LOUNGE.hx + 1.5, Z = LOUNGE.hz + 1.5, wood = '#8a5a34';
-    for (let i = -11; i <= 11; i++) for (let j = -9; j <= 9; j++) L.push([i * 2, -0.1, j * 2, 1.96, 0.2, 1.96, (i + j) & 1 ? '#d9c39a' : '#cdb487']);
-    for (let i = -11; i <= 11; i++) for (const z of [-Z, Z]) L.push([i * 2, 1.2, z, 1.96, 2.4, 1, i & 1 ? '#7a8aa8' : '#8a9ab8']); for (let j = -8; j <= 8; j++) for (const x of [-X, X]) L.push([x, 1.2, j * 2, 1, 2.4, 1.96, j & 1 ? '#7a8aa8' : '#8a9ab8']);
+    const nx = (LOUNGE.hx + 1) >> 1, nz = (LOUNGE.hz + 1) >> 1; for (let i = -nx; i <= nx; i++) for (let j = -nz; j <= nz; j++) L.push([i * 2, -0.1, j * 2, 1.96, 0.2, 1.96, (i + j) & 1 ? '#d9c39a' : '#cdb487']);
+    for (let i = -nx; i <= nx; i++) for (const z of [-Z, Z]) L.push([i * 2, 1.2, z, 1.96, 2.4, 1, i & 1 ? '#7a8aa8' : '#8a9ab8']); for (let j = -nz; j <= nz; j++) for (const x of [-X, X]) L.push([x, 1.2, j * 2, 1, 2.4, 1.96, j & 1 ? '#7a8aa8' : '#8a9ab8']);
     const [sx, sz] = LOUNGE.shop; L.push([sx, 0.6, sz, 5.4, 1.2, 1.4, wood], [sx, 1.25, sz, 5.8, 0.16, 1.8, '#b8854e'], [sx - 2.6, 2, sz + 1.4, 0.3, 4, 0.3, wood], [sx + 2.6, 2, sz + 1.4, 0.3, 4, 0.3, wood], [sx - 2.6, 2, sz - 0.7, 0.3, 4, 0.3, wood], [sx + 2.6, 2, sz - 0.7, 0.3, 4, 0.3, wood]); for (let i = 0; i < 6; i++) L.push([sx - 2.5 + i, 4.1, sz + 0.3, 0.98, 0.3, 3, i & 1 ? '#f4efe0' : '#d8433a']);
     L.push([sx - 1.6, 1.6, sz, 0.6, 0.6, 0.6, '#d8433a'], [sx, 1.55, sz, 0.5, 0.5, 0.5, '#ffd440'], [sx + 1.6, 1.6, sz, 0.6, 0.6, 0.6, '#5fb0ff']);
     LOUNGE.pads.forEach(([x, z], i) => L.push([x, 0.1, z, 7, 0.2, 8, '#5c6472'], [x, 0.22, z, 6.4, 0.06, 7.4, '#7d879c'], [x, 0.27, z + 3.4, 6.4, 0.06, 0.4, PLAYER_COLORS[i]], [x, 0.27, z - 3.4, 6.4, 0.06, 0.4, PLAYER_COLORS[i]], [x + Math.sign(x) * 3.8, 2, z, 0.4, 4, 0.6, '#ffc040'], [x + Math.sign(x) * 2.6, 4, z, 2.8, 0.4, 0.6, '#ffc040']));
-    for (const [x, z] of [[-7, -13], [7, -13], [-8, 13]]) L.push([x, 0.5, z, 1.6, 1, 1.6, '#9a6a40'], [x, 2, z, 0.5, 2.4, 0.5, '#6b4a2a'], [x, 3.8, z, 2.6, 1.8, 2.6, '#5fa04a'], [x, 5, z, 1.6, 1, 1.6, '#76b85c']);
+    for (const [x, z] of [[-9, -20], [9, -20], [-9, 12], [-9, 20], [9, 20]]) L.push([x, 0.5, z, 1.6, 1, 1.6, '#9a6a40'], [x, 2, z, 0.5, 2.4, 0.5, '#6b4a2a'], [x, 3.8, z, 2.6, 1.8, 2.6, '#5fa04a'], [x, 5, z, 1.6, 1, 1.6, '#76b85c']);
     const m = new THREE.Mesh(mesh(L), partMat); m.castShadow = m.receiveShadow = true; g.add(m, this.portal(LOUNGE.exit[0], LOUNGE.exit[1] - 1, '#ffb060'));
     const npc = this.avatar('archer', '#d8433a'); npc.g.position.set(sx, 0, sz + 1.5); npc.g.rotation.y = Math.PI; g.add(npc.g); g.position.x = LOUNGE.cx; g.visible = false; this.s.add(g); this.hub = this.portal(0, 0, '#5fe0ff', 1.6); this.s.add(this.hub);
   }
@@ -220,9 +220,9 @@ export class View {
     if (!zone && !S.king && Math.hypot(this.look.x, this.look.z) < 34) { const p = this.at(0, 8.6, 0); if (p) txt('안전구역 포탈', p[0], p[1], 16, '#8fe8ff'); }
     for (const q of B.P) { const c = this.cars.get(q[0]); if (!c?.g.visible || !q[4]) continue; const p = this.at(c.g.position.x, c.top + 3.4, c.g.position.z); if (!p) continue; bar(p[0], p[1], 56, q[5], q[0] === S.cam ? '#6fe070' : '#ff7a60'); if (q[0] !== S.cam) txt(`${this.names[q[0]]?.name || ''}  Lv.${q[12]}  전투력 ${q[6]}`, p[0], p[1] - 15, 13, PLAYER_COLORS[q[0]]); }
     if (!zone) for (const g of this.G) { if (Math.hypot(g.x - this.look.x, g.z - this.look.z) > 34) continue; const p = this.at(g.x, 7.4, g.z); if (p) { txt(`${GRADES[g.g].name} ${THEMES[g.th].name}`, p[0], p[1], 15, GRADES[g.g].color); txt(g.c ? '정복됨' : `권장 전투력 ${GRADES[g.g].rec}`, p[0], p[1] + 19, 13, S.P[S.cam][6] >= GRADES[g.g].rec ? '#a8f0a0' : '#ff9a88'); } }
-    // 화면 밖 위협 화살표: 폐허의 왕, 보호 시간 이후의 상대
+    // 화면 밖 위협 화살표: 폐허의 왕과 가장 가까운 상대 3명
     const arrow = (tx, tz, c, t) => { const a = tx - this.look.x, b = tz - this.look.z, d = Math.hypot(a, b); if (d < 24) return; const y = this.yaw, r = a * Math.cos(y) - b * Math.sin(y), f = -a * Math.sin(y) - b * Math.cos(y), L = Math.hypot(r, f) || 1, R = Math.min(this.W, this.H) * 0.36, X = this.W / 2 + (r / L) * R, Y2 = this.H / 2 - (f / L) * R; x.save(); x.translate(X, Y2); x.rotate(Math.atan2(r, f)); x.fillStyle = c; x.strokeStyle = '#2a1426'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -11); x.lineTo(9, 7); x.lineTo(-9, 7); x.closePath(); x.stroke(); x.fill(); x.restore(); if (t) txt(t, X, Y2 + 19, 12, c, 3); };
-    if (!zone) { if (S.king) arrow(S.king[0], S.king[1], '#d080ff', '폐허의 왕'); if (S.pvp) for (const q of S.P) if (q[0] !== S.cam && q[4] && !q[7]) arrow(q[1], q[2], PLAYER_COLORS[q[0]], `${Math.round(Math.hypot(q[1] - this.look.x, q[2] - this.look.z))}칸`); }
+    if (!zone) { if (S.king) arrow(S.king[0], S.king[1], '#d080ff', '폐허의 왕'); const dist = (q) => Math.hypot(q[1] - this.look.x, q[2] - this.look.z); for (const q of S.P.filter((o) => o[0] !== S.cam && o[4] && !o[7]).sort((a, b) => dist(a) - dist(b)).slice(0, 3)) arrow(q[1], q[2], PLAYER_COLORS[q[0]], `${Math.round(Math.hypot(q[1] - this.look.x, q[2] - this.look.z))}칸`); }
     else { const g = this.G.find((q) => q.id === zone); if (g?.c) arrow(g.cx, -RULES.arenaR + 5, '#8fe0ff', '출구'); if (g) { const p = this.at(g.cx, 1.2, -RULES.arenaR + 5); if (p) txt('출구', p[0], p[1], 14, '#8fe0ff'); } }
   }
   minimap(cv, S) {

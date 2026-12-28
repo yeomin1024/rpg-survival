@@ -1,11 +1,10 @@
-// VERSION: v3.0.0 — 2026-12-27 — 3D 차량 엔진 대응(방 관리 로직은 그대로)
+// VERSION: v4.1.0 — 2026-12-28 — 한 방 10명
 // 방 하나 = 로비 + 게임 1판. 빈자리는 AI가 채우고, 끊긴 유저는 토큰으로 복귀할 수 있다.
 import { randomBytes } from 'node:crypto';
 import { Game } from '../public/shared/sim.js';
-import { CLASSES, RULES, TICK } from '../public/shared/data.js';
+import { BOT_NAMES, CLASSES, RULES, TICK } from '../public/shared/data.js';
 import { log } from '../public/shared/log.js';
 
-const BOT_NAMES = ['칼리온', '세이라', '드레이크', '루시안'];
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10) || '모험가';
 const cleanCls = (c) => (Object.hasOwn(CLASSES, c) ? c : 'warrior');
 

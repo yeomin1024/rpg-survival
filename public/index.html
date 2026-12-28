@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- VERSION: v4.0.0 — 2026-12-28 — 아이템 칸, 상자 결과, 상점 창 -->
+<!-- VERSION: v4.1.0 — 2026-12-28 — 강화 선택 창 삭제, 10인 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -12,13 +12,13 @@
 <canvas id="game" aria-label="게임 화면"></canvas><canvas id="over" aria-hidden="true"></canvas>
 
 <main id="title">
-  <header><h1>폐허의 왕관</h1><p>바퀴 달린 기지를 조립해 몰고 나가라. 꾸러미를 풀어 보스를 잡고, 세 대의 적 기지를 무너뜨려라.</p></header>
+  <header><h1>폐허의 왕관</h1><p>바퀴 달린 기지를 조립해 몰고 나가라. 꾸러미를 풀어 보스를 잡고, 아홉 대의 적 기지를 무너뜨려라.</p></header>
   <section class="frame" id="setup">
     <div id="classes" role="radiogroup" aria-label="직업 선택"></div>
     <div class="row">
       <label class="field">이름<input id="nick" maxlength="10" autocomplete="off" placeholder="모험가"></label>
       <label class="field">난이도<select id="diff"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
-      <button id="solo" class="big">혼자 시작 (AI 3명)</button>
+      <button id="solo" class="big">혼자 시작 (AI 9명)</button>
     </div>
     <div class="row" id="online" hidden>
       <button id="create">방 만들기</button>
@@ -26,7 +26,7 @@
       <button id="join">참가</button>
     </div>
     <p id="err" class="bad" role="alert"></p>
-    <p class="note"><button id="help1" class="link">조작법과 규칙</button> <span id="offline" hidden>친구와 하는 4인 온라인은 게임 서버를 켰을 때 열립니다.</span></p>
+    <p class="note"><button id="help1" class="link">조작법과 규칙</button> <span id="offline" hidden>친구와 하는 10인 온라인은 게임 서버를 켰을 때 열립니다.</span></p>
   </section>
 </main>
 
@@ -59,7 +59,6 @@
     <button id="qboost" title="돌진 (Space)"><i></i><b>돌진</b><kbd>Space</kbd></button>
   </div>
   <div id="stick" hidden><i></i></div>
-  <div id="cards" hidden></div>
 </div>
 
 <div id="build" hidden>
