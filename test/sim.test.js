@@ -1,4 +1,4 @@
-// VERSION: v4.1.0 — 2026-12-28 — 10인, 자동 레벨 강화, 돌진 무게 기준, 상시 유저 대전 검증
+// VERSION: v4.2.0 — 2026-12-28 — 안전구역 상시 입장, 쫓아오지 않는 몬스터 검증
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -86,6 +86,20 @@ test('안전구역: 중앙 포탈로 들어가 걷고, 상점에서 사고팔고
   g.setInput(0, { mx: 0, mz: 1 }); const z = p.z; run(g, 0.5); assert.ok(p.z > z + 2); g.cmd(0, { c: 'boost' }); run(g, 0.2); assert.ok(p.jy > 0.5); run(g, 4); g.setInput(0, { mx: 0, mz: 0 }); assert.ok(g.core(p).hp > 50, '자동 수리'); g.events = []; g.cmd(0, { c: 'use' }); assert.ok(g.events.some((e) => e.e === 'open' && e.k === 'shop'));
   p.gold = 5000; const it = p.items.mine || 0, q = p.stock[0], c = partCost(q.k, q.lv); assert.ok(g.cmd(0, { c: 'buy', s: 'part', i: 0 })); assert.equal(p.gold, 5000 - c); assert.equal(g.cmd(0, { c: 'buy', s: 'part', i: 0 }), false); assert.ok(g.cmd(0, { c: 'buy', s: 'item', k: 'mine' })); assert.equal(p.items.mine, it + 1); assert.ok(g.cmd(0, { c: 'buy', s: 'mat', k: 'iron' })); const b = p.gold; assert.ok(g.cmd(0, { c: 'sell', k: 'iron', lv: 1 })); assert.ok(p.gold > b);
   run(g, RULES.loungeT); assert.equal(p.zone, 0); assert.ok(!p.foot);
+});
+test('바퀴는 맞아도 부서지지 않고, 정비로도 4개 아래로 줄지 않는다', () => {
+  const g = quiet(mk()), p = g.players[0], W = () => [...p.parts.values()].filter((q) => PARTS[q.k].type === 'wheel'); clearDist(g); for (let i = 0; i < 400 && p.state === 'alive'; i++) g.hitCar(p, p.x + Math.sin(i) * 3, p.z + Math.cos(i) * 3, 8, null); assert.equal(W().length, p.state === 'alive' ? 4 : 0);
+  const q = g.players[1], wq = [...q.parts.values()].filter((o) => o.k === 'wheel'); for (let i = 0; i < 60; i++) g.hitCar(q, ...g.world(q, wq[i % 4].x, wq[i % 4].z), 5, null); assert.equal(q.state, 'alive'); assert.ok(wq.every((o) => q.parts.has(key(o.x, o.y, o.z)) && o.hp === o.mhp));
+  const r = g.players[2]; r.x = r.z = 0; r.gold = 100; g.cmd(2, { c: 'use' }); assert.equal(g.cmd(2, { c: 'remove', x: 2, y: 0, z: 1 }), false); assert.ok(g.cmd(2, { c: 'place', k: 'wheel', lv: 1, x: 2, y: 0, z: 0 })); assert.ok(g.cmd(2, { c: 'remove', x: 2, y: 0, z: 1 }));
+});
+test('안전구역: 유저와 싸우는 중에도, 폐허의 왕이 나온 뒤에도 들어가 정비한다', () => {
+  const g = quiet(mk()), [p, q] = g.players; clearDist(g); p.x = 0; p.z = -3; g.hitCar(p, p.x, p.z, 5, q); assert.ok(g.cmd(0, { c: 'use' })); assert.equal(p.zone, SAFE); assert.ok(g.cmd(0, { c: 'build', on: true })); g.cmd(0, { c: 'build', on: false }); g.leaveLounge(p);
+  g.time = RULES.kingAt; run(g, 0.1); assert.ok(g.king); p.x = 0; p.z = -3; assert.ok(g.cmd(0, { c: 'use' })); run(g, 1); assert.equal(p.zone, SAFE);
+});
+test('몬스터는 유저를 쫓지 않고, 닿을 만큼 가까운 유저만 공격한다', () => {
+  const g = quiet(mk()), p = g.players[0]; clearDist(g); strip(p, g); const L = ['goblin', 'wolf', 'orc', 'ogre', 'imp', 'skeleton'].map((k, i) => g.addMob(k, p.x + 20, i * 9 - 20, 0)); let top = 0; run(g, 20, () => { for (const m of L) top = Math.max(top, Math.hypot(m.x - m.hx, m.z - m.hz)); }); assert.ok(top > 2 && top < 9.5, `${top}`);
+  g.mobs = [g.addMob('goblin', p.x, p.z + 3, 0)]; const h = () => [...p.parts.values()].reduce((a, q) => a + q.hp, 0), h0 = h(); g.mobs[0].hx = p.x; g.mobs[0].hz = p.z; run(g, 6); assert.ok(h() < h0, '붙으면 공격');
+  const w = new Game([{ name: 'a', cls: 'mage' }, { name: 'b', cls: 'mage' }], { seed: 4 }), n = w.mobs.filter((m) => !m.zone); assert.ok(n.length >= 480); const u = w.players[0]; assert.ok(n.every((m) => Math.hypot(m.x - u.x, m.z - u.z) > 26)); for (const sx of [-1, 1]) for (const sz of [-1, 1]) assert.ok(n.filter((m) => m.x * sx > 0 && m.z * sz > 0).length > 60, '네 구역에 고르게');
 });
 test('함정과 1회용 아이템', () => {
   const g = quiet(mk()), [p, q] = g.players; clearDist(g); for (const k of ITEM_KEYS) p.items[k] = 1;

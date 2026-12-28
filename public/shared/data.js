@@ -1,6 +1,6 @@
-// VERSION: v4.1.0 — 2026-12-28 — 10인, 자동 레벨 강화, 느린 레벨업, 돌진 무게 기준, 보호 시간 삭제
+// VERSION: v4.2.0 — 2026-12-28 — 몬스터는 맵 전체에 고르게 살고 유저를 쫓지 않는다
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v4.1.0';
+export const VERSION = 'v4.2.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -16,12 +16,13 @@ export const RULES = {
   mids: 24, bosses: 10, mines: 38, lavas: 19, towers: 12,   // 맵에 유지되는 꾸러미와 함정 수
   loungeT: 120,                         // 안전구역에 한 번에 머무는 최대 시간
   sell: 0.4, maxProj: 4,
+  farm: 3,                              // 몬스터가 쫓아오지 않아 줄어든 사냥량을 채우는 일반몹 보상 배율(돈·경험치·전리품 확률)
   dungeons: 10, arenaR: 34, koStep: 100, koWait: 5, hitWait: 2.5,
 };
 export const need = (n) => 40 + n * 45 + n * n * 14;          // n레벨에서 다음 레벨까지 필요한 경험치
 export const mobHpMul = (min) => 1 + min * 0.45 + min * min * 0.12;       // 시간(분)에 따른 몬스터 강화
 export const mobAtkMul = (min) => 1 + min * 0.3;
-export const mobCount = (min) => Math.min(90, 32 + min * 8);               // 유저 한 명 주변의 목표 몬스터 수
+export const mobTotal = (min) => Math.min(1200, 750 + min * 50);           // 필드 전체의 목표 몬스터 수(유저 위치와 무관)
 
 export const DIFF = { easy: { mob: 0.75, bot: 0.7 }, normal: { mob: 1, bot: 0.9 }, hard: { mob: 1.25, bot: 1.05 } };
 
@@ -31,8 +32,8 @@ export const PARTS = {
   frame:    { type: 'block', name: '나무 블록', hp: 80, m: 1, cost: 6, d: '가볍고 싸다' },
   iron:     { type: 'block', name: '철 블록', hp: 200, m: 2.2, cost: 18, d: '튼튼하지만 무겁다' },
   steel:    { type: 'block', name: '강철 블록', hp: 460, m: 3.4, cost: 48, d: '아주 튼튼하고 아주 무겁다' },
-  wheel:    { type: 'wheel', name: '바퀴', hp: 130, m: 1, load: 9, cost: 14, d: '무게 9를 버틴다. 한쪽만 남으면 그쪽으로 쏠린다' },
-  tread:    { type: 'wheel', name: '무한궤도', hp: 320, m: 2.5, load: 20, cost: 55, d: '무게 20을 버틴다' },
+  wheel:    { type: 'wheel', name: '바퀴', hp: 130, m: 1, load: 9, cost: 14, d: '무게 9를 버티고 부서지지 않는다. 한쪽만 남으면 그쪽으로 쏠린다' },
+  tread:    { type: 'wheel', name: '무한궤도', hp: 320, m: 2.5, load: 20, cost: 55, d: '무게 20을 버티고 부서지지 않는다' },
   mg:       { type: 'weapon', name: '기관총', hp: 70, m: 1.2, dmg: 7, cd: 0.2, range: 17, evo: 'crew', evoName: '개틀링', d: '가까운 적을 빠르게 쏜다' },
   cannon:   { type: 'weapon', name: '대포', hp: 100, m: 3, dmg: 34, cd: 1.5, range: 20, r: 3.2, evo: 'radar', evoName: '거포', d: '터지는 포탄' },
   ballista: { type: 'weapon', name: '노포', hp: 80, m: 1.8, dmg: 21, cd: 1.0, range: 22, evo: 'crew', evoName: '공성 노포', d: '일직선을 꿰뚫는다' },

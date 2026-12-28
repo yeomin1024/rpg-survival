@@ -1,4 +1,4 @@
-// VERSION: v4.1.0 — 2026-12-28 — 강화 선택 화면 삭제, 레벨업 결과 알림, 10인 순위
+// VERSION: v4.2.0 — 2026-12-28 — 왕이 나와도 안전구역 안내
 import { SAFE, ITEMS, ITEM_KEYS, BOXES, BUNDLE, OBJS, MOBS, MOB_KEYS, LOUNGE, partCost, PARTS, PART_KEYS, RELICS, CLASSES, RULES, LV_COLORS, PLAYER_COLORS, GRADES, THEMES, need, upgradeAt, lvMul, fmtTime } from '../shared/data.js';
 import { bodyName } from '../shared/build.js';
 import { sfx } from './audio.js';
@@ -34,7 +34,7 @@ export class UI {
     const hot = m.hits > 9 || m.ko > 9; $('hits').hidden = !hot; if (hot) { const h = `${m.hits > 9 ? `<b>${m.hits}</b> 연타` : ''}<span>${m.ko}마리 연속 격파</span>`; if (h !== this.hk) $('hits').innerHTML = this.hk = h; }
   }
   gate(s, G) {
-    const p = s.P[this.you], z = p[7]; let t = ''; if (p[4]) { if (z === SAFE) { const at = ([x, y], r) => Math.hypot(p[1] - LOUNGE.cx - x, p[2] - y) < r; t = at(LOUNGE.exit, 4) ? '필드로 나가기' : at(LOUNGE.shop, 5.5) ? '상점 열기' : at(LOUNGE.pads[this.you], 6) ? '기지 정비하기' : ''; } else if (z) { const g = G.find((q) => q.id === z); if (g && Math.hypot(p[1] - g.cx, p[2] + RULES.arenaR - 5) < 6) t = '밖으로 나가기'; } else if (!s.king && Math.hypot(p[1], p[2]) < 7) t = '안전구역 들어가기: 기지 정비, 상점'; else { const o = s.O.find((q) => BUNDLE[OBJS[q[1]]] && Math.hypot(q[2] - p[1], q[3] - p[2]) < 5.5); if (o) t = `${BUNDLE[OBJS[o[1]]].name} 풀기: ${MOBS[MOB_KEYS[o[6]]].name}`; const g = G.find((q) => !q.c && Math.hypot(q.x - p[1], q.z - p[2]) < 6); if (g) t = `${GRADES[g.g].name} ${THEMES[g.th].name} 들어가기: 몬스터 ${g.n}, 보상 고급 랜덤상자${g.who.length ? `, 안에 ${g.who.map((i) => this.names[i]?.name).join(', ')}` : ''}`; } }
+    const p = s.P[this.you], z = p[7]; let t = ''; if (p[4]) { if (z === SAFE) { const at = ([x, y], r) => Math.hypot(p[1] - LOUNGE.cx - x, p[2] - y) < r; t = at(LOUNGE.exit, 4) ? '필드로 나가기' : at(LOUNGE.shop, 5.5) ? '상점 열기' : at(LOUNGE.pads[this.you], 6) ? '기지 정비하기' : ''; } else if (z) { const g = G.find((q) => q.id === z); if (g && Math.hypot(p[1] - g.cx, p[2] + RULES.arenaR - 5) < 6) t = '밖으로 나가기'; } else if (Math.hypot(p[1], p[2]) < 7) t = '안전구역 들어가기: 기지 정비, 상점'; else { const o = s.O.find((q) => BUNDLE[OBJS[q[1]]] && Math.hypot(q[2] - p[1], q[3] - p[2]) < 5.5); if (o) t = `${BUNDLE[OBJS[o[1]]].name} 풀기: ${MOBS[MOB_KEYS[o[6]]].name}`; const g = G.find((q) => !q.c && Math.hypot(q.x - p[1], q.z - p[2]) < 6); if (g) t = `${GRADES[g.g].name} ${THEMES[g.th].name} 들어가기: 몬스터 ${g.n}, 보상 고급 랜덤상자${g.who.length ? `, 안에 ${g.who.map((i) => this.names[i]?.name).join(', ')}` : ''}`; } }
     if (t !== this.gt) { this.gt = t; $('gate').hidden = !t; $('gate').textContent = t && !matchMedia('(pointer:coarse)').matches ? `F  ${t}` : t; }
   }
   event(e) {

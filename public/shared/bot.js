@@ -1,4 +1,4 @@
-// VERSION: v4.1.0 — 2026-12-28 — 강화 선택 삭제, 상시 유저 대전, 무게가 될 때만 들이받는 AI
+// VERSION: v4.2.0 — 2026-12-28 — 쫓아오지 않는 몬스터를 직접 찾아가 사냥하는 AI
 import { PARTS, GRADES, RULES, BUNDLE, LOUNGE, partCost } from './data.js';
 
 // 안전구역: 상점까지 걸어가 사고, 출구로 나온다
@@ -12,15 +12,17 @@ function shop(g, p, A) {
   } else if (go(LOUNGE.exit) < 3.5) { A.cool = g.time + 100; g.cmd(p.id, { c: 'use' }); }
 }
 
-// 0.2초마다 방향을 정한다: 몬스터 무리를 피해 돌며 고철을 줍고, 약한 상대나 알맞은 던전으로 간다
+// 0.2초마다 방향을 정한다: 사거리에 맞춰 몬스터 무리에 다가가 돈을 줍고, 약한 상대나 알맞은 던전으로 간다
 export function think(g, p, dt) {
   const A = p.ai; A.t = (A.t || 0) - dt; if (A.t > 0) return; A.t = 0.2;
   if (p.foot) return shop(g, p, A);
   if ((A.fix = (A.fix || 0) - 0.2) <= 0) { A.fix = 4; if (p.parts.size < RULES.maxParts) { g.cmd(p.id, { c: 'rebuild', quiet: true }); } }
   const core = g.core(p), hurt = core.hp / core.mhp < 0.55; let x = 0, z = 0, n = 0, close = 0;
   for (const [m, e] of g.near(p.x, p.z, 13)) { const w = (m.d.boss ? 5 : m.elite ? 2.5 : 1) / (e + 1.5); x += ((p.x - m.x) / (e + 1)) * w; z += ((p.z - m.z) / (e + 1)) * w; n++; if (e < 5) close++; }
+  const reach = p.guns.reduce((r, q) => Math.max(r, PARTS[q.k].range), 3) * p.st.range, melee = reach < 9; if (melee && !hurt) { x *= 0.15; z *= 0.15; }
   const go = (tx, tz, w) => { const a = tx - p.x, b = tz - p.z, d = Math.hypot(a, b) || 1; x += (a / d) * w; z += (b / d) * w; return d; };
   const gate = p.zone && g.gates.find((q) => q.id === p.zone);
+  if (!hurt && !gate?.cleared) { let t = null, td = 80; for (const m of g.mobs) if (!m.dead && m.zone === p.zone && m.k !== 'king') { const d = Math.hypot(m.x - p.x, m.z - p.z) + (m.d.boss && p.power < 150 ? 60 : 0); if (d < td) { td = d; t = m; } } if (t && td > (melee ? 1 : reach * 0.7)) go(t.x, t.z, melee ? 2.2 : 1.4); }
   if (gate) {
     for (const [a, b, r] of gate.pillars) { const u = p.x - a, v = p.z - b, d = Math.hypot(u, v); if (d < r + 5.5) { const w = 5 / Math.max(0.5, d - r); x += (u / d + v / d) * w; z += (v / d - u / d) * w; } }
     if (gate.cleared) { if (go(gate.cx, -RULES.arenaR + 5, 6) < 5) g.cmd(p.id, { c: 'use' }); }

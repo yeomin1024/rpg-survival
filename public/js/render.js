@@ -1,4 +1,4 @@
-// VERSION: v4.1.0 — 2026-12-28 — 넓어진 필드, 정비대 10곳, 가까운 상대만 화살표
+// VERSION: v4.2.0 — 2026-12-28 — 왕이 나와도 열려 있는 포탈
 import * as THREE from '../vendor/three.module.min.js';
 import { mesh, geo, partMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, AVATAR, bodyGeo } from './models.js';
 import { OBJS, BUNDLE, SAFE, LOUNGE, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, GRADES, THEMES, RULES, PLAYER_COLORS, fmtTime } from '../shared/data.js';
@@ -152,7 +152,7 @@ export class View {
     const L = this.snaps, S = L.at(-1); if (!S) { this.r.render(this.s, this.cam); return; }
     const gap = L.length > 1 ? Math.max(0.02, (S.time - L[0].time) / (L.length - 1)) : 0.05, late = S.time + (now - S.at) / 1000 - gap * 1.25; this.rt = this.rt === undefined || Math.abs(late - this.rt) > 0.4 ? late : lerp(this.rt + dt, late, 0.08);
     let A = L[0], B = L[0]; for (const s of L) { if (s.time <= this.rt) A = s; B = s; if (s.time > this.rt) break; } const k = B.time > A.time ? Math.min(1, Math.max(0, (this.rt - A.time) / (B.time - A.time))) : 1;
-    this.camId = S.cam; const me = S.p.get(S.cam), zone = me[7], hall = zone === SAFE; this.hall = hall; this.lg.visible = hall; this.hub.visible = !zone && !S.king; if (!hall && zone !== (this.arenaId || 0)) { const g = this.G.find((q) => q.id === zone); if (g || !zone) this.makeArena(g); }
+    this.camId = S.cam; const me = S.p.get(S.cam), zone = me[7], hall = zone === SAFE; this.hall = hall; this.lg.visible = hall; this.hub.visible = !zone; if (!hall && zone !== (this.arenaId || 0)) { const g = this.G.find((q) => q.id === zone); if (g || !zone) this.makeArena(g); }
     // 차량
     let cx = 0, cz = 0, cy = 0;
     for (const b of B.P) {
@@ -217,7 +217,7 @@ export class View {
       const [sx, sz] = LOUNGE.shop, [px, pz] = LOUNGE.pads[S.cam], [ex, ez] = LOUNGE.exit; for (const [a, b, h, t] of [[sx, sz, 5.2, '상점'], [px, pz, 5, '내 정비대'], [ex, ez, 5.8, '필드로 나가기']]) { const p = this.at(LOUNGE.cx + a, h, b); if (p) txt(t, p[0], p[1], 17, '#ffe08a'); } return;
     }
     if (!zone) for (const o of S.O) { const k = OBJS[o[1]]; if (BUNDLE[k]) { const p = this.at(o[2], k === 'boss' ? 5.4 : 3.8, o[3]), r = BUNDLE[k].rec(S.time / 60); if (p) { txt(`${BUNDLE[k].name}: ${MOBS[MOB_KEYS[o[6]]].name}`, p[0], p[1], 14, k === 'boss' ? '#e0a0ff' : '#a8d8ff'); txt(`권장 전투력 ${r}`, p[0], p[1] + 18, 13, S.P[S.cam][6] >= r ? '#a8f0a0' : '#ff9a88'); } } else if (o[7]) { const p = this.at(o[2], k === 'safe' ? 3 : 2, o[3]); if (p) txt(`${o[7]}초`, p[0], p[1], 13, '#fff'); } }
-    if (!zone && !S.king && Math.hypot(this.look.x, this.look.z) < 34) { const p = this.at(0, 8.6, 0); if (p) txt('안전구역 포탈', p[0], p[1], 16, '#8fe8ff'); }
+    if (!zone && Math.hypot(this.look.x, this.look.z) < 34) { const p = this.at(0, 8.6, 0); if (p) txt('안전구역 포탈', p[0], p[1], 16, '#8fe8ff'); }
     for (const q of B.P) { const c = this.cars.get(q[0]); if (!c?.g.visible || !q[4]) continue; const p = this.at(c.g.position.x, c.top + 3.4, c.g.position.z); if (!p) continue; bar(p[0], p[1], 56, q[5], q[0] === S.cam ? '#6fe070' : '#ff7a60'); if (q[0] !== S.cam) txt(`${this.names[q[0]]?.name || ''}  Lv.${q[12]}  전투력 ${q[6]}`, p[0], p[1] - 15, 13, PLAYER_COLORS[q[0]]); }
     if (!zone) for (const g of this.G) { if (Math.hypot(g.x - this.look.x, g.z - this.look.z) > 34) continue; const p = this.at(g.x, 7.4, g.z); if (p) { txt(`${GRADES[g.g].name} ${THEMES[g.th].name}`, p[0], p[1], 15, GRADES[g.g].color); txt(g.c ? '정복됨' : `권장 전투력 ${GRADES[g.g].rec}`, p[0], p[1] + 19, 13, S.P[S.cam][6] >= GRADES[g.g].rec ? '#a8f0a0' : '#ff9a88'); } }
     // 화면 밖 위협 화살표: 폐허의 왕과 가장 가까운 상대 3명
@@ -227,7 +227,7 @@ export class View {
   }
   minimap(cv, S) {
     const x = cv.getContext('2d'), W = cv.width, H = RULES.half, me = S.P[S.cam], q = (v) => ((v + H) / (H * 2)) * W, dot = (a, b, r, c) => { x.fillStyle = '#2a1426'; x.fillRect(W - q(a) - r - 2, W - q(b) - r - 2, r * 2 + 4, r * 2 + 4); x.fillStyle = c; x.fillRect(W - q(a) - r, W - q(b) - r, r * 2, r * 2); };
-    x.fillStyle = '#7c9a42'; x.fillRect(0, 0, W, W); for (const [t, a, b] of this.K || []) dot(a, b, OBJS[t] === 'boss' ? 5 : 3, OBJS[t] === 'boss' ? '#c040ff' : '#c08a4a'); for (const g of this.G) if (!g.c) dot(g.x, g.z, 5, GRADES[g.g].color); if (!S.king) dot(0, 0, 7, '#5fe0ff'); if (me[7]) { const g = this.G.find((o) => o.id === me[7]); if (g) dot(g.x, g.z, 7, '#fff'); }
+    x.fillStyle = '#7c9a42'; x.fillRect(0, 0, W, W); for (const [t, a, b] of this.K || []) dot(a, b, OBJS[t] === 'boss' ? 5 : 3, OBJS[t] === 'boss' ? '#c040ff' : '#c08a4a'); for (const g of this.G) if (!g.c) dot(g.x, g.z, 5, GRADES[g.g].color); dot(0, 0, 7, '#5fe0ff'); if (me[7]) { const g = this.G.find((o) => o.id === me[7]); if (g) dot(g.x, g.z, 7, '#fff'); }
     if (S.king) dot(S.king[0], S.king[1], 8, '#c050ff'); for (const p of S.P) if (p[4] && !p[7]) dot(p[1], p[2], p[0] === S.cam ? 6 : 5, PLAYER_COLORS[p[0]]);
   }
 
