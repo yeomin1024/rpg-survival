@@ -1,6 +1,6 @@
-// VERSION: v7.0.0 — 2026-12-28 — 20인, 끝이 이어진 넓은 맵, 전방향 바퀴, 저레벨에게 유리한 사거리·속도
+// VERSION: v7.1.0 — 2026-12-28 — 안전구역 이동 규칙, 근거리 무기 5종과 근거리 강화, 상자 두 종류
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v7.0.0';
+export const VERSION = 'v7.1.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -19,6 +19,7 @@ export const RULES = {
   placeHp: 0.5,                         // 새로 단 부품은 체력 50%로 시작 → 전투 중 떼었다 붙이기 방지
   dropLock: 15,                         // 무너진 부품을 본인이 다시 줍기까지의 시간(초). 상대는 바로 줍는다
   mids: 100, bosses: 42, mines: 75, lavas: 38, towers: 26,   // 맵에 유지되는 꾸러미와 함정 수
+  calm: 8, warpT: 3,                    // 다른 유저와 8초 동안 싸우지 않아야 안전구역으로 이동할 수 있고, 이동에는 3초가 걸린다
   loungeT: 120,                         // 안전구역에 한 번에 머무는 최대 시간
   sell: 0.4, maxProj: 4,
   farm: 1.8,                              // 몬스터가 쫓아오지 않아 줄어든 사냥량을 채우는 일반몹 보상 배율(돈·경험치·전리품 확률)
@@ -52,21 +53,26 @@ export const PARTS = {
   grav:     { type: 'lift', name: '대형 전방향 바퀴', hp: 320, m: 2, load: 21, cost: 55, d: '본체 밑면에 단다. 무게 21을 버티고 부서지지 않는다' },
   mg:       { type: 'weapon', name: '기관총', hp: 70, m: 1.2, dmg: 7, cd: 0.2, range: 17, evo: 'crew', evoName: '개틀링', d: '가까운 적을 빠르게 쏜다' },
   cannon:   { type: 'weapon', name: '대포', hp: 100, m: 3, dmg: 34, cd: 1.5, range: 20, r: 3.2, evo: 'radar', evoName: '거포', d: '터지는 포탄' },
-  ballista: { type: 'weapon', name: '노포', hp: 80, m: 1.8, dmg: 21, cd: 1.0, range: 22, evo: 'crew', evoName: '공성 노포', d: '일직선을 꿰뚫는다' },
-  flame:    { type: 'weapon', name: '화염방사기', hp: 80, m: 1.5, dmg: 6, cd: 0.16, range: 7.5, evo: 'engine', evoName: '지옥불', d: '가까운 무리를 태운다' },
+  ballista: { type: 'weapon', name: '노포', hp: 80, m: 1.8, dmg: 25, cd: 1.0, range: 22, evo: 'crew', evoName: '공성 노포', d: '일직선을 꿰뚫는다' },
+  flame:    { type: 'weapon', name: '화염방사기', mel: 1, hp: 230, m: 1.5, dmg: 8.5, cd: 0.16, range: 7.5, evo: 'engine', evoName: '지옥불', d: '가까운 무리를 태운다' },
   tesla:    { type: 'weapon', name: '번개 코일', hp: 70, m: 1.6, dmg: 17, cd: 0.8, range: 13, n: 4, evo: 'battery', evoName: '뇌신', d: '적 사이를 옮겨 다닌다' },
   missile:  { type: 'weapon', name: '유도탄', hp: 70, m: 1.8, dmg: 18, cd: 1.8, range: 26, n: 3, r: 2.2, evo: 'radar', evoName: '유성 탄막', d: '여러 발이 흩어져 터진다' },
-  saw:      { type: 'weapon', name: '톱날', hp: 170, m: 1.8, dmg: 20, cd: 0.25, range: 2.4, evo: 'engine', evoName: '분쇄기', d: '닿은 적을 갈아 버린다. 옆면에 달자' },
-  frost:    { type: 'weapon', name: '냉기 방출기', hp: 80, m: 1.5, dmg: 8, cd: 1.6, range: 8, evo: 'battery', evoName: '절대영도', d: '주위를 얼려 느리게 한다' },
-  shotgun:  { type: 'weapon', name: '산탄포', hp: 90, m: 2, dmg: 19, cd: 1.1, range: 9.5, evo: 'crew', evoName: '폭풍 산탄포', d: '앞쪽 부채꼴의 무리를 밀쳐 낸다' },
+  saw:      { type: 'weapon', name: '톱날', mel: 1, hp: 380, m: 1.8, dmg: 26, cd: 0.25, range: 2.4, evo: 'engine', evoName: '분쇄기', d: '닿은 적을 갈아 버린다. 옆면에 달자' },
+  frost:    { type: 'weapon', name: '냉기 방출기', mel: 1, hp: 230, m: 1.5, dmg: 18, cd: 1.6, range: 8, evo: 'battery', evoName: '절대영도', d: '주위를 얼려 느리게 한다' },
+  shotgun:  { type: 'weapon', name: '산탄포', mel: 1, hp: 240, m: 2, dmg: 34, cd: 1.1, range: 9.5, evo: 'crew', evoName: '폭풍 산탄포', d: '앞쪽 부채꼴의 무리를 밀쳐 낸다' },
   laser:    { type: 'weapon', name: '레이저', hp: 60, m: 1.5, dmg: 4.6, cd: 0.2, range: 14, evo: 'lens', evoName: '태양 광선', d: '일직선의 적을 계속 태운다' },
   mortar:   { type: 'weapon', name: '박격포', hp: 100, m: 3.4, dmg: 48, cd: 2.8, range: 28, r: 4.4, evo: 'radar', evoName: '대구경 박격포', d: '느리지만 멀리, 넓게 터진다' },
   rail:     { type: 'weapon', name: '레일건', hp: 80, m: 2.8, dmg: 95, cd: 3.8, range: 30, evo: 'battery', evoName: '전자기 가속포', d: '한 줄을 통째로 꿰뚫는 강한 한 발' },
   poison:   { type: 'weapon', name: '독 분사기', hp: 70, m: 1.4, dmg: 5, cd: 3.2, range: 14, r: 3.4, evo: 'vamp', evoName: '역병 구름', d: '4초간 남는 독구름을 던진다' },
   gravity:  { type: 'weapon', name: '중력포', hp: 80, m: 2.2, dmg: 22, cd: 3.4, range: 17, r: 6, evo: 'shield', evoName: '블랙홀', d: '적을 한곳으로 끌어모은다' },
-  orbit:    { type: 'weapon', name: '회전 칼날', hp: 120, m: 1.8, dmg: 11, cd: 0.4, range: 4.2, evo: 'engine', evoName: '칼날 폭풍', d: '둘레를 도는 칼날로 가까운 적을 벤다' },
+  orbit:    { type: 'weapon', name: '회전 칼날', mel: 1, hp: 300, m: 1.8, dmg: 20, cd: 0.4, range: 4.2, evo: 'engine', evoName: '칼날 폭풍', d: '둘레를 도는 칼날로 가까운 적을 벤다' },
   drone:    { type: 'weapon', name: '드론 격납고', hp: 70, m: 1.7, dmg: 11, cd: 1.3, range: 21, n: 3, evo: 'repair', evoName: '드론 편대', d: '드론 여러 대가 흩어져 공격한다' },
-  ram:      { type: 'weapon', name: '충각', hp: 260, m: 2.2, dmg: 0, cd: 0, range: 0, d: '앞면 전용. 들이받는 피해 +60%. 기지 무게 80부터 효과가 난다' },
+  drill:    { type: 'weapon', name: '드릴', mel: 1, hp: 420, m: 2.2, dmg: 30, cd: 0.2, range: 2.6, evo: 'engine', evoName: '천공기', d: '맞닿은 적 하나를 가장 빠르게 뚫는다' },
+  blade:    { type: 'weapon', name: '대검', mel: 1, hp: 360, m: 2, dmg: 62, cd: 1.0, range: 5.6, evo: 'vamp', evoName: '흡혈 대검', d: '앞쪽을 반원으로 넓게 벤다' },
+  lance:    { type: 'weapon', name: '장창', mel: 1, hp: 340, m: 1.8, dmg: 70, cd: 0.9, range: 7, evo: 'crew', evoName: '용기병의 창', d: '한 줄의 적을 꿰뚫어 찌른다' },
+  mace:     { type: 'weapon', name: '철퇴', mel: 1, hp: 440, m: 3, dmg: 95, cd: 1.5, range: 4.6, r: 3.2, evo: 'plate', evoName: '지진추', d: '내리쳐 둘레의 적까지 띄운다' },
+  fist:     { type: 'weapon', name: '강철 주먹', mel: 1, hp: 400, m: 2.2, dmg: 84, cd: 1.1, range: 4.4, evo: 'battery', evoName: '뇌격권', d: '적 하나를 세게 날려 버린다. 상대 기지도 밀려난다' },
+  ram:      { type: 'weapon', name: '충각', mel: 1, hp: 520, m: 2.2, dmg: 0, cd: 0, range: 0, d: '앞면 전용. 들이받는 피해 +60%. 기지 무게 80부터 효과가 난다' },
   engine:   { type: 'util', name: '엔진', hp: 90, m: 1.8, v: 11, d: '버티는 무게 +11, 가속이 빨라진다' },
   crew:     { type: 'util', name: '병사석', hp: 80, m: 0.8, v: 0.25, d: '병사가 옆 칸 무기의 발사 속도를 25% 올린다' },
   radar:    { type: 'util', name: '조준기', hp: 60, m: 0.6, v: 0.05, d: '치명타 확률 +5%' },
@@ -106,7 +112,7 @@ export const upgradeAt = (n, have) => { for (let i = 0; ; i++) { const k = LEVEL
 export const CLASSES = {
   warrior: { name: '전사', color: '#c8402f', start: ['saw', 'ram'], mod: { hull: 0.45, ram: 0.5, dmg: 0.15, range: -0.1 }, pro: ['부품 체력 +45%', '무기 피해 +15%', '충돌 피해 +50%'], con: '사거리 -10%', kit: '톱날과 충각', ult: '폭풍 회전' },
   mage:    { name: '마법사', color: '#6a4bc4', start: ['tesla'], mod: { area: 0.25, dmg: 0.12, hull: -0.1 }, pro: ['폭발·범위 +25%', '무기 피해 +12%'], con: '부품 체력 -10%', kit: '번개 코일', ult: '별의 폭우' },
-  archer:  { name: '궁수', color: '#2f8f58', start: ['ballista'], mod: { range: 0.1, crit: 0.1, area: -0.12 }, pro: ['사거리 +10%', '치명타 확률 +10%'], con: '폭발·범위 -12%', kit: '노포', ult: '천 개의 화살' },
+  archer:  { name: '궁수', color: '#2f8f58', start: ['ballista'], mod: { range: 0.1, crit: 0.1, dmg: 0.15, area: -0.12 }, pro: ['사거리 +10%', '무기 피해 +15%', '치명타 확률 +10%'], con: '폭발·범위 -12%', kit: '노포', ult: '천 개의 화살' },
 };
 export const CLASS_KEYS = Object.keys(CLASSES);
 
@@ -123,23 +129,27 @@ export const MOBS = {
   king:     { name: '폐허의 왕', hp: 9000, atk: 40, spd: 4.4, r: 3, xp: 300, boss: true },
 };
 export const MOB_KEYS = Object.keys(MOBS);
-export const PICKUPS = ['coin', 'part', 'heal', 'magnet', 'bomb', 'box', 'hbox', 'item'];
+export const PICKUPS = ['coin', 'part', 'heal', 'magnet', 'bomb', 'box', 'hbox', 'item', 'ibox', 'hibox'];
 // 한 번 쓰면 사라지는 아이템. 대부분 맵에 새 요소를 만든다
 export const ITEMS = {
-  safe:   { name: '간이 안전구역', cost: 160, w: 2, d: '20초간 몬스터와 피해를 막는 구역. 안에서는 부품도 천천히 낫는다' },
-  mine:   { name: '지뢰 묶음', cost: 60, w: 4, d: '뒤쪽에 지뢰 3개를 깐다. 나에게는 터지지 않는다' },
-  lava:   { name: '용암병', cost: 80, w: 3, d: '뒤쪽에 25초간 용암 웅덩이를 만든다' },
-  turret: { name: '임시 포탑', cost: 110, w: 3, d: '30초간 스스로 쏘는 포탑을 세운다' },
-  repair: { name: '수리 키트', cost: 90, w: 3, d: '모든 부품 체력 40% 회복' },
-  bundle: { name: '보스 호출장', cost: 200, w: 1, d: '앞쪽에 보스 꾸러미를 만든다' },
+  safe:   { name: '간이 안전구역', cost: 160, d: '20초간 몬스터와 피해를 막는 구역. 안에서는 부품도 천천히 낫는다' },
+  mine:   { name: '지뢰 묶음', cost: 60, d: '뒤쪽에 지뢰 3개를 깐다. 나에게는 터지지 않는다' },
+  lava:   { name: '용암병', cost: 80, d: '뒤쪽에 25초간 용암 웅덩이를 만든다' },
+  turret: { name: '임시 포탑', cost: 110, d: '30초간 스스로 쏘는 포탑을 세운다' },
+  repair: { name: '수리 키트', cost: 90, d: '모든 부품 체력 40% 회복' },
+  bundle: { name: '보스 호출장', cost: 200, d: '앞쪽에 보스 꾸러미를 만든다' },
 };
 export const ITEM_KEYS = Object.keys(ITEMS);
-export const BOXES = { box: { name: '랜덤상자', cost: 130 }, hbox: { name: '고급 랜덤상자', cost: 380 } };
+// 랜덤상자는 두 종류: 기지 강화(부품)와 1회용(아이템). 고급은 3개가 나온다
+export const BOXES = {
+  box: { name: '기지 강화 상자', cost: 130, d: '블록·바퀴, 무기, 유틸 중 하나' }, ibox: { name: '1회용 상자', cost: 90, d: '1회용 아이템 하나' },
+  hbox: { name: '고급 기지 강화 상자', cost: 380, hi: 1, d: '블록·바퀴, 무기, 유틸을 하나씩, 더 높은 등급으로' }, hibox: { name: '고급 1회용 상자', cost: 230, hi: 1, d: '서로 다른 1회용 아이템 3개' },
+};
 export const partCost = (k, lv = 1) => PARTS[k].cost || (PARTS[k].type === 'weapon' ? 110 : 85) * 2 ** (lv - 1);
 export const OBJS = ['mid', 'boss', 'mine', 'lava', 'tower', 'safe', 'turret'];
 export const BUNDLE = { mid: { name: '중간몹 꾸러미', rec: (min) => Math.round((50 + min * 55) / 10) * 10 }, boss: { name: '보스 꾸러미', rec: (min) => Math.round((130 + min * 130) / 10) * 10 } };
 export const SAFE = -1;                                                       // 안전구역 공간 번호
-export const LOUNGE = { cx: 5000, hx: 40, hz: 23, exit: [9, 11], shop: [0, 10], pads: Array.from({ length: 20 }, (_, i) => [[-21, 21, -33, 33][i % 4], 18 - (i >> 2) * 9]) };   // 정비대는 유저마다 하나
+export const LOUNGE = { cx: 5000, hx: 40, hz: 23, shop: [0, 10], pads: Array.from({ length: 20 }, (_, i) => [[-21, 21, -33, 33][i % 4], 18 - (i >> 2) * 9]) };   // 정비대는 유저마다 하나
 export const PLAYER_COLORS = ['#e8483c', '#3a86e8', '#f0a828', '#a058d8', '#3ec46a', '#ff7ac0', '#30c8d0', '#f0ead8', '#a87048', '#c8e040', '#7a7fe8', '#8a2f4a', '#2f7a5a', '#ffb8a0', '#7fd8b0', '#b0b8c8', '#d8a0ff', '#8a8a30', '#ff6a20', '#406080'];
 export const BOT_NAMES = ['칼리온', '세이라', '드레이크', '루시안', '브리엔', '카이론', '미라벨', '오르단', '페넬라', '타르곤', '아르벤', '실비아', '고르단', '에이라', '발더', '이졸데', '라그나', '셀렌', '토르빈', '노아'];
 // 이어진 맵에서 두 좌표의 차이를 가까운 쪽으로 잰다. 안전구역(멀리 떨어진 별도 공간)과의 차이는 그대로 둔다

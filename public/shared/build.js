@@ -1,4 +1,4 @@
-// VERSION: v7.0.0 — 2026-12-28 — 본체 밑면에 다는 전방향 바퀴
+// VERSION: v7.1.0 — 2026-12-28 — 근거리 무기를 바깥쪽에 자동 장착
 // 부품 지도: Map<"x,y,z", { x, y, z, k, lv, hp }>, 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
 // 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 블록은 윗면·옆면에, 전방향 바퀴는 밑면(y=-1)에 붙는다.
 import { PARTS, RULES, isFrame } from './data.js';
@@ -68,7 +68,7 @@ export function autoSpot(parts, k) {
     let s = -Math.hypot(x, z) - y * 0.6;
     if (d.type === 'block') s = -Math.abs(x - c.x) - Math.abs(z - c.z) - Math.abs(y - c.y) * 1.2 - (y === 0 ? 20 : 0) - (Math.abs(x) > ha ? 4 : 0);
     else if (d.type === 'lift') s = Math.hypot(x, z) + (parts.has(key(-x, -1, -z)) ? 4 : 0) + (parts.has(key(-x, -1, z)) ? 2 : 0);   // 짝이 맞게 바깥부터
-    else if (k === 'saw') s = (y === 0 ? 8 : 0) + z * 0.5 - y * 2;
+    else if (d.mel && k !== 'ram' && d.range < 7.6) s = (y === 0 ? 8 : 0) + z * 0.5 - y * 2;
     else if (k === 'ram') s = z * 2 - Math.abs(x) - y * 3;
     else {
       if (y === 0) s -= 2.5;

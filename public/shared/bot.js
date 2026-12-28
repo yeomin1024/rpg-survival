@@ -1,7 +1,7 @@
-// VERSION: v7.0.0 — 2026-12-28 — 더 똑똑한 AI: 공격 피하기, 거리 유지, 집중 공격, 후퇴, 기지 증축
+// VERSION: v7.1.0 — 2026-12-28 — 키로 가는 안전구역 이용, 새 근거리 무기 대응
 import { PARTS, RULES, BUNDLE, LOUNGE, partCost, wd } from './data.js';
 
-// 안전구역: 상점까지 걸어가 사고, 출구로 나온다
+// 안전구역: 상점까지 걸어가 사고, 수리가 끝나면 나온다
 function shop(g, p, A) {
   const go = ([x, z]) => { const a = LOUNGE.cx + x - p.x, b = z - p.z, d = Math.hypot(a, b) || 1; p.inp = { mx: a / d, mz: b / d }; return d; };
   if (A.shop > 0) {
@@ -11,7 +11,7 @@ function shop(g, p, A) {
     });
     if (i >= 0) g.cmd(p.id, { c: 'buy', s: 'part', i }); else if (p.gold > 420) g.cmd(p.id, { c: 'buy', s: 'box', k: 'hbox' }); else if (p.gold > 150) g.cmd(p.id, { c: 'buy', s: g.R() < 0.6 ? 'box' : 'item', k: g.R() < 0.6 ? 'box' : 'repair' }); else A.shop = 0;
     if (A.shop <= 0) { for (let n = 0; n < 6 && p.gold > 60; n++) { p.gold -= PARTS.iron.cost; g.give(p, 'iron', 1); } g.cmd(p.id, { c: 'mountAll' }); }
-  } else if (go(LOUNGE.exit) < 3.5) { A.cool = g.time + 100; g.cmd(p.id, { c: 'use' }); }
+  } else { p.inp = { mx: 0, mz: 0 }; if (p.loungeT < 90 || ![...p.parts.values()].some((q) => q.hp < q.mhp * 0.9)) { A.cool = g.time + 110; g.cmd(p.id, { c: 'warp' }); } }
 }
 
 const far = (a, b) => Math.hypot(wd(a.x - b.x), wd(a.z - b.z));
@@ -28,12 +28,13 @@ function grow(g, p, hurt) {
 export function think(g, p, dt) {
   const A = p.ai; A.t = (A.t || 0) - dt; if (A.t > 0) return; A.t = 0.12;
   if (p.foot) return shop(g, p, A);
+  if (p.warp > 0) { p.inp = { mx: 0, mz: 0 }; return; }
   const core = g.core(p), cr = core.hp / core.mhp, wr = g.wreck(p), min = g.age(p); let hp = 0, mh = 0; for (const q of p.parts.values()) { hp += q.hp; mh += q.mhp; } const hr = hp / mh; A.run = A.run ? cr < 0.8 || hr < 0.85 : cr < 0.5 || hr < 0.6; const hurt = A.run;
   if ((A.fix = (A.fix || 0) - 0.12) <= 0) { A.fix = 3; grow(g, p, hurt); }
   let x = 0, z = 0, n = 0, close = 0, face = null;
   const go = (t, w) => { const a = wd(t.x - p.x), b = wd(t.z - p.z), d = Math.hypot(a, b) || 1; x += (a / d) * w; z += (b / d) * w; return d; };
   // 무기가 실제로 닿는 거리: 가장 센 무기 기준
-  let reach = 3, best = 0; for (const q of p.guns) { const d = PARTS[q.k], v = (d.dmg / d.cd) * q.lv, sh = ['saw', 'frost', 'flame', 'orbit'].includes(q.k); if (v > best) { best = v; reach = d.range * (sh ? 0.9 : p.st.range); } }
+  let reach = 3, best = 0; for (const q of p.guns) { const d = PARTS[q.k], v = (d.dmg / d.cd) * q.lv, sh = d.mel; if (v > best) { best = v; reach = d.range * (sh ? 0.9 : p.st.range); } }
   const melee = reach < 8, edge = p.rad;
 
   // ① 곧 떨어질 공격과 함정에서 비켜선다
@@ -57,7 +58,7 @@ export function think(g, p, dt) {
   if (big) { go(big, hurt ? -5 : -2); if (bd < 13 && hurt) g.cmd(p.id, { c: 'boost' }); }
   const hit = g.time - p.hurtT < 2;
   if (hurt && hit) { if (p.items.repair) g.cmd(p.id, { c: 'item', k: 'repair' }); else if (p.items.safe && (cr < 0.4 || big)) g.cmd(p.id, { c: 'item', k: 'safe' }); if (big) for (const k of ['lava', 'mine']) if (p.items[k] && g.R() < 0.2) { g.cmd(p.id, { c: 'item', k }); break; } }
-  if (min > 1 && g.time > (A.cool || 0) && (p.gold > 260 + min * 15 || (hurt && Math.hypot(p.x, p.z) < 60)) && Math.hypot(p.x, p.z) < 50 + (p.gold - 200) * 0.3) { if (go({ x: 0, z: 0 }, 3) < 6) { A.shop = 14; p.focus = null; g.cmd(p.id, { c: 'use' }); return; } }
+  if (min > 1 && g.time > (A.cool || 0) && g.time - p.pvpT > RULES.calm && (p.gold > 260 + min * 15 || hurt) && !g.players.some((q) => q !== p && q.state === 'alive' && !q.zone && far(p, q) < 45)) { A.shop = 14; p.focus = null; if (g.cmd(p.id, { c: 'warp' }) === true) { p.inp = { mx: 0, mz: 0 }; return; } }
 
   p.focus = null;
   if (!hurt && !(big && bd < 24)) {

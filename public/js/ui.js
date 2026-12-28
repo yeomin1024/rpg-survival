@@ -1,4 +1,4 @@
-// VERSION: v7.0.0 — 2026-12-28 — 전방향 바퀴 안내, 이어진 맵의 포탈
+// VERSION: v7.1.0 — 2026-12-28 — 안전구역 버튼과 남은 시간, 근거리·원거리 표시, 상자 두 종류
 import { SAFE, ITEMS, ITEM_KEYS, BOXES, BUNDLE, OBJS, MOBS, MOB_KEYS, LOUNGE, partCost, PARTS, PART_KEYS, RELICS, CLASSES, RULES, LV_COLORS, PLAYER_COLORS, need, upgradeAt, lvMul, fmtTime } from '../shared/data.js';
 import { bodyName } from '../shared/build.js';
 import { sfx } from './audio.js';
@@ -16,7 +16,7 @@ export class UI {
   }
   reset() { this.me = null; $('feed').innerHTML = ''; $('banner').className = ''; $('loot').innerHTML = ''; $('shop').hidden = true; this.hk = this.ik = ''; }
   partText(k, lv) {
-    const d = PARTS[k], n = d.type === 'weapon' && d.dmg ? `피해 ${Math.round(d.dmg * lvMul(lv))}, 초당 ${(1 / d.cd).toFixed(1)}회. ` : '';
+    const d = PARTS[k], n = d.type === 'weapon' && d.dmg ? `${d.mel ? '근거리' : '원거리'}, 체력 ${Math.round(d.hp * RULES.lvHp ** (lv - 1))}, 피해 ${Math.round(d.dmg * lvMul(lv))}, 초당 ${(1 / d.cd).toFixed(1)}회. ` : '';
     return `${d.d}. ${n}무게 ${d.m}${d.evo ? `. 3등급부터 ${PARTS[d.evo].name} 옆에 두면 ${d.evoName}(으)로 각성` : ''}`.replace(/(.)\(으\)로/, (m, c) => { const j = (c.charCodeAt(0) - 0xac00) % 28; return c + (j && j !== 8 ? '으로' : '로'); });
   }
   full(me, names) { this.me = me; if (names) this.names = names; this.items(); if (!$('shop').hidden) this.shop(); }
@@ -29,13 +29,13 @@ export class UI {
     const st = me.st; set('load', st.over > 0 ? '무게 초과! 바퀴를 늘리세요' : `무게 ${Math.floor(st.mass)}/${st.load}, 돌진 피해 ${st.mass >= RULES.ramMass ? '가능' : `${RULES.ramMass}부터`}`); $('load').className = st.over > 0 ? 'warn' : '';
     document.querySelector('#clock b').textContent = fmtTime(m.life); document.querySelector('#clock span').textContent = s.king ? `폐허의 왕 체력 ${Math.ceil(s.king[2] * 100)}%` : m.lt > 0 && s.P[this.you][7] === SAFE ? `안전구역 ${fmtTime(m.lt)} 남음` : `폐허의 왕까지 ${fmtTime(Math.max(0, s.kt - s.time))}`;
     const sk = s.P.map((p) => [p[4], p[6], p[7], p[12]].join()).join('|'); if (sk !== this.sk) { this.sk = sk; const L = [...s.P].sort((a, b) => b[4] - a[4] || b[6] - a[6]), top = L.slice(0, 5); if (!top.some((p) => p[0] === this.you)) top[4] = s.P[this.you]; $('score').innerHTML = `<li class="n"><span>생존</span><b>${L.filter((p) => p[4]).length} / ${L.length}</b></li>` + top.map((p) => `<li class="${p[4] ? '' : 'dead'}" style="--c:${PLAYER_COLORS[p[0]]}"><i></i><span>${esc(this.names[p[0]]?.name || '')}${p[0] === this.you ? ' (나)' : ''}</span><b>${!p[4] || !p[7] ? '' : '안전구역 '}Lv.${p[12]} ${p[6]}</b></li>`).join(''); }
-    const inv = Object.values(me.inv).reduce((a, b) => a + b, 0), sup = document.querySelector('#qbuild sup'); sup.hidden = !inv; sup.textContent = inv; $('qult').hidden = s.P[this.you][7] === SAFE; const bt = s.P[this.you][7] === SAFE ? '점프' : '돌진', be = $('qboost').querySelector('b'); if (be.textContent !== bt) be.textContent = bt;
+    const inv = Object.values(me.inv).reduce((a, b) => a + b, 0), sup = document.querySelector('#qbuild sup'); sup.hidden = !inv; sup.textContent = inv; $('qult').hidden = s.P[this.you][7] === SAFE; { const q = $('qwarp'), t = s.P[this.you][7] === SAFE ? '나가기' : '안전구역', b = q.querySelector('b'); if (b.textContent !== t) b.textContent = t; q.firstElementChild.style.transform = `scaleY(${m.wp > 0 ? m.wp / RULES.warpT : s.P[this.you][7] === SAFE ? 0 : m.cw / RULES.calm})`; } const bt = s.P[this.you][7] === SAFE ? '점프' : '돌진', be = $('qboost').querySelector('b'); if (be.textContent !== bt) be.textContent = bt;
     $('qult').firstElementChild.style.transform = `scaleY(${1 - m.ult / 100})`; $('qult').classList.toggle('on', m.ult >= 100); $('qboost').firstElementChild.style.transform = `scaleY(${Math.min(1, m.bc / 5)})`;
     const hot = m.hits > 9 || m.ko > 9; $('hits').hidden = !hot; if (hot) { const h = `${m.hits > 9 ? `<b>${m.hits}</b> 연타` : ''}<span>${m.ko}마리 연속 격파</span>`; if (h !== this.hk) $('hits').innerHTML = this.hk = h; }
   }
   gate(s) {
-    const p = s.P[this.you], z = p[7]; let t = ''; if (p[4]) { if (z === SAFE) { const at = ([x, y], r) => Math.hypot(p[1] - LOUNGE.cx - x, p[2] - y) < r; t = at(LOUNGE.exit, 4) ? '필드로 나가기' : at(LOUNGE.shop, 5.5) ? '상점 열기' : at(LOUNGE.pads[this.you], 6) ? '기지 정비하기' : ''; } else if (Math.hypot(p[1] - s.hub[0], p[2] - s.hub[1]) < 7) t = '안전구역 들어가기: 상점'; else { const o = s.O.find((q) => BUNDLE[OBJS[q[1]]] && Math.hypot(q[2] - p[1], q[3] - p[2]) < 5.5); if (o) t = `${BUNDLE[OBJS[o[1]]].name} 풀기: ${MOBS[MOB_KEYS[o[6]]].name}`; } }
-    if (t !== this.gt) { this.gt = t; $('gate').hidden = !t; $('gate').textContent = t && !matchMedia('(pointer:coarse)').matches ? `F  ${t}` : t; }
+    const p = s.P[this.you], z = p[7]; let t = ''; if (p[4]) { if (z === SAFE) { const at = ([x, y], r) => Math.hypot(p[1] - LOUNGE.cx - x, p[2] - y) < r; t = at(LOUNGE.shop, 5.5) ? '상점 열기' : at(LOUNGE.pads[this.you], 6) ? '기지 정비하기' : ''; } else if (s.my.wp > 0) t = `안전구역으로 이동 중 ${Math.ceil(s.my.wp)}초, 누르면 취소`; else { const o = s.O.find((q) => BUNDLE[OBJS[q[1]]] && Math.hypot(q[2] - p[1], q[3] - p[2]) < 5.5); if (o) t = `${BUNDLE[OBJS[o[1]]].name} 풀기: ${MOBS[MOB_KEYS[o[6]]].name}`; } }
+    if (t !== this.gt) { this.gt = t; $('gate').hidden = !t; $('gate').textContent = t && !matchMedia('(pointer:coarse)').matches ? `${s.my.wp > 0 ? 'T' : 'F'}  ${t}` : t; }
   }
   event(e) {
     if (e.e === 'loot') return this.loot(e);
@@ -48,14 +48,14 @@ export class UI {
   }
   // 랜덤상자 결과
   loot(e) {
-    this.pop(e.box === 'hbox' ? 'hi' : '', `<b>${BOXES[e.box].name}</b><p>${e.L.map((q) => (q.t === 'part' ? `<span style="--c:${LV_COLORS[q.lv - 1]}"><img src="${this.th[q.k]}" alt="">${PARTS[q.k].name}${q.lv > 1 ? ` ${q.lv}등급` : ''}${q.n > 1 ? ` ×${q.n}` : ''}</span>` : q.t === 'item' ? `<span style="--c:#7fd0c0"><img src="${this.th[`i_${q.k}`]}" alt="">${ITEMS[q.k].name}${q.n > 1 ? ` ×${q.n}` : ''}</span>` : `<span style="--c:#ffd860"><img src="${this.th.coin}" alt="">${q.t === 'gold' ? '돈' : '경험치'} ${q.n}</span>`)).join('')}</p>`, 'forge');
+    this.pop(BOXES[e.box].hi ? 'hi' : '', `<b>${BOXES[e.box].name}</b><p>${e.L.map((q) => (q.t === 'part' ? `<span style="--c:${LV_COLORS[q.lv - 1]}"><img src="${this.th[q.k]}" alt="">${PARTS[q.k].name}${q.lv > 1 ? ` ${q.lv}등급` : ''}${q.n > 1 ? ` ×${q.n}` : ''}</span>` : q.t === 'item' ? `<span style="--c:#7fd0c0"><img src="${this.th[`i_${q.k}`]}" alt="">${ITEMS[q.k].name}${q.n > 1 ? ` ×${q.n}` : ''}</span>` : `<span style="--c:#ffd860"><img src="${this.th.coin}" alt="">${q.t === 'gold' ? '돈' : '경험치'} ${q.n}</span>`)).join('')}</p>`, 'forge');
   }
   pop(cls, html, snd) { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('loot').prepend(d); while ($('loot').children.length > 2) $('loot').lastChild.remove(); setTimeout(() => d.remove(), 3600); sfx(snd); }
   shop() {
     const me = this.me, g = this.gold ?? 0, row = (a, img, n, d, c) => `<button ${a} ${g < c ? 'class="no"' : ''}><img src="${img}" alt=""><b>${n}</b><small>${d}</small><em>${c}</em></button>`, sc = $('shop').firstElementChild?.scrollTop || 0;
     $('shop').innerHTML = `<section class="frame"><header><h2>상점</h2><b>돈 ${g}</b><button data-s="close" class="big">닫기</button></header>
 <h3>오늘의 부품</h3><div>${me.stock.map((q, i) => (q ? row(`data-s="part" data-i="${i}"`, this.th[q.k], `${PARTS[q.k].name}${q.lv > 1 ? ` ${q.lv}등급` : ''}`, this.partText(q.k, q.lv), partCost(q.k, q.lv)) : '<p class="sold">팔림</p>')).join('')}</div>
-<h3>상자와 1회용 아이템</h3><div>${Object.keys(BOXES).map((k) => row(`data-s="box" data-k="${k}"`, this.th[k], BOXES[k].name, k === 'box' ? '바로 열려 결과를 알려 준다' : '3개가 나오고 등급이 더 높다', BOXES[k].cost)).join('')}${ITEM_KEYS.map((k) => row(`data-s="item" data-k="${k}"`, this.th[`i_${k}`], `${ITEMS[k].name}${me.items[k] ? ` (${me.items[k]})` : ''}`, ITEMS[k].d, ITEMS[k].cost)).join('')}</div>
+<h3>상자와 1회용 아이템</h3><div>${Object.keys(BOXES).map((k) => row(`data-s="box" data-k="${k}"`, this.th[k], BOXES[k].name, BOXES[k].d, BOXES[k].cost)).join('')}${ITEM_KEYS.map((k) => row(`data-s="item" data-k="${k}"`, this.th[`i_${k}`], `${ITEMS[k].name}${me.items[k] ? ` (${me.items[k]})` : ''}`, ITEMS[k].d, ITEMS[k].cost)).join('')}</div>
 <h3>재료</h3><div>${BUY.map((k) => row(`data-s="mat" data-k="${k}"`, this.th[k], `${PARTS[k].name} (${me.inv[`${k}:1`] || 0})`, PARTS[k].d, PARTS[k].cost)).join('')}</div>
 ${Object.keys(me.inv).length ? `<h3>보관함 팔기</h3><div>${Object.entries(me.inv).map(([h, n]) => { const [k, lv] = h.split(':'); return `<button data-s="sell" data-k="${k}" data-lv="${lv}"><img src="${this.th[k]}" alt=""><b>${PARTS[k].name}${lv > 1 ? ` ${lv}등급` : ''} (${n})</b><small>한 개 팔기</small><em>+${Math.floor(partCost(k, +lv) * RULES.sell)}</em></button>`; }).join('')}</div>` : ''}</section>`; $('shop').firstElementChild.scrollTop = sc;
   }

@@ -1,4 +1,4 @@
-// VERSION: v7.0.0 — 2026-12-28 — 끝이 이어진 맵, 클릭한 대상만 공격, 레벨 차이 보정, 이동 반응 개선
+// VERSION: v7.1.0 — 2026-12-28 — 키로 가는 안전구역(유저와 싸우지 않을 때 3초), 근거리 무기 5종, 상자 두 종류
 // 게임 규칙 엔진. 화면·통신을 모르며 서버와 브라우저(혼자 하기)가 같은 코드를 돌린다. 모든 난수는 시드에서 나온다.
 import { TICK, RULES, PARTS, WEAPONS, UTILS, PART_KEYS, RELICS, upgradeAt, ITEMS, ITEM_KEYS, BOXES, OBJS, BUNDLE, SAFE, LOUNGE, partCost, CLASSES, MOBS, MOB_KEYS, PICKUPS, DIFF, need, mobHpMul, mobAtkMul, mobTotal, speedAt, rangeAt, bodyGain, wd, isFrame, lvMul, partHp, josa } from './data.js';
 import { key, whyNot, whyNotCore, linked, loose, autoSpot, baseOf, bodyOf, bodyN, bodyName, inBody, cellsOf, coreOf } from './build.js';
@@ -26,7 +26,7 @@ export class Game {
   addPlayer(id, s, [x, z]) {
     const cls = CLASSES[s.cls] ? s.cls : 'warrior';
     const p = { id, name: s.name, cls, bot: !!s.bot, state: 'alive', zone: 0, x, z, a: Math.atan2(-x, -z), vx: 0, vz: 0, inp: { mx: 0, mz: 0 },
-      parts: new Map(), inv: {}, relics: {}, items: { safe: 1, mine: 1 }, auto: true, build: false, gold: 60, xp: 0, n: 0, ups: 0, foot: false, jy: 0, jv: 0, safe: false, loungeT: 0, stock: [],
+      parts: new Map(), inv: {}, relics: {}, items: { safe: 1, mine: 1 }, auto: true, build: false, gold: 60, xp: 0, n: 0, ups: 0, foot: false, jy: 0, jv: 0, safe: false, warp: 0, pvpT: -99, boxN: [0, 0], loungeT: 0, stock: [],
       shield: 0, hurtT: -99, boost: 0, boostCd: 0, ult: 0, ultOn: 0, ultN: 0, hits: 0, hitsT: 0, ko: 0, koT: 0, koBest: 0, kills: 0, pk: 0, cleared: 0, dealt: 0, crowns: 0, born: this.time, diedT: 0, lost: 0, layT: 5, last: null, lastT: -99, focus: null,
       ver: 0, dirty: true, seen: {}, ai: {}, watch: id };
     p.parts.body = 0; p.parts.set(key(0, 1, 0), { x: 0, y: 1, z: 0, k: 'core', lv: 1, hp: 1 });
@@ -150,25 +150,26 @@ export class Game {
     this.fx('level', p.x, p.z); this.recalc(p);
   }
 
-  // F: 가까운 것을 쓴다 — 중앙 포탈, 꾸러미, 안전구역 시설
+  // F: 가까운 것을 쓴다 — 꾸러미, 안전구역 시설
   use(p) {
     if (p.foot) {
       const at = ([x, z], r) => Math.hypot(wd(p.x - LOUNGE.cx) - x, wd(p.z - z)) < r;
-      if (at(LOUNGE.exit, 4)) return this.leaveLounge(p);
       if (at(LOUNGE.shop, 5.5)) { this.toMe(p, { e: 'open', k: 'shop' }); return true; }
       if (at(LOUNGE.pads[p.id], 6)) { this.toMe(p, { e: 'open', k: 'build' }); return true; }
-      return '가까운 시설이 없습니다. 상점, 정비대, 출구 앞에서 누르세요';
+      return '가까운 시설이 없습니다. 상점이나 정비대 앞에서 누르세요';
     }
-    if (Math.hypot(p.x, p.z) < 7) return this.enterLounge(p);
     { const o = this.objs.find((q) => (q.t === 'mid' || q.t === 'boss') && this.edge(p, q.x, q.z) < 4); if (o) return this.openBundle(p, o); }
-    return '가까운 포탈이나 꾸러미가 없습니다';
+    return '가까운 꾸러미가 없습니다';
   }
   enterLounge(p) {
-    p.zone = SAFE; p.foot = true; p.safe = true; p.loungeT = RULES.loungeT; p.x = LOUNGE.cx; p.z = 0; p.a = 0; p.vx = p.vz = p.jy = p.jv = 0; p.boost = 0; p.stock = this.rollShop(p); p.dirty = true;
+    p.back = [p.x, p.z]; p.warp = 0; p.focus = null; p.zone = SAFE; p.foot = true; p.safe = true; p.loungeT = RULES.loungeT; p.x = LOUNGE.cx; p.z = 0; p.a = 0; p.vx = p.vz = p.jy = p.jv = 0; p.boost = 0; p.stock = this.rollShop(p); p.dirty = true;
     this.fx('portal', p.x, p.z); log.info('WORLD', { event: 'lounge_enter', player: p.name, gold: p.gold, time: this.time }); return true;
   }
   leaveLounge(p) {
-    const a = ((p.id + 0.5) / RULES.maxPlayers) * TAU; p.zone = 0; p.foot = p.safe = p.build = false; p.x = Math.sin(a) * 17; p.z = Math.cos(a) * 17; p.a = a; p.vx = p.vz = 0; p.dirty = true;
+    // 떠났던 자리로 돌아간다. 그 자리에 상대나 함정이 있으면 조금씩 멀리 비켜 선다
+    const [x0, z0] = p.back; let x = x0, z = z0; const busy = () => this.players.some((q) => q !== p && q.state === 'alive' && !q.zone && Math.hypot(wd(q.x - x), wd(q.z - z)) < 32) || this.objs.some((o) => Math.hypot(wd(o.x - x), wd(o.z - z)) < o.r + p.rad + 2);
+    for (let n = 0; n < 40 && busy(); n++) { const b = this.R() * TAU, r = 10 + n * 3; x = wd(x0 + Math.sin(b) * r); z = wd(z0 + Math.cos(b) * r); }
+    p.zone = 0; p.foot = p.safe = p.build = false; p.x = x; p.z = z; p.vx = p.vz = 0; p.dirty = true;
     this.fx('portal', p.x, p.z); log.info('WORLD', { event: 'lounge_leave', player: p.name, gold: p.gold, power: p.power, time: this.time }); return true;
   }
   rollShop(p) { const L = []; for (let i = 0; i < 40 && L.length < 5; i++) { const q = this.rollPart(p, L.length < 3 ? 'weapon' : 'util'); if (!L.some((o) => o.k === q.k)) L.push({ k: q.k, lv: q.lv }); } return L; }
@@ -176,7 +177,7 @@ export class Game {
   // ───────────── 맵 요소: 꾸러미·함정·설치물
   addObj(t, o = {}) {
     let { x, z } = o, n = 0; const lim = RULES.half;
-    if (x === undefined) do { x = (this.R() * 2 - 1) * lim; z = (this.R() * 2 - 1) * lim; } while (++n < 40 && (Math.hypot(x, z) < 16 || this.objs.some((q) => Math.hypot(wd(q.x - x), wd(q.z - z)) < 9) || this.players.some((p) => Math.hypot(wd(p.x - x), wd(p.z - z)) < 16)));
+    if (x === undefined) do { x = (this.R() * 2 - 1) * lim; z = (this.R() * 2 - 1) * lim; } while (++n < 40 && (this.objs.some((q) => Math.hypot(wd(q.x - x), wd(q.z - z)) < 9) || this.players.some((p) => Math.hypot(wd(p.x - x), wd(p.z - z)) < 16)));
     const q = { id: this.nid++, t, x: r1(wd(x)), z: r1(wd(z)), r: { mine: 5.5, lava: 4.5, tower: 8, safe: 8, turret: 15 }[t] || 2, own: -1, ttl: 1e9, cd: 2 + this.R() * 2, n: 0, ...(o.own === undefined ? {} : { own: o.own }), ...(o.ttl ? { ttl: o.ttl } : {}) };
     if (t === 'boss') q.k = o.k || ['ogre', 'gslime', 'lich'][Math.floor(this.R() * 3)]; if (t === 'mid') q.k = this.pickMob(this.minAt(q.x, q.z));
     this.objs.push(q); return q;
@@ -233,7 +234,7 @@ export class Game {
       if (this.time - m.born > 150 && !m.bundle && !P.some((p) => Math.hypot(wd(p.x - m.x), wd(p.z - m.z)) < 55)) m.dead = true; else n++;   // 오래된 무리는 안 보일 때 지금 세기로 교체
     }
     for (let lack = Math.min(160, mobTotal(this.time / 60) - n); lack > 0;) {
-      let x, z, t = 0; do { x = (this.R() * 2 - 1) * lim; z = (this.R() * 2 - 1) * lim; } while (++t < 12 && (Math.hypot(x, z) < 18 || P.some((p) => Math.hypot(wd(p.x - x), wd(p.z - z)) < 34)));
+      let x, z, t = 0; do { x = (this.R() * 2 - 1) * lim; z = (this.R() * 2 - 1) * lim; } while (++t < 12 && (P.some((p) => Math.hypot(wd(p.x - x), wd(p.z - z)) < 34)));
       if (t >= 12) return;
       const min = this.minAt(x, z), k = this.pickMob(min), c = 6 + Math.floor(this.R() * 6); lack -= c;
       for (let i = 0; i < c; i++) { const a = this.R() * TAU, r = this.R() * 6; this.addMob(this.R() < 0.75 ? k : this.pickMob(min), wd(x + Math.sin(a) * r), wd(z + Math.cos(a) * r), min); }
@@ -266,16 +267,16 @@ export class Game {
     if (p) {
       p.kills++; p.ko = this.time < p.koT ? p.ko + 1 : 1; p.koT = this.time + RULES.koWait; p.koBest = Math.max(p.koBest, p.ko);
       if (p.st.vamp > 0) this.mend(p, p.st.vamp); if (m.bundle) p.cleared++;
-      if (p.ko % RULES.koStep === 0) { this.drop({ t: 'box' }, p.x + 3, p.z); this.msg(p, `${p.ko}마리 연속 격파! 랜덤상자 획득`, 'big'); log.info('COMBAT', { event: 'ko_reward', player: p.name, ko: p.ko }); }
+      if (p.ko % RULES.koStep === 0) { this.dropBox(p, p.x + 3, p.z); this.msg(p, `${p.ko}마리 연속 격파! 랜덤상자 획득`, 'big'); log.info('COMBAT', { event: 'ko_reward', player: p.name, ko: p.ko }); }
     }
     if (p) this.gainXp(p, xp);
     this.drop({ t: 'coin', v: xp }, m.x, m.z, big ? 1 : 0);
     const lk = 1 + (p ? this.rel(p, 'luck') : 0);
-    if (m.d.boss) { this.drop({ t: 'hbox' }, m.x, m.z, 2); this.drop({ t: 'box' }, m.x, m.z, 2); for (let i = 0; i < 6; i++) this.drop({ t: 'coin', v: 10 }, m.x, m.z, 4); this.dropItem(m.x, m.z); }
-    else if (m.elite) { this.drop({ t: 'box' }, m.x, m.z, 2); this.dropPart(p, m.x, m.z); if (this.R() < 0.4) this.dropItem(m.x, m.z); }
+    if (m.d.boss) { this.dropBox(p, m.x, m.z, true); this.dropBox(p, m.x, m.z); for (let i = 0; i < 6; i++) this.drop({ t: 'coin', v: 10 }, m.x, m.z, 4); this.dropItem(m.x, m.z); }
+    else if (m.elite) { this.dropBox(p, m.x, m.z); this.dropPart(p, m.x, m.z); if (this.R() < 0.4) this.dropItem(m.x, m.z); }
     else {
       const q = this.R() / lk / RULES.farm;                                 // 일반몹: 일정 확률로 전리품 하나
-      if (q < 0.013) this.dropPart(p, m.x, m.z); else if (q < 0.019) this.drop({ t: 'box' }, m.x, m.z); else if (q < 0.026) this.dropItem(m.x, m.z);
+      if (q < 0.013) this.dropPart(p, m.x, m.z); else if (q < 0.019) this.dropBox(p, m.x, m.z); else if (q < 0.026) this.dropItem(m.x, m.z);
       else if (q < 0.031) this.drop({ t: 'heal' }, m.x, m.z); else if (q < 0.033) this.drop({ t: 'magnet' }, m.x, m.z); else if (q < 0.036) this.drop({ t: 'bomb' }, m.x, m.z);
     }
     if (m.d.split) for (let i = 0; i < 10; i++) this.addMob(m.d.split, m.x + Math.sin(i) * 3, m.z + Math.cos(i) * 3, m.min, { zone: m.zone });
@@ -283,10 +284,12 @@ export class Game {
   }
   mend(p, v) { let w = null; for (const q of p.parts.values()) if (q.hp < q.mhp && (!w || q.hp / q.mhp < w.hp / w.mhp)) w = q; if (w) w.hp = Math.min(w.mhp, w.hp + v); }
 
+  // 유저끼리 싸운 시각을 적고, 안전구역으로 이동하던 중이면 취소한다
+  pvp(...L) { for (const q of L) { q.pvpT = this.time; if (q.warp > 0) { q.warp = 0; this.msg(q, '다른 유저와 싸워 안전구역 이동이 취소되었습니다', 'bad'); log.info('WORLD', { event: 'warp_cancel', player: q.name, by: 'pvp', time: this.time }); } } }
   // 차량이 맞으면 맞은 지점에서 가장 가까운 부품이 피해를 받는다
   hitCar(p, x, z, dmg, src, o = {}) {
     if (p.state !== 'alive' || p.ultOn > 0 || p.safe) return;
-    if (src) { if (src === p || src.safe) return; dmg *= RULES.pvpMul * src.st.dmg * (src.bot ? this.D.bot : 1) * (o.ult ? RULES.ultPvp : 1) * clamp(1 - (src.n - p.n) * RULES.gapCut, RULES.gapMin, 1); src.ult = Math.min(100, src.ult + 0.4); p.last = src; p.lastT = this.time; }
+    if (src) { if (src === p || src.safe) return; this.pvp(p, src); dmg *= RULES.pvpMul * src.st.dmg * (src.bot ? this.D.bot : 1) * (o.ult ? RULES.ultPvp : 1) * clamp(1 - (src.n - p.n) * RULES.gapCut, RULES.gapMin, 1); src.ult = Math.min(100, src.ult + 0.4); p.last = src; p.lastT = this.time; }
     dmg *= Math.max(0.25, 1 - p.st.armor);
     p.hurtT = this.time; p.ult = p.ultOn > 0 ? p.ult : Math.min(100, p.ult + dmg * 0.04);
     if (p.shield > 0) { const a = Math.min(p.shield, dmg); p.shield -= a; dmg -= a; this.fx('shield', p.x, p.z, { who: p.id }); if (dmg <= 0) return; }
@@ -305,7 +308,7 @@ export class Game {
   }
   // 기지가 파괴되면 모든 재료와 아이템, 돈을 떨어뜨린다
   killCar(p, by) {
-    p.state = 'dead'; p.build = false; p.ultOn = 0; p.diedT = this.time;
+    p.state = 'dead'; p.build = false; p.warp = 0; p.ultOn = 0; p.diedT = this.time;
     let n = 0;
     for (const q of p.parts.values()) if (q.k !== 'core') { n++; this.drop({ t: 'part', k: q.k, lv: q.lv }, p.x, p.z, 4); }
     for (const [h, c] of Object.entries(p.inv)) { const [k, lv] = h.split(':'); for (let i = 0; i < c; i++) { n++; this.drop({ t: 'part', k, lv: +lv }, p.x, p.z, 4); } }
@@ -324,7 +327,7 @@ export class Game {
   crown(m) {
     let b = null; for (const p of this.players) if (p.state === 'alive' && (!b || (m.dm?.[p.id] || 0) > (m.dm?.[b.id] || 0))) b = p;
     this.king = null; this.kingN++; this.kingT = this.time + RULES.kingEvery; if (!b) return;
-    b.crowns++; b.gold += 500; b.dirty = true; for (let i = 0; i < 3; i++) this.openBox(b, 'hbox');
+    b.crowns++; b.gold += 500; b.dirty = true; for (let i = 0; i < 3; i++) this.openBox(b, this.boxType(b, true));
     this.msg(null, `${b.name}, 폐허의 왕을 쓰러뜨리고 왕관을 얻었습니다! 왕은 더 강해져 돌아옵니다`, 'big');
     log.info('WORLD', { event: 'king_down', by: b.name, cls: b.cls, crowns: b.crowns, next: this.kingT, time: this.time });
   }
@@ -342,7 +345,7 @@ export class Game {
     else if (d.t === 'magnet') { for (const q of this.drops) if (q.t === 'coin' && !q.to && Math.abs(wd(q.x - p.x)) < 60 && Math.abs(wd(q.z - p.z)) < 60) q.to = p; this.msg(p, '대형 자석! 돈을 모두 끌어옵니다', 'good'); }
     else if (d.t === 'bomb') { this.fx('meteor', p.x, p.z, { r: 22 }); this.blast(p, p.x, p.z, 22, 60 * mobHpMul(this.age(p)), { kb: 14, air: true }); this.msg(p, '폭탄! 주위를 날려 버립니다', 'good'); }
     else if (d.t === 'item') { p.items[d.k] = (p.items[d.k] || 0) + 1; p.dirty = true; this.msg(p, `+ ${ITEMS[d.k].name}`, 'good'); }
-    else if (d.t === 'box' || d.t === 'hbox') this.openBox(p, d.t);
+    else if (Object.hasOwn(BOXES, d.t)) this.openBox(p, d.t);
     this.toMe(p, { e: 'get', k: d.t });
   }
   gainXp(p, v) { if (p.state !== 'alive') return; p.xp += v; while (p.xp >= need(p.n)) { p.xp -= need(p.n); p.n++; p.ups++; this.fx('level', p.x, p.z); log.info('PICK', { event: 'level_up', player: p.name, level: p.n + 1, time: this.time }); } }
@@ -361,18 +364,20 @@ export class Game {
     const L = t === 'weapon' ? WEAPONS : UTILS, own = p ? [...p.parts.values()].map((o) => o.k).filter((k) => L.includes(k)) : []; let lv = 1 + up; if (this.R() < 0.06 + lk) lv++; if (this.R() < lk * 0.5) lv++;
     return { k: own.length && this.R() < 0.4 ? any(own) : any(L), lv: Math.min(lv, 4), n: 1 };
   }
-  rollItem() { let r = this.R() * ITEM_KEYS.reduce((a, k) => a + ITEMS[k].w, 0); for (const k of ITEM_KEYS) if ((r -= ITEMS[k].w) < 0) return k; return 'mine'; }
+  rollItem() { return ITEM_KEYS[Math.floor(this.R() * ITEM_KEYS.length)]; }
+  // 유저마다 지금까지 덜 나온 종류의 상자를 준다 → 기지 강화와 1회용이 늘 비슷한 수로 나온다
+  boxType(p, hi) { const n = p ? p.boxN : [0, 0], i = n[0] === n[1] ? (this.R() < 0.5 ? 0 : 1) : n[0] < n[1] ? 0 : 1; n[i]++; return (hi ? ['hbox', 'hibox'] : ['box', 'ibox'])[i]; }
+  dropBox(p, x, z, hi) { this.drop({ t: this.boxType(p, hi) }, x, z, 2); }
   dropPart(p, x, z) { const q = this.rollPart(p); for (let i = 0; i < q.n; i++) this.drop({ t: 'part', k: q.k, lv: q.lv }, x, z, 1.5); }
   dropItem(x, z) { this.drop({ t: 'item', k: this.rollItem() }, x, z, 1.5); }
   // 랜덤상자: 줍는 즉시 열리고 결과만 화면에 알린다
   openBox(p, t) {
-    const hi = t === 'hbox', L = [];
-    for (let i = 0; i < (hi ? 3 : 1); i++) {
-      const q = this.R();
-      if (q < 0.55) { const o = this.rollPart(p, hi && i === 0 ? 'weapon' : null, hi ? 1 : 0); this.give(p, o.k, o.lv, o.n); L.push({ t: 'part', ...o }); }
-      else if (q < 0.75) { const k = this.rollItem(), n = hi ? 2 : 1; p.items[k] = (p.items[k] || 0) + n; L.push({ t: 'item', k, n }); }
-      else if (q < 0.94) { const v = Math.round((30 + this.R() * 50) * (1 + this.age(p) * 0.15) * (hi ? 1.6 : 1)); p.gold += v; L.push({ t: 'gold', n: v }); }
-      else { const v = Math.ceil(need(p.n) * 0.3); L.push({ t: 'xp', n: v }); this.gainXp(p, v); }
+    const hi = BOXES[t].hi, n = hi ? 3 : 1, L = [];
+    if (t === 'box' || t === 'hbox') {                                   // 기지 강화: 차체(블록·바퀴), 무기, 유틸이 같은 확률. 고급은 하나씩 모두
+      const K = ['body', 'weapon', 'util'], a = Math.floor(this.R() * 3);
+      for (let i = 0; i < n; i++) { const c = K[(a + i) % 3], o = this.rollPart(p, c === 'body' ? (this.R() < 0.25 ? 'lift' : 'block') : c, hi ? 1 : 0); this.give(p, o.k, o.lv, o.n); L.push({ t: 'part', ...o }); }
+    } else {                                                             // 1회용: 모든 아이템이 같은 확률. 고급은 서로 다른 3개
+      const K = [...ITEM_KEYS]; for (let i = 0; i < n; i++) { const k = K.splice(Math.floor(this.R() * K.length), 1)[0]; p.items[k] = (p.items[k] || 0) + 1; L.push({ t: 'item', k, n: 1 }); }
     }
     p.dirty = true; this.toMe(p, { e: 'loot', box: t, L }); log.info('PICK', { event: 'box', player: p.name, box: t, got: L.map((o) => `${o.k || o.t}${o.lv ? `:${o.lv}` : ''}x${o.n}`).join(','), time: this.time });
   }
@@ -402,29 +407,33 @@ export class Game {
     return ok;
   }
   fireOne(p, q, ex) {
-    const d = PARTS[q.k], st = p.st, ev = q.evo ? 1.5 : 1, np = st.proj, dmg = d.dmg * lvMul(q.lv) * ev * (ex ? 0.7 : 1) * (['flame', 'saw', 'frost', 'shotgun', 'poison', 'gravity', 'orbit'].includes(q.k) ? 1 + np * 0.25 : 1), ar = st.area * (q.evo ? 1.2 : 1), [x, z] = this.world(p, q.x, q.z), y = q.y + 1.2;
-    const short = ['saw', 'frost', 'flame', 'orbit'].includes(q.k), range = d.range * (short ? ar * (0.6 + 0.4 * st.range) : st.range);
+    const d = PARTS[q.k], st = p.st, ev = q.evo ? 1.5 : 1, np = st.proj, dmg = d.dmg * lvMul(q.lv) * ev * (ex ? 0.7 : 1) * (d.mel || q.k === 'poison' || q.k === 'gravity' ? 1 + np * 0.25 : 1), ar = st.area * (q.evo ? 1.2 : 1), [x, z] = this.world(p, q.x, q.z), y = q.y + 1.2;
+    const range = d.range * (d.mel ? ar * (0.6 + 0.4 * st.range) : st.range);
     const F = this.focusOf(p), only = F || undefined, foes = F ? [F] : this.players, near = (a, b, r) => { const L = [...this.near(a, b, r)]; return F ? L.filter((e) => e[0] === F) : L; };
-    if (q.k === 'saw') {
-      let hit = false;
-      for (const [m] of [...near(x, z, range)]) { const a = Math.atan2(wd(m.x - p.x), wd(m.z - p.z)); this.hitMob(m, dmg, p, { kb: 2.5, dx: Math.sin(a), dz: Math.cos(a) }); hit = true; }
-      for (const o of foes) if (o !== p && o.parts && o.state === 'alive' && !o.safe && this.edge(o, x, z) < range) { this.hitCar(o, x, z, dmg, p); hit = true; }
-      if (hit) this.fx('spark', x, z, { y });
+    if (q.k === 'saw' || q.k === 'drill') {                           // 드릴은 가장 가까운 하나만, 톱날은 닿은 모두
+      let hit = false, one = q.k === 'drill', L0 = [...near(x, z, range)]; if (one) L0 = L0.sort((a, b) => a[1] - b[1]).slice(0, 1);
+      for (const [m] of L0) { const a = Math.atan2(wd(m.x - p.x), wd(m.z - p.z)); this.hitMob(m, dmg, p, { kb: 2.5, dx: Math.sin(a), dz: Math.cos(a) }); hit = true; }
+      for (const o of foes) if (o !== p && o.parts && o.state === 'alive' && !o.safe && this.edge(o, x, z) < range) { this.hitCar(o, x, z, dmg, p); hit = true; if (one) { L0 = [[o]]; break; } }
+      if (hit && one) { const m = L0[0][0]; this.fx('shot', x, z, { k: 'drill', y: r1(y), tx: r1(m.x), tz: r1(m.z), who: p.id, i: key(q.x, q.y, q.z), v: q.evo ? 1 : 0 }); } else if (hit) this.fx('spark', x, z, { y });
       return true;
     }
     let t = F ? ((F.parts ? this.edge(F, x, z) : Math.hypot(wd(F.x - x), wd(F.z - z)) - F.r) < range ? F : null) : this.target(p, x, z, range); if (!t) return false;
     if (ex && !t.parts) { const L0 = [...near(x, z, range)]; if (L0.length > 1) t = L0[Math.floor(this.R() * L0.length)][0]; }
-    const line = q.k === 'ballista' || q.k === 'rail' || q.k === 'laser', fan = ex && line ? (ex % 2 ? 1 : -1) * Math.ceil(ex / 2) * 0.16 : 0, D0 = Math.hypot(wd(t.x - x), wd(t.z - z)), A0 = Math.atan2(wd(t.x - x), wd(t.z - z)) + fan, dx = Math.sin(A0) * D0, dz = Math.cos(A0) * D0, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, o = { dx: ux, dz: uz, x, z }; q.aim = Math.atan2(ux, uz);
+    const line = q.k === 'ballista' || q.k === 'rail' || q.k === 'laser' || q.k === 'lance', fan = ex && line ? (ex % 2 ? 1 : -1) * Math.ceil(ex / 2) * 0.16 : 0, D0 = Math.hypot(wd(t.x - x), wd(t.z - z)), A0 = Math.atan2(wd(t.x - x), wd(t.z - z)) + fan, dx = Math.sin(A0) * D0, dz = Math.cos(A0) * D0, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, o = { dx: ux, dz: uz, x, z }; q.aim = Math.atan2(ux, uz);
     const shot = (k, tx, tz, e = {}) => this.fx('shot', x, z, { k, y: r1(y), tx: r1(tx), tz: r1(tz), who: p.id, i: key(q.x, q.y, q.z), v: q.evo ? 1 : 0, ...e });
     if (q.k === 'mg') { shot('mg', t.x, t.z); this.after(L / 60, () => this.strike(p, t, dmg, { ...o, kb: 1.5 })); }
     else if (q.k === 'cannon' || q.k === 'mortar') { const f = q.k === 'mortar' ? 0.7 + L / 32 : L / 26, tx = t.x + (t.vx || 0) * f, tz = t.z + (t.vz || 0) * f; shot('cannon', tx, tz, { t: r2(f) }); this.after(f, () => { this.fx('boom', tx, tz, { r: r1(d.r * ar) }); this.blast(p, tx, tz, d.r * ar, dmg, { only, kb: 9, air: true }); }); }
     else if (line) {
-      const E = range, big = q.k === 'rail' ? 0.6 : 0, V = q.k === 'ballista' ? 55 : 400; shot(q.k, x + ux * E, z + uz * E);
+      const E = range, big = q.k === 'rail' || q.k === 'lance' ? 0.6 : 0, V = q.k === 'ballista' ? 55 : 400; shot(q.k, x + ux * E, z + uz * E);
       for (const [m] of [...near(x + ux * E / 2, z + uz * E / 2, E / 2)]) { const a = wd(m.x - x), b = wd(m.z - z), f = a * ux + b * uz, s = Math.abs(a * uz - b * ux); if (f > 0 && f < E && s < m.r + (0.55 + big) * ar) this.after(f / V, () => this.hitMob(m, dmg, p, { ...o, kb: q.k === 'laser' ? 0.3 : 6 })); }
       if (t.parts) this.after(L / V, () => this.hitCar(t, x, z, dmg, p));
-    } else if (q.k === 'flame' || q.k === 'shotgun') {
-      const gun = q.k === 'shotgun'; shot(q.k, x + ux * range, z + uz * range, { r: r1(range) });
-      for (const [m, e] of [...near(x, z, range)]) if (e < 1 || Math.abs(wrap(Math.atan2(wd(m.x - x), wd(m.z - z)) - q.aim)) < 0.5) this.hitMob(m, dmg * (gun && e > range / 2 ? 0.7 : 1), p, { ...o, kb: gun ? 9 : 0.8 });
+    } else if (q.k === 'mace') {
+      const tx = t.x, tz = t.z, r = d.r * ar; shot('mace', tx, tz); this.after(0.12, () => { this.fx('quake', tx, tz, { r: r1(r) }); this.blast(p, tx, tz, r, dmg, { only, kb: 8, air: true }); });
+    } else if (q.k === 'fist') {
+      shot('fist', t.x, t.z); this.strike(p, t, dmg, { ...o, kb: 20, air: true }); if (t.parts && !t.safe) { const w = 11 * clamp(Math.sqrt(20 / t.st.mass), 0.35, 1); t.vx += ux * w; t.vz += uz * w; }
+    } else if (q.k === 'flame' || q.k === 'shotgun' || q.k === 'blade') {
+      const gun = q.k === 'shotgun', half = q.k === 'blade' ? 1.3 : 0.5; shot(q.k, x + ux * range, z + uz * range, { r: r1(range) });
+      for (const [m, e] of [...near(x, z, range)]) if (e < 1 || Math.abs(wrap(Math.atan2(wd(m.x - x), wd(m.z - z)) - q.aim)) < half) this.hitMob(m, dmg * (gun && e > range / 2 ? 0.7 : 1), p, { ...o, kb: gun ? 9 : q.k === 'blade' ? 5 : 0.8 });
       if (t.parts) this.hitCar(t, x, z, dmg, p);
     } else if (q.k === 'tesla') {
       const pts = [], seen = new Set(); let c = t, cx = x, cz = z;
@@ -479,6 +488,7 @@ export class Game {
     const st = p.st;
     if (p.bot) think(this, p, dt);
     if (p.foot) return this.stepFoot(p, dt);
+    if (p.warp > 0 && (p.warp -= dt) <= 0) return this.enterLounge(p);
     p.boost -= dt; p.boostCd -= dt;
     if (this.time - p.hurtT > RULES.regenWait) { for (const q of p.parts.values()) if (q.hp < q.mhp) q.hp = Math.min(q.mhp, q.hp + q.mhp * RULES.regen * dt); p.shield = Math.min(st.shield, p.shield + st.shield * 0.25 * dt); }
     { const c = this.core(p); if (c.hp < c.mhp && this.time - (c.hitT ?? -99) > RULES.coreWait) c.hp = Math.min(c.mhp, c.hp + c.mhp * RULES.coreRegen * dt); }     // 코어는 직접 맞지 않으면 서서히 회복
@@ -486,7 +496,7 @@ export class Game {
     if (st.lay && !p.zone && (p.layT -= dt * st.lay) <= 0) { p.layT = 9; if (this.objs.reduce((a, o) => a + (o.t === 'mine' && o.own === p.id ? 1 : 0), 0) < 8) this.addObj('mine', { x: p.x - Math.sin(p.a) * (p.rad + 2.5), z: p.z - Math.cos(p.a) * (p.rad + 2.5), own: p.id, ttl: 60 }); }
     if (st.repair) this.mend(p, st.repair * dt);
     // 이동: 몸을 돌리지 않고 앞뒤좌우 어디로든 바로 움직인다. 앞면은 보는 방향(inp.a)을, 없으면 가는 방향을 향한다
-    const { mx, mz } = p.inp, mag = p.build ? 0 : Math.min(1, Math.hypot(mx, mz)), dash = p.boost > 0 && p.dash, top = st.top * (dash ? 1.9 + st.boost : 1);
+    const { mx, mz } = p.inp, mag = p.build || p.warp > 0 ? 0 : Math.min(1, Math.hypot(mx, mz)), dash = p.boost > 0 && p.dash, top = st.top * (dash ? 1.9 + st.boost : 1);
     const face = p.build ? p.a : p.inp.a ?? (mag > 0.1 ? Math.atan2(mx, mz) : p.a); p.a = wrap(p.a + clamp(wrap(face - p.a), -st.turn * dt, st.turn * dt));
     const wx = dash ? p.dash[0] * top : mag > 0.1 ? mx * top : 0, wz = dash ? p.dash[1] * top : mag > 0.1 ? mz * top : 0, ax = wx - p.vx, az = wz - p.vz, need1 = Math.hypot(ax, az), can = (dash ? 95 : 62) * clamp(Math.sqrt(20 / st.mass), 0.4, 1.2) * st.acc * dt, u = need1 > can ? can / need1 : 1;
     p.vx += ax * u; p.vz += az * u; p.f = Math.hypot(p.vx, p.vz);
@@ -506,6 +516,7 @@ export class Game {
     }
     if (p.ultOn > 0) this.stepUlt(p, dt);
     if (p.safe) { if (p.build || st.mass) for (const q of p.parts.values()) q.hp = Math.min(q.mhp, q.hp + q.mhp * 0.05 * dt); return; }   // 간이 안전구역 안에서는 서로 공격하지 못한다
+    if (p.warp > 0) return;                                            // 이동하는 3초 동안은 멈춰 서서 쏘지 않는다
     for (const q of p.guns) { if ((q.cd -= dt * st.rate * q.rate) > 0) continue; q.cd = this.fire(p, q) ? PARTS[q.k].cd : 0.12; if (p.state !== 'alive') return; }
   }
   // 안전구역: 아바타로 걷고 뛴다. 기지는 정비대에서 저절로 수리된다
@@ -618,14 +629,14 @@ export class Game {
     const s = { t: 'snap', time: r2(this.time), cam: v.id, kt: r1(this.kingT), P: [], M: [], D: [], B: [], ev: [] };
     for (const p of this.players) {
       const near = p.state === 'alive' && p.zone === v.zone && true, c = this.core(p);
-      s.P.push([p.id, r2(p.x), r2(p.z), r2(p.a), p.state === 'alive' ? 1 : 0, r2(Math.max(0, c.hp / c.mhp)), p.power, p.zone, (p.boost > 0 ? 1 : 0) | (p.ultOn > 0 ? 2 : 0) | (p.shield > 1 ? 4 : 0) | (p.build ? 8 : 0) | (p.foot ? 32 : 0) | (p.safe ? 64 : 0), r1(p.foot ? p.jy : p.f || 0), p.ver, p.kills, p.n + 1, near ? this.lowParts(p) : 0, near ? r2(this.wreck(p)) : 0]);
+      s.P.push([p.id, r2(p.x), r2(p.z), r2(p.a), p.state === 'alive' ? 1 : 0, r2(Math.max(0, c.hp / c.mhp)), p.power, p.zone, (p.boost > 0 ? 1 : 0) | (p.ultOn > 0 ? 2 : 0) | (p.shield > 1 ? 4 : 0) | (p.build ? 8 : 0) | (p.foot ? 32 : 0) | (p.safe ? 64 : 0) | (p.warp > 0 ? 128 : 0), r1(p.foot ? p.jy : p.f || 0), p.ver, p.kills, p.n + 1, near ? this.lowParts(p) : 0, near ? r2(this.wreck(p)) : 0]);
       if (near && me.seen[p.id] !== p.ver) { me.seen[p.id] = p.ver; s.B.push([p.id, p.ver, [...p.parts.values()].map((q) => [q.x, q.y, q.z, PART_KEYS.indexOf(q.k), q.lv, q.evo ? 1 : 0]), p.parts.body]); }
     }
     for (const m of this.mobs) if (m.zone === v.zone && inR(m, 56)) s.M.push([m.id, MOB_KEYS.indexOf(m.k), r1(m.x), r1(m.z), r2(m.hp / m.mhp), (m.elite ? 1 : 0) | (m.slow > 0 ? 2 : 0) | (m.stun > 0 ? 4 : 0), r2(m.air)]);
     for (const d of this.drops) if (inR(d, 60)) s.D.push([d.id, PICKUPS.indexOf(d.t), r1(d.x), r1(d.z), d.t === 'part' ? PART_KEYS.indexOf(d.k) : d.t === 'item' ? ITEM_KEYS.indexOf(d.k) : d.v > 3 ? 1 : 0, d.own === id && this.time < d.lock ? 1 : 0]);
     s.O = v.zone ? [] : this.objs.filter((o) => inR(o, 58)).map((o) => [o.id, OBJS.indexOf(o.t), o.x, o.z, o.r, o.own, o.k ? MOB_KEYS.indexOf(o.k) : -1, o.ttl < 1e6 ? Math.ceil(o.ttl) : 0]);
     let n = 0; for (const e of this.events) if (e.to === undefined ? (!e.zone && e.zone !== 0 ? true : e.zone === v.zone) && inR(e, 60) && (e.e !== 'hit' || n++ < 50) : e.to === id || e.to < 0) s.ev.push(e);
-    const fo = this.focusOf(me); s.my = { tg: fo ? [fo.parts ? 1 : 0, fo.id] : 0, wr: r2(this.wreck(me)), life: r1(this.age(me) * 60), cr: Math.round(this.core(me).hp), cm: Math.round(this.core(me).mhp), sh: Math.round(me.shield), sm: Math.round(me.st.shield), xp: r2(me.xp / need(me.n)), gold: Math.floor(me.gold), lt: Math.ceil(me.loungeT), safe: me.safe, ult: Math.floor(me.ult), bc: r1(Math.max(0, me.boostCd)), hits: this.time < me.hitsT ? me.hits : 0, ko: this.time < me.koT ? me.ko : 0, hp: [...me.parts.values()].map((q) => Math.round((q.hp / q.mhp) * 100)) };
+    const fo = this.focusOf(me); s.my = { tg: fo ? [fo.parts ? 1 : 0, fo.id] : 0, wr: r2(this.wreck(me)), life: r1(this.age(me) * 60), cr: Math.round(this.core(me).hp), cm: Math.round(this.core(me).mhp), sh: Math.round(me.shield), sm: Math.round(me.st.shield), xp: r2(me.xp / need(me.n)), gold: Math.floor(me.gold), lt: Math.ceil(me.loungeT), wp: r1(me.warp), cw: r1(Math.max(0, RULES.calm - (this.time - me.pvpT))), safe: me.safe, ult: Math.floor(me.ult), bc: r1(Math.max(0, me.boostCd)), hits: this.time < me.hitsT ? me.hits : 0, ko: this.time < me.koT ? me.ko : 0, hp: [...me.parts.values()].map((q) => Math.round((q.hp / q.mhp) * 100)) };
     if (this.king && !this.king.dead) s.king = [r1(this.king.x), r1(this.king.z), r2(this.king.hp / this.king.mhp)];
     if ((full || this.tick % 15 < 2) && !v.zone) {                      // 먼 곳은 가끔만 보낸다: K = 모든 맵 요소(초당 2번), F = 먼 몬스터(종류, x, z 를 이어 붙인 목록)
       s.K = this.objs.map((o) => [o.id, OBJS.indexOf(o.t), o.x, o.z, o.r, o.own]);
@@ -645,9 +656,17 @@ export class Game {
 
 const take = (g, p, k, lv) => { const h = `${k}:${lv}`; if ((p.inv[h] || 0) > 0) { g.stockUp(p, k, lv, -1); return true; } const c = Object.hasOwn(PARTS, k) && lv === 1 && PARTS[k].cost; if (c && p.gold >= c) { p.gold -= c; return true; } return false; };
 const COMMANDS = {
-  boost(g, p) { if (p.foot) { if (p.jy > 0) return false; p.jv = 9.5; return true; } if (p.boostCd > 0 || p.build) return false; { const m = Math.hypot(p.inp.mx, p.inp.mz); p.dash = m > 0.1 ? [p.inp.mx / m, p.inp.mz / m] : [Math.sin(p.a), Math.cos(p.a)]; } p.boost = 0.7; p.boostCd = 5 * Math.max(0.35, 1 - p.st.boost); g.fx('boost', p.x, p.z, { who: p.id }); },
-  ult(g, p) { if (p.ult < 100 || p.ultOn > 0 || p.build || p.safe) return false; p.ult = 0; p.ultOn = RULES.ultTime; p.ultN = 0; g.msg(p, `${CLASSES[p.cls].ult}!`, 'big'); g.fx('level', p.x, p.z); log.info('COMBAT', { event: 'ultimate', player: p.name, time: g.time, power: p.power }); },
+  boost(g, p) { if (p.foot) { if (p.jy > 0) return false; p.jv = 9.5; return true; } if (p.boostCd > 0 || p.build || p.warp > 0) return false; { const m = Math.hypot(p.inp.mx, p.inp.mz); p.dash = m > 0.1 ? [p.inp.mx / m, p.inp.mz / m] : [Math.sin(p.a), Math.cos(p.a)]; } p.boost = 0.7; p.boostCd = 5 * Math.max(0.35, 1 - p.st.boost); g.fx('boost', p.x, p.z, { who: p.id }); },
+  ult(g, p) { if (p.ult < 100 || p.ultOn > 0 || p.build || p.safe || p.warp > 0) return false; p.ult = 0; p.ultOn = RULES.ultTime; p.ultN = 0; g.msg(p, `${CLASSES[p.cls].ult}!`, 'big'); g.fx('level', p.x, p.z); log.info('COMBAT', { event: 'ultimate', player: p.name, time: g.time, power: p.power }); },
   use: (g, p) => g.use(p),
+  // 안전구역으로 이동(T). 다른 유저와 calm초 동안 싸우지 않았을 때만, warpT초 뒤에 옮겨진다. 안에서 누르면 떠났던 자리로 나온다
+  warp(g, p) {
+    if (p.foot) return g.leaveLounge(p);
+    if (p.warp > 0) { p.warp = 0; g.msg(p, '안전구역 이동을 취소했습니다', 'info'); return true; }
+    if (p.ultOn > 0) return '필살기를 쓰는 동안에는 이동할 수 없습니다';
+    const w = RULES.calm - (g.time - p.pvpT); if (w > 0) return `다른 유저와 싸운 직후에는 이동할 수 없습니다. ${Math.ceil(w)}초 뒤에 다시 누르세요`;
+    p.warp = RULES.warpT; p.boost = 0; g.fx('warp', p.x, p.z, { who: p.id }); log.info('WORLD', { event: 'warp_start', player: p.name, wait: RULES.warpT, time: g.time }); return true;
+  },
   // 클릭한 몬스터나 기지를 공격 대상으로 지정. 빈 곳을 클릭하면 풀린다
   target(g, p, m) {
     if (p.zone) return false; const id = Number(m.id), t = m.k === 'mob' ? g.mobs.find((q) => q.id === id && !q.dead) : m.k === 'car' && Number.isInteger(id) && id !== p.id ? g.players[id] : null; p.focus = t || null; const ok = g.focusOf(p);

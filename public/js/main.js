@@ -1,10 +1,10 @@
-// VERSION: v7.0.0 — 2026-12-28 — 커서로 시점 조정, 클릭한 대상만 공격
+// VERSION: v7.1.0 — 2026-12-28 — 안전구역 이동 키(T), 커서는 회전만, 높이와 거리는 스크롤
 import { View } from './render.js';
 import { thumbs } from './models.js';
 import { UI, $, esc } from './ui.js';
 import { LocalConn, WsConn, hasServer } from './net.js';
 import * as audio from './audio.js';
-import { CLASSES, CLASS_KEYS, PARTS, PART_KEYS, ITEM_KEYS, SAFE, RULES, VERSION, fmtTime } from '../shared/data.js';
+import { BOXES, CLASSES, CLASS_KEYS, PARTS, PART_KEYS, ITEM_KEYS, SAFE, RULES, VERSION, fmtTime } from '../shared/data.js';
 import { log, setLogLevel } from '../shared/log.js';
 
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 불가 */ } } };
@@ -15,7 +15,7 @@ const keys = new Set(), stick = { id: null, x: 0, y: 0, mx: 0, my: 0 };
 const cmd = (m) => conn?.send({ ...m, t: 'cmd' });
 const ui = new UI(cmd);
 
-try { view = new View($('game'), $('over'), touch); ui.th = thumbs(PART_KEYS, [...ITEM_KEYS, 'box', 'hbox', 'coin']); } catch (e) { log.error('RENDER', { event: 'webgl_failed', error: e.message, next: '브라우저의 하드웨어 가속(WebGL)을 켜세요' }); $('err').textContent = '3D 화면을 열지 못했습니다. 브라우저에서 하드웨어 가속(WebGL)을 켠 뒤 새로고침해 주세요.'; $('solo').disabled = true; throw e; }
+try { view = new View($('game'), $('over'), touch); ui.th = thumbs(PART_KEYS, [...ITEM_KEYS, ...Object.keys(BOXES), 'coin']); } catch (e) { log.error('RENDER', { event: 'webgl_failed', error: e.message, next: '브라우저의 하드웨어 가속(WebGL)을 켜세요' }); $('err').textContent = '3D 화면을 열지 못했습니다. 브라우저에서 하드웨어 가속(WebGL)을 켠 뒤 새로고침해 주세요.'; $('solo').disabled = true; throw e; }
 
 // ── 시작 화면
 function drawClasses() {
@@ -26,7 +26,7 @@ $('nick').value = store.get('nick') || ''; $('nick').oninput = () => store.set('
 const nick = () => $('nick').value.trim() || '모험가';
 function show(m) { mode = m; $('title').hidden = m !== 'title'; $('lobby').hidden = m !== 'lobby'; $('hud').hidden = m !== 'game'; if (m !== 'game') { $('build').hidden = true; $('shop').hidden = true; B = null; view.build = null; } }
 function drop() { conn?.close(); conn = null; snap = null; ended = false; menu = false; ui.reset(); view.reset(); $('modal').hidden = true; }
-function demo() { drop(); show('title'); audio.setMode('calm'); conn = new LocalConn(onMsg, { name: 'A', cls: CLASS_KEYS[(Math.random() * 3) | 0], difficulty: 'easy', allBots: true }); for (let i = 0; i < 1500; i++) { conn.game.step(); conn.game.flushEvents(); } view.zoom = 1.5; view.pitch = 0.45; }
+function demo() { drop(); show('title'); audio.setMode('calm'); conn = new LocalConn(onMsg, { name: 'A', cls: CLASS_KEYS[(Math.random() * 3) | 0], difficulty: 'easy', allBots: true }); for (let i = 0; i < 1500; i++) { conn.game.step(); conn.game.flushEvents(); } view.zoom = 1.5; }
 function solo() { drop(); ui.solo = true; show('game'); audio.unlock(); audio.setMode('fight'); view.zoom = 1; view.behind = true; conn = new LocalConn(onMsg, { name: nick(), cls, difficulty: $('diff').value }); }
 $('solo').onclick = solo;
 function online(first) {
@@ -56,12 +56,13 @@ function modal(html) { $('modal').firstElementChild.innerHTML = html; $('modal')
 function help() {
   modal(`<h2>조작법과 규칙</h2><table>
 <tr><th>운전</th><td>${touch ? '화면 왼쪽을 누른 채 밀기' : 'WASD 또는 방향키'}. 몸을 돌리지 않고 앞뒤좌우 어디로든 바로 움직입니다. 기지 앞면은 보는 방향을 향합니다</td></tr>
-<tr><th>시점</th><td>${touch ? '화면 오른쪽을 끌면 돌아가고, 두 손가락으로 벌리면 가까워집니다' : '커서를 움직이면 상하좌우로 돌아갑니다. 커서를 화면 양옆 끝에 두면 계속 돕니다. Q·E로도 돌리고 휠로 가까이, 멀리 봅니다'}.</td></tr>
+<tr><th>시점</th><td>${touch ? '화면 오른쪽을 좌우로 끌면 돌아가고, 두 손가락으로 거리와 높이를 조절합니다' : '커서를 좌우로 움직이면 돌아갑니다. 커서를 화면 양옆 끝에 두면 계속 돕니다. Q·E로도 돌립니다. 스크롤로 거리와 높이를 조절합니다'}.</td></tr>
 <tr><th>공격</th><td>무기는 스스로 쏩니다. 몬스터나 상대 기지를 ${touch ? '누르면' : '클릭하면'} 그 대상만 공격하고, 빈 땅을 ${touch ? '누르면' : '클릭하면'} 풀립니다. 대상이 쓰러지거나 멀어져도 풀립니다. 기지 무게가 ${RULES.ramMass} 이상이면 들이받아도 피해를 줍니다. 가벼우면 밀어내기만 합니다. 몬스터는 쫓아오지 않고 자기 자리에서 가까이 온 상대만 공격합니다. 잡으면 돈과 경험치를 얻고, 가끔 전리품이 나옵니다.</td></tr>
 <tr><th>돌진, 필살기</th><td>${touch ? '오른쪽 아래 버튼' : 'Space, R'}. 돌진은 움직이는 방향으로 튀어 나갑니다. 필살기는 적을 때리거나 맞으면 차고, 3초간 무적입니다.</td></tr>
 <tr><th>레벨</th><td>레벨이 오르면 강화가 하나씩 저절로 적용되고 본체가 넓어집니다. 늘어나는 칸은 6, 5, 4, 3, 2칸으로 줄다가 이후 1칸씩입니다. 이동 속도와 사거리는 레벨 1에서 가장 좋고 레벨이 오를수록 줄어듭니다. 부품은 전리품, 랜덤상자, 상점에서 얻고 같은 등급의 같은 무기·유틸 2개는 합성됩니다.</td></tr>
-<tr><th>꾸러미${touch ? '' : ' (F)'}</th><td>맵에 놓인 중간몹·보스 꾸러미를 풀면 몬스터가 나옵니다. 잡으면 랜덤상자를 줍니다.</td></tr>
-<tr><th>안전구역${touch ? '' : ' (F)'}</th><td>맵 중앙 포탈로 들어가 아바타로 걸어 다니며 상점을 이용합니다. 한 번에 ${RULES.loungeT / 60}분까지 머물 수 있습니다. 싸우는 중에도 언제든 들어갈 수 있습니다.</td></tr>
+<tr><th>꾸러미${touch ? '' : ' (F)'}</th><td>맵에 놓인 중간몹·보스 꾸러미를 풀면 몬스터가 나옵니다. 잡으면 랜덤상자를 줍니다. 상자는 부품이 나오는 기지 강화 상자와 아이템이 나오는 1회용 상자가 번갈아 나옵니다.</td></tr>
+<tr><th>근거리 무기</th><td>${PART_KEYS.filter((k) => PARTS[k].mel).map((k) => PARTS[k].name).join(', ')}. 가까이 붙어야 하는 대신 원거리 무기보다 훨씬 튼튼하고 강합니다.</td></tr>
+<tr><th>안전구역${touch ? '' : ' (T)'}</th><td>${touch ? '안전구역 버튼을' : 'T를'} 누르면 ${RULES.warpT}초 뒤에 이동합니다. 다른 유저를 공격하거나 공격받은 뒤 ${RULES.calm}초가 지나야 하고, 이동하는 중에 싸움이 나면 취소됩니다. 몬스터와 싸우는 것은 괜찮습니다. 안에서는 아바타로 걸어 다니며 상점을 이용하고, 다시 누르면 떠났던 자리로 돌아갑니다. 한 번에 ${RULES.loungeT / 60}분까지 머물 수 있습니다.</td></tr>
 <tr><th>함정</th><td>지뢰, 용암, 감전탑은 범위 피해를 줍니다. 몬스터를 끌어들여 맞힐 수도 있습니다.</td></tr>
 <tr><th>아이템${touch ? '' : ' (1~6)'}</th><td>한 번 쓰면 사라집니다. 간이 안전구역 안에서는 공격받지 않습니다.</td></tr>
 <tr><th>조립${touch ? '' : ' (B)'}</th><td>싸우는 중에도 어디서나 할 수 있습니다. ${ui.solo ? '조립하는 동안 게임이 멈춥니다.' : '조립하는 동안에도 공격받습니다.'} 부품을 고르고 차의 원하는 면을 누르면 붙습니다. 바퀴는 누른 칸 아래에 붙습니다. 본체와 바퀴는 부서지지 않고, 코어는 본체 크기의 정육면체 안에 둡니다. 코어와 연결이 끊긴 부분은 무너져 떨어집니다. 빨갛게 깜박이는 부품은 곧 부서집니다. 코어는 ${RULES.coreWait}초 동안 맞지 않으면 서서히 회복합니다. 떨어진 부품은 나는 ${RULES.dropLock}초 뒤, 상대는 바로 주울 수 있습니다.</td></tr>
@@ -95,7 +96,7 @@ function buildTap(x, y, rm) {
   if (rm || B.tool === 'remove') { if (h.on.k === 'body') return; audio.sfx('build'); return cmd({ c: 'remove', x: h.on.x, y: h.on.y, z: h.on.z }); }
   const s = B.sel, fuse = h.on.k === s.k && h.on.lv === s.lv && ['weapon', 'util'].includes(PARTS[s.k].type) && s.lv < RULES.maxLv, [a, b, c] = fuse ? [h.on.x, h.on.y, h.on.z] : view.target(h, s.k); cmd({ c: 'place', k: s.k, lv: s.lv, x: a, y: b, z: c });
 }
-$('qbuild').onclick = openBuild; $('qult').onclick = () => cmd({ c: 'ult' }); $('qboost').onclick = () => cmd({ c: 'boost' }); $('gate').onclick = () => cmd({ c: 'use' });
+$('qbuild').onclick = openBuild; $('qult').onclick = () => cmd({ c: 'ult' }); $('qboost').onclick = () => cmd({ c: 'boost' }); $('gate').onclick = () => cmd({ c: snap?.my.wp > 0 ? 'warp' : 'use' }); $('qwarp').onclick = () => cmd({ c: 'warp' });
 
 // ── 입력
 const ptr = new Map(), cv = $('game'); cv.oncontextmenu = (e) => e.preventDefault();
@@ -107,18 +108,18 @@ cv.onpointermove = (e) => {
   if (!q.moved) return; const o = view.orbit;
   if (B && ptr.size === 2) { const p = [...ptr.entries()].find(([i]) => i !== e.pointerId)[1], d0 = Math.hypot(q.x - p.x, q.y - p.y), d1 = Math.hypot(e.clientX - p.x, e.clientY - p.y); o.d = Math.max(6, Math.min(30, o.d * (d0 / Math.max(1, d1)))); }
   else if (B) { o.yaw -= dx * 0.008; o.pitch = Math.max(-0.8, Math.min(1.45, o.pitch + dy * 0.007)); } else if ([...ptr.keys()].filter((i) => i !== stick.id).length === 2) { const p = [...ptr.entries()].find(([i]) => i !== e.pointerId && i !== stick.id)[1]; zoomBy(Math.hypot(q.x - p.x, q.y - p.y) / Math.max(1, Math.hypot(e.clientX - p.x, e.clientY - p.y))); }
-  else { view.yaw -= dx * 0.006; view.pitch = Math.max(-0.12, Math.min(1.4, view.pitch + dy * 0.005)); view.dragT = performance.now(); }
+  else { view.yaw -= dx * 0.006; view.dragT = performance.now(); }
   q.x = e.clientX; q.y = e.clientY;
 };
 cv.onpointerup = cv.onpointercancel = (e) => { const q = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (e.pointerId === stick.id) { stick.id = null; stick.mx = stick.my = 0; $('stick').hidden = true; } if (q && !q.moved && B && e.type === 'pointerup') buildTap(e.clientX, e.clientY, q.b === 2); else if (q && !B && mode === 'game' && e.type === 'pointerup' && q.b === 0 && (!q.moved || q.t === 'mouse')) aim(e.clientX, e.clientY, q.t !== 'mouse'); };
 cv.onwheel = (e) => { e.preventDefault(); const k = e.deltaY > 0 ? 1.1 : 0.91; if (B) view.orbit.d = Math.max(6, Math.min(30, view.orbit.d * k)); else if (mode === 'game') zoomBy(k); };
 // 클릭한 몬스터나 상대 기지만 공격. 빈 곳이면 풀린다
 function aim(x, y, finger) { const h = view.pick(x, y, finger ? 26 : 16); if (h) { cmd({ c: 'target', k: h[0], id: h[1] }); audio.sfx('ui'); } else if (snap?.my.tg) cmd({ c: 'target', k: 'none' }); }
-// 커서로 시점 조정: 움직인 만큼 돌고, 양옆 끝에 두면 계속 돈다. 버튼 위에서는 멈춘다
+// 커서로 시점 회전: 좌우로 움직인 만큼 돌고(높이는 스크롤), 양옆 끝에 두면 계속 돈다. 버튼 위에서는 멈춘다
 let mx0 = null, edge = 0; const looking = () => mode === 'game' && !B && !menu && !ended && $('modal').hidden && $('shop').hidden;
 addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return; const on = looking(), over = e.target === cv; view.mouse = on && over ? [e.clientX, e.clientY] : null; const u = (e.clientX / innerWidth) * 2 - 1; edge = on && over && Math.abs(u) > 0.8 ? Math.sign(u) * ((Math.abs(u) - 0.8) / 0.2) : 0;
-  if (on && mx0) { const dx = clampD(e.clientX - mx0[0]), dy = clampD(e.clientY - mx0[1]); view.yaw -= (dx / innerWidth) * 2.6; view.pitch = Math.max(-0.12, Math.min(1.4, view.pitch + (dy / innerHeight) * 1.5)); } mx0 = [e.clientX, e.clientY];
+  if (on && mx0) { view.yaw -= (clampD(e.clientX - mx0[0]) / innerWidth) * 2.6; } mx0 = [e.clientX, e.clientY];
 });
 const clampD = (v) => Math.max(-160, Math.min(160, v));
 document.documentElement.addEventListener('pointerleave', () => { mx0 = null; edge = 0; view.mouse = null; });
@@ -127,7 +128,7 @@ addEventListener('keydown', (e) => {
   if (/INPUT|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || mode !== 'game') return; const c = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(c)) e.preventDefault(); if (e.repeat) return; audio.unlock(); keys.add(c);
   if (c === 'Escape') { if (!$('shop').hidden) $('shop').hidden = true; else if (B) closeBuild(); else if (menu) { $('modal').hidden = true; menu = false; } else openMenu(); return; }
   if (menu || !$('modal').hidden) return; if (c === 'KeyB') return B ? closeBuild() : openBuild(); if (B) { if (c === 'KeyX') { B.tool = B.tool === 'remove' ? 'place' : 'remove'; ui.build(B); } return; }
-  if (c === 'Space') cmd({ c: 'boost' }); else if (c === 'KeyR') cmd({ c: 'ult' }); else if (c === 'KeyF') { if ($('shop').hidden) cmd({ c: 'use' }); else $('shop').hidden = true; } else if (/^Digit[1-6]$/.test(c)) ui.useItem(c[5] - 1);
+  if (c === 'Space') cmd({ c: 'boost' }); else if (c === 'KeyR') cmd({ c: 'ult' }); else if (c === 'KeyT') { $('shop').hidden = true; cmd({ c: 'warp' }); } else if (c === 'KeyF') { if ($('shop').hidden) cmd({ c: 'use' }); else $('shop').hidden = true; } else if (/^Digit[1-6]$/.test(c)) ui.useItem(c[5] - 1);
 });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (ui.solo && mode === 'game' && !B && !menu && !ended && conn?.local && !document.hasFocus() && document.hidden) openMenu(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && ui.solo && !B && !menu) openMenu(); });
