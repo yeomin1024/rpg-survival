@@ -1,4 +1,4 @@
-// VERSION: v3.0.0 — 2026-12-27 — 3D 차량 엔진 대응
+// VERSION: v4.0.0 — 2026-12-28 — 정비 가능 구역에서 조립 확인
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -30,7 +30,7 @@ test('4명이 한 방에서 만나 이동이 서로에게 전달되고, 끊겼�
     const g = rooms.get(code).game; assert.ok(g.players.every((p) => !p.bot)); assert.ok(!g.players[0].name.includes('<'));
     const z0 = g.players[0].z; cs[0].send({ t: 'in', mx: 0, mz: 1 });
     await cs[1].next((m) => m.t === 'snap' && m.P[0][2] > z0 + 2);
-    const n0 = g.players[0].parts.size; cs[0].send({ t: 'cmd', c: 'place', k: 'frame', lv: 1, x: 0, y: 0, z: -2 }); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[0].parts.size, n0 + 1, '조립 명령 전달');
+    const n0 = g.players[0].parts.size; g.players[0].x = g.players[0].z = 0; cs[0].send({ t: 'cmd', c: 'use' }); cs[0].send({ t: 'cmd', c: 'place', k: 'frame', lv: 1, x: 0, y: 2, z: 0 }); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[0].parts.size, n0 + 1, '조립 명령 전달');
     cs[1].ws.send('not json'); cs[1].ws.send('null'); cs[1].send({ t: 'cmd', c: 'nope' });
     cs[2].ws.close(); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[2].bot, true);
     const back = await client(port); back.send({ t: 'resume', code, token: starts[2].token });

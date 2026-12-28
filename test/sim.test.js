@@ -1,14 +1,14 @@
-// VERSION: v3.0.0 — 2026-12-27 — 차량 조립·전투·보급 규칙 검증 (전면 재작성)
+// VERSION: v4.0.0 — 2026-12-28 — 본체·코어 붕괴, 꾸러미, 안전구역, 상점, 아이템 검증 추가
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
-import { key, whyNot, autoSpot, loose } from '../public/shared/build.js';
-import { PARTS, PART_KEYS, RULES, GRADES, WEAPONS, UTILS, need, CLASS_KEYS } from '../public/shared/data.js';
+import { key, whyNot, whyNotCore, autoSpot, loose, coreOf, bodyOf } from '../public/shared/build.js';
+import { PARTS, PART_KEYS, RULES, WEAPONS, need, CLASS_KEYS, SAFE, LOUNGE, ITEM_KEYS, partCost } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 
 const mk = (cls = ['warrior', 'mage', 'archer', 'mage'], o = {}) => new Game(cls.map((c, i) => ({ name: `P${i}`, cls: c })), { seed: 5, ...o });
-const quiet = (g) => { g.mobs = []; g.spawn = () => {}; g.gateTick = () => {}; return g; };
+const quiet = (g) => { g.mobs = []; g.spawn = () => {}; g.gateTick = () => {}; g.fillMap = () => {}; g.objs = []; return g; };
 const run = (g, s, f) => { for (let i = 0; i < s * 30; i++) { f?.(); g.step(); g.flushEvents(); } };
 const clearDist = (g) => g.players.forEach((p, i) => { p.x = -80 + i * 50; p.z = 0; });
 const strip = (p, g) => { for (const [h, q] of p.parts) if (['weapon', 'util'].includes(PARTS[q.k].type)) p.parts.delete(h); g.recalc(p); };
@@ -20,48 +20,73 @@ test('기본 기지는 코어와 바퀴 4개로 시작하고 달린다', () => {
   g.setInput(0, { mx: NaN, mz: 1e9 }); assert.deepEqual(p.inp, { mx: 0, mz: 1 });
 });
 
-test('조립 규칙: 바퀴·충각·무기 자리, 보관함과 고철, 코어 보호', () => {
-  const g = quiet(mk()), p = g.players[0]; strip(p, g); p.inv = {}; p.scrap = 100;
-  assert.ok(whyNot(p.parts, 'wheel', 0, 1, 0)); assert.ok(whyNot(p.parts, 'mg', 0, 3, 0)); assert.ok(whyNot(p.parts, 'ram', 0, 1, 0)); assert.equal(whyNot(p.parts, 'ram', 0, 0, 3), null); assert.ok(whyNot(p.parts, 'mg', 0.5, 1, 0)); assert.ok(whyNot(p.parts, 'constructor', 0, 1, 0));
-  assert.equal(g.cmd(0, { c: 'place', k: 'mg', lv: 1, x: 0, y: 1, z: 0 }), false, '없는 무기');
-  p.inv = { 'mg:1': 2 }; assert.ok(g.cmd(0, { c: 'place', k: 'mg', lv: 1, x: 0, y: 1, z: 0 })); assert.ok(g.cmd(0, { c: 'place', k: 'mg', lv: 1, x: 0, y: 1, z: 0 }), '같은 등급 겹치면 합성'); assert.equal(p.parts.get('0,1,0').lv, 2); assert.deepEqual(p.inv, {});
-  const s = p.scrap; assert.ok(g.cmd(0, { c: 'place', k: 'frame', lv: 1, x: 0, y: 0, z: -2 })); assert.equal(p.scrap, s - PARTS.frame.cost); assert.equal(p.parts.get('0,0,-2').hp <= p.parts.get('0,0,-2').mhp * 0.51, true);
-  assert.equal(g.cmd(0, { c: 'remove', x: 0, y: 0, z: 0 }), false); for (const m of [{ c: 'place' }, { c: 'place', k: 'core', x: 1, y: 1, z: 1 }, { c: 'pick', i: 'x' }, { c: '__proto__' }, { c: 'place', k: 'mg', lv: 99, x: 0, y: 1, z: 1 }]) assert.equal(g.cmd(0, m), false);
+test('조립 규칙: 본체 3×3, 바퀴·충각·무기 자리, 코어 범위, 안전구역 밖 조립 금지', () => {
+  const g = quiet(mk()), p = g.players[0]; strip(p, g); p.inv = { 'mg:1': 2 }; p.gold = 100; const at = { c: 'place', k: 'mg', lv: 1, x: 1, y: 1, z: 1 };
+  assert.deepEqual(bodyOf(p.parts), [1, 1]); assert.ok(whyNot(p.parts, 'frame', 0, 0, 0), '본체 칸에는 못 단다'); assert.ok(whyNot(p.parts, 'wheel', 0, 1, 2)); assert.equal(whyNot(p.parts, 'wheel', 2, 0, 0), null); assert.equal(whyNot(p.parts, 'ram', 0, 0, 2), null); assert.ok(whyNot(p.parts, 'mg', 0.5, 1, 0)); assert.ok(whyNot(p.parts, 'constructor', 0, 1, 0)); assert.ok(whyNot(p.parts, 'mg', 0, 5, 0));
+  assert.equal(g.cmd(0, at), false, '필드에서는 조립 불가'); assert.equal(g.cmd(0, { c: 'build', on: true }), false); p.x = p.z = 0; assert.ok(g.cmd(0, { c: 'use' })); assert.equal(p.zone, SAFE);
+  assert.ok(g.cmd(0, at)); assert.ok(g.cmd(0, at), '같은 등급 겹치면 합성'); assert.equal(p.parts.get('1,1,1').lv, 2); assert.deepEqual(p.inv, {}); assert.equal(g.cmd(0, { ...at, x: -1 }), false, '없는 무기');
+  assert.ok(g.cmd(0, { c: 'place', k: 'frame', lv: 1, x: 0, y: 2, z: 0 })); assert.equal(p.gold, 100 - PARTS.frame.cost);
+  assert.ok(whyNotCore(p.parts, 2, 1, 0)); assert.ok(whyNotCore(p.parts, 0, 4, 0)); assert.ok(g.cmd(0, { c: 'place', k: 'core', x: -1, y: 1, z: 1 })); assert.equal(coreOf(p.parts).x, -1); assert.equal(g.cmd(0, { c: 'remove', x: -1, y: 1, z: 1 }), false);
+  for (const m of [{ c: 'place' }, { c: 'pick', i: 'x' }, { c: '__proto__' }, { ...at, lv: 99 }, { c: 'buy', s: 'item', k: '__proto__' }, { c: 'sell', k: 'mg', lv: 1 }, { c: 'item', k: 'x' }]) assert.equal(g.cmd(0, m), false);
 });
-
-test('블록이 부서지면 이어진 부품이 떨어져 나가 주울 수 있다', () => {
-  const g = quiet(mk()), p = g.players[0]; strip(p, g);
-  p.parts.set('0,0,3', { x: 0, y: 0, z: 3, k: 'mg', lv: 2, hp: 1 }); g.recalc(p); p.parts.get('0,0,2').hp = 0.1; p.inv0 = 0;
-  g.drops = []; const [x, z] = g.world(p, 0, 2.4), R = g.R; g.R = () => 0; g.hitCar(p, x, z, 5, null); g.R = R;
-  assert.ok(!p.parts.has('0,0,2') && !p.parts.has('0,0,3')); assert.ok(g.drops.some((d) => d.k === 'mg' && d.lv === 2));
+test('코어와 끊긴 부분은 무너지고, 본인은 일정 시간 뒤, 상대는 바로 줍는다', () => {
+  const g = quiet(mk()), [p, q] = g.players; clearDist(g); strip(p, g); for (const [x, y, z, k] of [[0, 1, 2, 'iron'], [0, 1, 3, 'iron'], [0, 2, 3, 'mg']]) p.parts.set(key(x, y, z), { x, y, z, k, lv: 1, hp: 1 }); g.recalc(p); assert.equal(loose(p.parts).length, 0);
+  p.parts.delete('0,1,2'); g.recalc(p); assert.ok(!p.parts.has('0,1,3') && !p.parts.has('0,2,3')); const L = g.drops.filter((d) => d.own === 0); assert.equal(L.length, 2);
+  for (const d of L) { d.x = p.x; d.z = p.z; } run(g, 2); assert.equal(g.drops.filter((d) => d.own === 0).length, 2, '본인은 아직'); q.x = p.x + 5; q.z = p.z; L[0].x = q.x; L[0].z = q.z; run(g, 1); assert.equal(g.drops.filter((d) => d.own === 0).length, 1, '상대는 바로'); q.x = 80; run(g, RULES.dropLock); assert.equal(g.drops.filter((d) => d.own === 0).length, 0, '시간이 지나면 본인도');
 });
-
+test('높이 올린 코어의 받침이 무너지면 본체 쪽 블록은 떨어지고 코어는 내려앉는다', () => {
+  const g = quiet(mk()), p = g.players[0]; strip(p, g); for (const [h, q] of [...p.parts]) if (PARTS[q.k].type !== 'wheel') p.parts.delete(h);
+  for (const [x, y, z, k] of [[0, 1, 0, 'frame'], [0, 2, 0, 'frame'], [0, 3, 0, 'core'], [1, 3, 0, 'mg'], [1, 1, 1, 'frame']]) p.parts.set(key(x, y, z), { x, y, z, k, lv: 1, hp: 1 }); g.recalc(p); assert.equal(p.parts.size, 9);
+  p.parts.delete('0,2,0'); g.recalc(p); const c = g.core(p); assert.deepEqual([c.x, c.y, c.z], [0, 1, 0]); assert.equal(p.parts.get('1,1,0')?.k, 'mg'); assert.ok(!p.parts.has('1,1,1')); assert.equal([...p.parts.values()].filter((q) => q.k === 'wheel').length, 4);
+});
+test('본체 크기 강화: 3×3 → 7×7, 바퀴와 부품을 잃지 않는다', () => {
+  const g = quiet(mk()), p = g.players[0]; p.gold = 0; const n = p.parts.size + Object.keys(p.inv).length; for (let i = 0; i < 6; i++) g.growBody(p); assert.deepEqual(bodyOf(p.parts), [3, 3]); assert.equal(p.parts.size + Object.values(p.inv).reduce((a, b) => a + b, 0), n); assert.equal([...p.parts.values()].filter((q) => q.k === 'wheel' && Math.abs(q.x) === 4).length, 4); assert.equal(loose(p.parts).length, 0);
+});
 test('무게와 균형: 무거우면 느리고, 한쪽 바퀴를 잃으면 쏠린다', () => {
-  const g = quiet(mk()), p = g.players[0], v = p.st.top; for (let i = 0; i < 8; i++) { const s = autoSpot(p.parts, 'steel'); p.parts.set(key(...s), { x: s[0], y: s[1], z: s[2], k: 'steel', lv: 1, hp: 1 }); }
+  const g = quiet(mk()), p = g.players[0], v = p.st.top; for (let i = 0; i < 10; i++) { const s = autoSpot(p.parts, 'steel'); p.parts.set(key(...s), { x: s[0], y: s[1], z: s[2], k: 'steel', lv: 1, hp: 1 }); }
   g.recalc(p); assert.ok(p.st.top < v * 0.85); const q = g.players[1]; assert.ok(Math.abs(q.st.pull) < 0.05); q.parts.delete('2,0,1'); q.parts.delete('2,0,-1'); g.recalc(q); assert.ok(q.st.pull < -0.3);
 });
 
 test('모든 무기가 몬스터에게 피해를 주고, 3등급 무기는 짝 부품 옆에서 각성한다', () => {
   for (const k of WEAPONS.filter((w) => PARTS[w].dmg)) {
-    const g = quiet(mk()), p = g.players[2]; clearDist(g); strip(p, g); p.parts.set('1,1,0', { x: 1, y: 1, z: 0, k, lv: 3, hp: 1 }); p.a = 0; g.recalc(p); assert.equal(p.guns[0].evo, false);
+    const g = quiet(mk()), p = g.players[2]; clearDist(g); strip(p, g); p.parts.set('1,2,0', { x: 1, y: 2, z: 0, k, lv: 3, hp: 1 }); p.a = 0; g.recalc(p); assert.equal(p.guns[0].evo, false);
     const m = g.addMob('orc', p.x + 3.3, p.z, 0); m.hp = m.mhp = 1e6; m.d = { ...m.d, spd: 0, boss: true }; run(g, 3); assert.ok(m.hp < 1e6, k); const d1 = 1e6 - m.hp;
     p.parts.set('1,1,1', { x: 1, y: 1, z: 1, k: PARTS[k].evo, lv: 1, hp: 1 }); g.recalc(p); assert.equal(p.guns[0].evo, true, k); m.hp = 1e6; run(g, 3); assert.ok(1e6 - m.hp > d1 * 1.2, `${k} ${d1} ${1e6 - m.hp}`);
   }
 });
 
-test('보급: 고철로 카드 3장, 고르면 장착되거나 합성된다', () => {
-  const g = quiet(mk()), p = g.players[1]; clearDist(g); g.drop({ t: 'scrap', v: need(0) }, p.x, p.z); run(g, 1); assert.equal(p.cards?.length, 3); assert.equal(new Set(p.cards.map((c) => c.k)).size, 3);
-  p.cards = [{ t: 'part', k: 'tesla', lv: 1, n: 1 }]; g.cmd(1, { c: 'pick', i: 0 }); assert.ok([...p.parts.values()].some((q) => q.k === 'tesla' && q.lv === 2)); assert.equal(p.cards, null);
-  p.auto = false; g.give(p, 'mg', 1); assert.equal(p.inv['mg:1'], 1); p.auto = true; g.cmd(1, { c: 'mountAll' }); assert.deepEqual(p.inv, {});
-  for (let i = 0; i < 60; i++) for (const c of g.genCards(p, i % 2)) assert.ok(c.t === 'relic' || (PART_KEYS.includes(c.k) && c.lv >= 1 && c.lv <= 5));
+test('몬스터를 잡으면 돈과 경험치, 레벨이 오르면 강화 3장', () => {
+  const g = quiet(mk()), p = g.players[1]; clearDist(g); const gold = p.gold; for (let i = 0; i < 16; i++) g.hitMob(g.addMob('goblin', p.x + 1, p.z + 3, 0), 1e6, p); run(g, 2); assert.ok(p.gold > gold + 8); assert.equal(p.n, 1); assert.equal(p.cards.length, 3); assert.ok(p.cards.every((c) => c.t === 'relic'));
+  p.cards = [{ t: 'relic', k: 'proj' }]; g.cmd(1, { c: 'pick', i: 0 }); assert.equal(p.st.proj, 1); p.relics.body = 4; for (let i = 0; i < 80; i++) { const c = g.genCards(p); assert.equal(new Set(c.map((q) => q.k)).size, 3); assert.ok(!c.some((q) => q.k === 'body')); }
 });
-
-test('자동 장착은 과적으로 멈추지 않는다', () => { const g = quiet(mk()), p = g.players[0]; p.scrap = 0; for (let i = 0; i < 40; i++) g.give(p, ['steel', 'cannon', 'engine', 'frame'][i % 4], 1); assert.ok(p.st.top > 5, `${p.st.top}`); assert.ok(Object.keys(p.inv).length); });
+test('발사탄수: 같은 시간에 더 많은 피해', () => {
+  const dps = (n, k) => { const g = quiet(mk()), p = g.players[1]; clearDist(g); strip(p, g); p.relics.proj = n; p.parts.set('1,1,1', { x: 1, y: 1, z: 1, k, lv: 1, hp: 1 }); g.recalc(p); const L = [0, 1, 2, 3, 4, 5].map((i) => { const m = g.addMob('orc', p.x + 6, p.z - 5 + i * 2, 0); m.hp = 1e7; m.d = { ...m.d, spd: 0, boss: true }; return m; }); run(g, 4); return L.reduce((a, m) => a + 1e7 - m.hp, 0); };
+  for (const k of ['mg', 'cannon', 'ballista', 'tesla', 'missile', 'flame', 'frost']) assert.ok(dps(3, k) > dps(0, k) * 1.2, k);
+});
+test('꾸러미: 풀면 몬스터가 나오고, 잡으면 상자가 떨어지며 줍는 즉시 열린다', () => {
+  const g = quiet(mk()), p = g.players[0]; clearDist(g); for (const t of ['mid', 'boss']) { g.mobs = []; g.drops = []; const o = g.addObj(t, { x: p.x + 4, z: p.z }); assert.ok(g.cmd(0, { c: 'use' })); assert.ok(!g.objs.includes(o)); assert.ok(g.mobs.length >= 13); const m = g.mobs.find((q) => q.bundle === t); assert.ok(t === 'boss' ? m.d.boss : m.elite); g.hitMob(m, 1e9, p); assert.ok(g.drops.some((d) => d.t === (t === 'boss' ? 'hbox' : 'box'))); }
+  g.events = []; g.openBox(p, 'hbox'); assert.equal(g.events.find((e) => e.e === 'loot').L.length, 3); for (let i = 0; i < 200; i++) g.openBox(p, 'box'); assert.ok(p.st.top > 3);
+  const h = mk(); assert.equal(h.objs.filter((o) => o.t === 'mid').length, RULES.mids); assert.equal(h.objs.filter((o) => o.t === 'boss').length, RULES.bosses);
+});
+test('안전구역: 중앙 포탈로 들어가 걷고, 상점에서 사고팔고, 시간이 지나면 나온다', () => {
+  const g = quiet(mk()), p = g.players[0]; clearDist(g); assert.equal(g.cmd(0, { c: 'buy', s: 'item', k: 'mine' }), false); p.x = p.z = 0; assert.ok(g.cmd(0, { c: 'use' })); assert.ok(p.foot); g.core(p).hp = 5; g.hitCar(p, p.x, p.z, 1e6, null); assert.equal(p.state, 'alive');
+  g.setInput(0, { mx: 0, mz: 1 }); const z = p.z; run(g, 0.5); assert.ok(p.z > z + 2); g.cmd(0, { c: 'boost' }); run(g, 0.2); assert.ok(p.jy > 0.5); run(g, 4); g.setInput(0, { mx: 0, mz: 0 }); assert.ok(g.core(p).hp > 50, '자동 수리'); g.events = []; g.cmd(0, { c: 'use' }); assert.ok(g.events.some((e) => e.e === 'open' && e.k === 'shop'));
+  p.gold = 5000; const it = p.items.mine || 0, q = p.stock[0], c = partCost(q.k, q.lv); assert.ok(g.cmd(0, { c: 'buy', s: 'part', i: 0 })); assert.equal(p.gold, 5000 - c); assert.equal(g.cmd(0, { c: 'buy', s: 'part', i: 0 }), false); assert.ok(g.cmd(0, { c: 'buy', s: 'item', k: 'mine' })); assert.equal(p.items.mine, it + 1); assert.ok(g.cmd(0, { c: 'buy', s: 'mat', k: 'iron' })); const b = p.gold; assert.ok(g.cmd(0, { c: 'sell', k: 'iron', lv: 1 })); assert.ok(p.gold > b);
+  run(g, RULES.loungeT); assert.equal(p.zone, 0); assert.ok(!p.foot);
+});
+test('함정과 1회용 아이템', () => {
+  const g = quiet(mk()), [p, q] = g.players; clearDist(g); g.time = RULES.safe; run(g, 0.1); for (const c of g.players) c.inv0 = 0; for (const k of ITEM_KEYS) p.items[k] = 1;
+  const hp = (c) => [...c.parts.values()].reduce((a, o) => a + o.hp, 0); let h = hp(p); g.addObj('mine', { x: p.x, z: p.z }); run(g, 0.1); assert.ok(hp(p) < h); assert.ok(!g.objs.length);
+  h = hp(p); g.cmd(0, { c: 'item', k: 'repair' }); assert.ok(hp(p) > h); g.cmd(0, { c: 'item', k: 'mine' }); assert.equal(g.objs.filter((o) => o.t === 'mine').length, 3); h = hp(p); const m = g.objs[0]; p.x = m.x; p.z = m.z; run(g, 0.1); assert.ok(hp(p) >= h, '내 지뢰는 안전'); q.x = m.x; q.z = m.z + 1; p.x = -80; h = hp(q); run(g, 0.1); assert.ok(hp(q) < h, '상대는 피해');
+  g.objs = []; g.cmd(0, { c: 'item', k: 'safe' }); run(g, 0.1); assert.ok(p.safe && g.cmd(0, { c: 'build', on: true })); g.cmd(0, { c: 'build', on: false }); g.addMob('goblin', p.x + 3, p.z, 0); run(g, 1); assert.ok(g.mobs.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 7)); run(g, 20); assert.ok(!p.safe);
+  g.mobs = []; g.cmd(0, { c: 'item', k: 'turret' }); g.cmd(0, { c: 'item', k: 'lava' }); assert.deepEqual(g.objs.map((o) => o.t), ['turret', 'lava']); assert.ok(g.cmd(0, { c: 'item', k: 'bundle' })); assert.ok(g.objs.some((o) => o.t === 'boss')); assert.deepEqual(p.items, {});
+});
+test('자동 장착은 과적으로 멈추지 않는다', () => { const g = quiet(mk()), p = g.players[0]; p.gold = 0; for (let i = 0; i < 40; i++) g.give(p, ['steel', 'cannon', 'engine', 'frame'][i % 4], 1); assert.ok(p.st.top > 5, `${p.st.top}`); assert.ok(Object.keys(p.inv).length); });
 
 test('유저 대전: 보호 시간에는 무피해, 이후 격파하면 부품이 떨어지고 마지막 생존자가 이긴다', () => {
   const g = quiet(mk()), [a, b, c, d] = g.players; clearDist(g); a.x = b.x - 6; run(g, 3); assert.equal(b.hurtT, -99);
-  g.time = RULES.safe; run(g, 0.2); for (const p of g.players) p.inv0 = 0; g.core(b).hp = 1; for (const q of [...b.parts.keys()]) if (q !== '0,0,0') b.parts.delete(q); g.recalc(b); b.inv = { 'mg:2': 2 }; g.drops = []; g.hitCar(b, b.x, b.z, 50, a);
-  assert.equal(b.state, 'dead'); assert.equal(a.pk, 1); assert.ok(g.drops.some((q) => q.k === 'mg')); assert.equal(g.cmd(1, { c: 'boost' }), false);
+  g.time = RULES.safe; run(g, 0.2); for (const p of g.players) p.inv0 = 0; g.core(b).hp = 1; for (const q of [...b.parts.keys()]) if (q !== '0,1,0') b.parts.delete(q); g.recalc(b); g.give(b, 'iron', 1, 1); const left = [...b.parts.values()].filter((q) => q.k !== 'core').length; b.inv = { 'mg:2': 2 }; b.items = { lava: 3 }; b.gold = 200; g.drops = []; g.core(b).hp = 1; g.killCar(b, a);
+  assert.equal(b.state, 'dead'); assert.equal(a.pk, 1); assert.equal(g.drops.filter((q) => q.t === 'part').length, left + 2, '모든 재료'); assert.equal(g.drops.filter((q) => q.t === 'item').length, 3); assert.equal(g.drops.filter((q) => q.t === 'coin').reduce((n, q) => n + q.v, 0), 200); assert.equal(g.cmd(1, { c: 'boost' }), false);
   g.killCar(c, null); g.killCar(d, a); assert.deepEqual(g.over, { id: 0, why: 'last' });
 });
 
@@ -69,9 +94,9 @@ test('폐허의 왕: 가장 큰 피해를 준 사람이 왕관을 얻는다', ()
   const g = quiet(mk()); clearDist(g); g.time = RULES.kingAt; run(g, 0.1); assert.ok(g.king); g.king.dm = null; g.hitMob(g.king, 500, g.players[2]); g.king.hp = 1; g.hitMob(g.king, 5, g.players[0]); assert.deepEqual(g.over, { id: 2, why: 'king' });
 });
 
-test('던전: 입구로 들어가 우두머리를 잡으면 고급 보급, 나오면 새 입구가 열린다', () => {
-  const g = mk(); g.spawn = () => {}; const p = g.players[0], t = g.gates[0]; assert.equal(g.cmd(0, { c: 'enter' }), false); p.x = t.x; p.z = t.z; assert.ok(g.cmd(0, { c: 'enter' })); assert.equal(p.zone, t.id);
-  g.hitMob(t.boss, 1e9, p); assert.ok(p.cards && p.wasRare); assert.equal(g.mobs.filter((m) => m.zone === t.id && !m.dead).length, 0); p.x = t.cx; p.z = -RULES.arenaR + 5; assert.ok(g.cmd(0, { c: 'enter' })); assert.equal(p.zone, 0); assert.ok(Math.hypot(p.x - t.x, p.z - t.z) < 10); t.cleared = 0.01; g.time = 20; g.gateTick(); assert.ok(!g.gates.includes(t)); assert.equal(g.gates.length, RULES.dungeons);
+test('던전: 입구로 들어가 우두머리를 잡으면 상자, 나오면 새 입구가 열린다', () => {
+  const g = mk(); g.spawn = () => {}; g.objs = []; const p = g.players[0], t = g.gates[0]; assert.equal(g.cmd(0, { c: 'use' }), false); p.x = t.x; p.z = t.z; assert.ok(g.cmd(0, { c: 'use' })); assert.equal(p.zone, t.id);
+  g.hitMob(t.boss, 1e9, p); assert.ok(g.drops.some((d) => d.t === 'hbox')); assert.equal(p.cleared, 1); assert.equal(g.mobs.filter((m) => m.zone === t.id && !m.dead).length, 0); p.x = t.cx; p.z = -RULES.arenaR + 5; assert.ok(g.cmd(0, { c: 'use' })); assert.equal(p.zone, 0); assert.ok(Math.hypot(p.x - t.x, p.z - t.z) < 10); t.cleared = 0.01; g.time = 20; g.gateTick(); assert.ok(!g.gates.includes(t)); assert.equal(g.gates.length, RULES.dungeons);
 });
 
 test('돌진과 필살기: 게이지가 차야 쓰고, 쓰는 동안 무적으로 무리를 쓸어버린다', () => {
