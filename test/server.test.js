@@ -1,4 +1,4 @@
-// VERSION: v7.0.0 — 2026-12-28 — 20인 방
+// VERSION: v8.0.0 — 2026-12-29 — 직업 삭제
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -19,9 +19,9 @@ test('20명이 한 방에서 만나 이동이 서로에게 전달되고, 끊겼�
   const { port } = server.address();
   try {
     const cs = await Promise.all(Array.from({ length: 21 }, () => client(port)));
-    cs[0].send({ t: 'create', name: '<b>하나</b>', cls: 'warrior' });
+    cs[0].send({ t: 'create', name: '<b>하나</b>' });
     const { code } = await cs[0].next((m) => m.t === 'lobby');
-    for (let i = 1; i < 20; i++) { cs[i].send({ t: 'join', code, name: `P${i}`, cls: 'mage' }); await cs[i].next((m) => m.t === 'lobby'); }
+    for (let i = 1; i < 20; i++) { cs[i].send({ t: 'join', code, name: `P${i}` }); await cs[i].next((m) => m.t === 'lobby'); }
     cs[20].send({ t: 'join', code, name: 'late' }); assert.match((await cs[20].next((m) => m.t === 'err')).m, /가득/);
     cs[1].send({ t: 'start' }); await new Promise((r) => setTimeout(r, 100)); assert.equal(rooms.get(code).game, null, '방장만 시작 가능');
     cs[0].send({ t: 'start' });
@@ -30,14 +30,14 @@ test('20명이 한 방에서 만나 이동이 서로에게 전달되고, 끊겼�
     const g = rooms.get(code).game; assert.ok(g.players.every((p) => !p.bot)); assert.ok(!g.players[0].name.includes('<'));
     const z0 = g.players[0].z; cs[0].send({ t: 'in', mx: 0, mz: 1 });
     await cs[1].next((m) => m.t === 'snap' && m.P[0][2] > z0 + 2);
-    const n0 = g.players[0].parts.size; g.players[0].x = g.players[0].z = 0; cs[0].send({ t: 'cmd', c: 'use' }); cs[0].send({ t: 'cmd', c: 'place', k: 'frame', lv: 1, x: 0, y: 2, z: 0 }); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[0].parts.size, n0 + 1, '조립 명령 전달');
+    g.players[0].parts.delete('0,2,0'); g.recalc(g.players[0]); const n0 = g.players[0].parts.size; g.players[0].x = g.players[0].z = 0; cs[0].send({ t: 'cmd', c: 'use' }); cs[0].send({ t: 'cmd', c: 'place', k: 'frame', lv: 1, x: 0, y: 2, z: 0 }); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[0].parts.size, n0 + 1, '조립 명령 전달');
     cs[1].ws.send('not json'); cs[1].ws.send('null'); cs[1].send({ t: 'cmd', c: 'nope' });
     cs[2].ws.close(); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[2].bot, true);
     const back = await client(port); back.send({ t: 'resume', code, token: starts[2].token });
     assert.equal((await back.next((m) => m.t === 'start')).you, 2); assert.equal(g.players[2].bot, false);
     assert.ok((await back.next((m) => m.t === 'snap')).me, '복귀 직후 전체 상태 수신');
-    cs[3].send({ t: 'leave' }); await new Promise((r) => setTimeout(r, 100)); const late = await client(port); late.send({ t: 'join', code, name: '늦은이', cls: 'archer' });
-    assert.equal((await late.next((m) => m.t === 'start')).you, 3); assert.deepEqual([g.players[3].name, g.players[3].cls, g.players[3].bot, g.players[3].n], ['늦은이', 'archer', false, 0]);
+    cs[3].send({ t: 'leave' }); await new Promise((r) => setTimeout(r, 100)); const late = await client(port); late.send({ t: 'join', code, name: '늦은이' });
+    assert.equal((await late.next((m) => m.t === 'start')).you, 3); assert.deepEqual([g.players[3].name, g.players[3].bot, g.players[3].n], ['늦은이', false, 0]);
     g.killCar(g.players[3], null); late.send({ t: 'cmd', c: 'respawn' }); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[3].state, 'alive'); late.ws.terminate();
     for (const c of [...cs, back]) c.ws.terminate();
   } finally { for (const c of wss.clients) c.terminate(); server.close(); }

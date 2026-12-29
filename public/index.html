@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- VERSION: v7.1.0 — 2026-12-28 — 안전구역 이동 버튼 -->
+<!-- VERSION: v8.0.0 — 2026-12-29 — 직업 선택과 필살기 버튼 삭제, 부스터 게이지, 무기별 사거리 목록 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -14,7 +14,7 @@
 <main id="title">
   <header><h1>폐허의 왕관</h1><p>바퀴 달린 기지를 조립해 몰고 나가라. 꾸러미를 풀어 보스를 잡고, 열아홉 대의 적 기지를 무너뜨리며 끝없이 살아남아라.</p></header>
   <section class="frame" id="setup">
-    <div id="classes" role="radiogroup" aria-label="직업 선택"></div>
+    <p id="intro">무작위 무기 3개를 받고 바로 시작합니다. 레벨이 오르면 기지가 커지고, 10레벨마다 수레에서 성채와 병기로 바뀝니다.</p>
     <div class="row">
       <label class="field">이름<input id="nick" maxlength="10" autocomplete="off" placeholder="모험가"></label>
       <label class="field">난이도<select id="diff"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
@@ -35,7 +35,6 @@
     <h2>방 번호 <b id="lcode"></b></h2>
     <p class="note">친구에게 이 번호를 알려 주세요. 빈자리는 AI가 채웁니다.</p>
     <ol id="slots"></ol>
-    <div id="lclass" class="row"></div>
     <div class="row"><button id="lstart" class="big">게임 시작</button><button id="lleave">나가기</button></div>
     <p id="lwait" class="note">방장이 시작하기를 기다리는 중…</p>
   </section>
@@ -43,7 +42,7 @@
 
 <div id="hud" hidden>
   <div id="xp"><i></i><span></span></div>
-  <div id="status"><b id="who"></b><div class="bar hp"><i></i><span></span></div><div class="bar wr"><i></i><span></span></div><div class="bar sh"><i></i><span></span></div><div id="pow"></div><div id="load"></div></div>
+  <div id="status"><b id="who"></b><div class="bar hp"><i></i><span></span></div><div class="bar wr"><i></i><span></span></div><div class="bar sh"><i></i><span></span></div><div class="bar bg"><i></i><span></span></div><div id="pow"></div><div id="load"></div></div>
   <ul id="score"></ul>
   <div id="clock"><b></b><span></span></div>
   <canvas id="mini" width="220" height="220" aria-label="미니맵"></canvas>
@@ -56,14 +55,13 @@
   <div id="quick">
     <button id="qbuild" title="기지 정비 (B)"><b>정비</b><kbd>B</kbd><sup hidden></sup></button>
     <button id="qwarp" title="안전구역 (T)"><i></i><b>안전구역</b><kbd>T</kbd></button>
-    <button id="qult" title="필살기 (R)"><i></i><b>필살기</b><kbd>R</kbd></button>
-    <button id="qboost" title="돌진 (Space)"><i></i><b>돌진</b><kbd>Space</kbd></button>
+    <button id="qboost" title="부스터 (Space, 누르고 있기)"><i></i><b>부스터</b><kbd>Space</kbd></button>
   </div>
   <div id="stick" hidden><i></i></div>
 </div>
 
 <div id="build" hidden>
-  <aside id="bstat"></aside>
+  <aside id="bside"><div id="bstat"></div><div id="brange"></div></aside>
   <div id="btools"></div>
   <div id="btray"><p id="binfo"></p><div id="bparts"></div></div>
 </div>

@@ -1,14 +1,13 @@
-// VERSION: v7.0.0 — 2026-12-28 — AI 19명과 솔로 시작
+// VERSION: v8.0.0 — 2026-12-29 — 직업 삭제
 // 연결 계층. 솔로(브라우저 안에서 엔진 실행)와 온라인(WebSocket)이 같은 메시지를 주고받는다.
 import { Game } from '../shared/sim.js';
-import { BOT_NAMES, CLASS_KEYS, RULES, TICK } from '../shared/data.js';
+import { BOT_NAMES, RULES, TICK } from '../shared/data.js';
 import { log } from '../shared/log.js';
 
 export class LocalConn {
-  constructor(onMsg, { name, cls, difficulty, allBots = false, seed }) {
+  constructor(onMsg, { name, difficulty, allBots = false, seed }) {
     this.onMsg = onMsg; this.paused = false; this.acc = 0; this.full = true; this.local = true;
-    const at = CLASS_KEYS.indexOf(cls);
-    const slots = [{ name, cls, bot: allBots }, ...BOT_NAMES.slice(1, RULES.maxPlayers).map((n, i) => ({ name: n, cls: CLASS_KEYS[(at + i + 1) % CLASS_KEYS.length], bot: true }))];
+    const slots = [{ name, bot: allBots }, ...BOT_NAMES.slice(1, RULES.maxPlayers).map((n) => ({ name: n, bot: true }))];
     this.game = new Game(slots, { difficulty, seed });
     queueMicrotask(() => onMsg({ t: 'start', seed: this.game.seed, you: 0, multi: false }));   // 호출자가 conn 을 받은 뒤에 시작
   }

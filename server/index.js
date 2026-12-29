@@ -1,4 +1,4 @@
-// VERSION: v3.0.0 — 2026-12-27 — 3D 차량 엔진 대응(방 관리 로직은 그대로)
+// VERSION: v8.0.0 — 2026-12-29 — 직업 삭제
 // 정적 파일 + WebSocket 게임 서버.  PORT(기본 3000), LOG_LEVEL(DEBUG|INFO|WARN|ERROR|SILENT)
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -47,11 +47,11 @@ export function createServer() {
       if (m.t === 'create') {
         if (rooms.size >= MAX_ROOMS) return err('서버에 방이 가득합니다. 잠시 후 다시 시도하세요');
         const code = newCode(), room = new Room(code, m.diff, (c) => rooms.delete(c));
-        rooms.set(code, room); err(room.join(ws, m.name, m.cls));
+        rooms.set(code, room); err(room.join(ws, m.name));
       } else if (m.t === 'join' || m.t === 'resume') {
         const room = rooms.get(String(m.code));
         if (!room) return err('그런 번호의 방이 없습니다');
-        err(m.t === 'join' ? room.join(ws, m.name, m.cls) : room.resume(ws, String(m.token)));
+        err(m.t === 'join' ? room.join(ws, m.name) : room.resume(ws, String(m.token)));
       }
     });
   });

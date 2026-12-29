@@ -1,4 +1,4 @@
-// VERSION: v7.1.0 — 2026-12-28 — 근거리 무기 5종과 1회용 상자 모델
+// VERSION: v8.0.0 — 2026-12-29 — 10레벨마다 바뀌는 기지 외형(LOOK, decoGeo)
 import * as THREE from '../vendor/three.module.min.js';
 import { LV_COLORS } from '../shared/data.js';
 
@@ -78,11 +78,51 @@ export function merge(L) {
   const I = new Uint32Array(k); let o = 0, b = 0; for (const q of L) { for (const i of q.index.array) I[o++] = i + b; b += q.attributes.position.count; } g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
 }
 
+// 레벨 10마다 바뀌는 외형. side 옆판, seam 테두리, a·b 바닥, wall 탑, roof 지붕, gem 장식빛, h 탑 높이
+const LOOK = [
+  { side: '#4b5162', seam: '#6b7488', a: '#7d879c', b: '#8a94a8' },
+  { side: '#6b4424', seam: '#8a5a2c', a: '#b0793c', b: '#a06a32', wall: '#8a5a2c', roof: '#c8402f', h: 1.5 },
+  { side: '#6f6a5e', seam: '#8a8474', a: '#a49c88', b: '#968e7a', wall: '#98917f', roof: '#4a6a9a', h: 1.8 },
+  { side: '#3f4a5c', seam: '#aab4c4', a: '#6a7688', b: '#5c6878', wall: '#5c6878', roof: '#d9a441', h: 1.9, plate: 1 },
+  { side: '#4d5644', seam: '#d9a441', a: '#6f7a58', b: '#626d4e', wall: '#4d5644', roof: '#33363f', h: 1.7, plate: 1, plow: 1 },
+  { side: '#2c3038', seam: '#ff8a30', a: '#4a505c', b: '#3f444f', wall: '#3a3f4a', roof: '#ff8a30', h: 2.4, plate: 1, pipe: 1 },
+  { side: '#4a3a6a', seam: '#b08aff', a: '#7a68a8', b: '#6c5a98', wall: '#6a5a92', roof: '#4a2a86', gem: '#8af0ff', h: 2.5 },
+  { side: '#1c1626', seam: '#8a4aff', a: '#372c4c', b: '#2d2440', wall: '#2a2238', roof: '#5a2a9a', gem: '#d060ff', h: 2.7, plate: 1 },
+  { side: '#5a4a3a', seam: '#efe6cc', a: '#c8bc9c', b: '#b8ac8c', wall: '#e6dcc0', roof: '#a83224', gem: '#ff6a30', h: 2.9, horn: 1 },
+  { side: '#cfd8ea', seam: '#ffd440', a: '#f2f4fa', b: '#dfe5f2', wall: '#f4f6fc', roof: '#3a7ae0', gem: '#ffe89a', h: 3.2, wing: 1 },
+  { side: '#2a1c2e', seam: '#ffc83a', a: '#5a3a5c', b: '#4a2e4e', wall: '#3a2840', roof: '#ffc83a', gem: '#ff4a6a', h: 3.6, plate: 1, wing: 1, crown: 1 },
+];
 // 본체 판
-export function bodyGeo(cells, color) {
-  const L = [], has = new Set(cells.map((c) => c.join())); for (const [i, j] of cells) {
-    L.push([i, 0, j, 1, 0.62, 1, '#4b5162'], [i, 0.34, j, 0.98, 0.12, 0.98, '#6b7488'], [i, 0.41, j, 0.86, 0.06, 0.86, (i + j) & 1 ? '#7d879c' : '#8a94a8']);
+export function bodyGeo(cells, color, look = 0) {
+  const K = LOOK[look] || LOOK[0], L = [], has = new Set(cells.map((c) => c.join())); for (const [i, j] of cells) {
+    L.push([i, 0, j, 1, 0.62, 1, K.side], [i, 0.34, j, 0.98, 0.12, 0.98, K.seam], [i, 0.41, j, 0.86, 0.06, 0.86, (i + j) & 1 ? K.a : K.b]);
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has.has(`${i + a},${j + b}`)) L.push([i + a * 0.5, 0, j + b * 0.5, a ? 0.08 : 1.06, 0.2, b ? 0.08 : 1.06, color]);
+  }
+  return mesh(L);
+}
+// 외형 장식: 네 모서리 탑, 성가퀴, 장갑판, 앞머리 장식. used(x, z) = 그 기둥에 부품이 있으면 그리지 않는다(부품을 가리지 않게)
+export function decoGeo(cells, color, look, used) {
+  const K = LOOK[look], L = [], has = new Set(cells.map((c) => c.join())), at = (x, z) => has.has(`${x},${z}`); if (!look) return null;
+  let s = 1; while (cells.length >= (2 * s + 3) ** 2) s++; const edge = Math.max(...cells.map((c) => c[1]));
+  for (const [i, j] of cells) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (at(i + a, j + b)) continue; const W = (o, y, w, h, d, c) => L.push([i + a * o, y, j + b * o, a ? d : w, h, b ? d : w, c]);
+    if (K.plate) W(0.6, -0.36, 0.94, 0.7, 0.1, K.side); if (used(i + a, j + b)) continue;
+    if (look >= 2) W(0.62, 0.44, 0.46, 0.36, 0.2, K.wall); W(0.6, 0.2, 1, 0.14, 0.16, K.seam);
+  }
+  for (const u of [-1, 1]) for (const v of [-1, 1]) {
+    const x = u * (s + 1), z = v * (s + 1), h = K.h; if (at(x, z) || used(x, z)) continue; const px = x - u * 0.18, pz = z - v * 0.18, w = 0.62 + Math.min(0.3, look * 0.04);
+    L.push([px, h / 2 - 0.4, pz, w, h, w, K.wall], [px, 0.1, pz, w + 0.12, 0.18, w + 0.12, K.seam], [px, h - 0.42, pz, w + 0.22, 0.2, w + 0.22, K.seam], [px, h * 0.45, pz, 0.14, 0.34, w + 0.03, '#ffe08a'], [px, h * 0.45, pz, w + 0.03, 0.34, 0.14, '#ffe08a']);
+    if (K.pipe) L.push([px, h, pz, 0.34, 0.9, 0.34, K.side], [px, h + 0.46, pz, 0.42, 0.12, 0.42, K.roof]);
+    else L.push([px, h - 0.2, pz, w * 0.95, 0.26, w * 0.95, K.roof], [px, h + 0.04, pz, w * 0.66, 0.26, w * 0.66, K.roof], [px, h + 0.28, pz, w * 0.34, 0.26, w * 0.34, K.roof]);
+    if (K.gem) L.push([px, h + 0.66, pz, 0.26, 0.4, 0.26, K.gem, 0.78]); else L.push([px, h + 0.7, pz, 0.05, 0.6, 0.05, DK], [px + 0.2, h + 0.84, pz, 0.36, 0.26, 0.04, color]);
+    if (K.horn) L.push([px + u * 0.42, h * 0.5, pz + v * 0.42, 0.2, 0.7, 0.2, '#fff6dc', 0.78], [px + u * 0.56, h * 0.5 + 0.5, pz + v * 0.56, 0.12, 0.5, 0.12, '#fff6dc', 0.78]);
+    if (K.crown) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) L.push([px + a * 0.36, h + 0.12, pz + b * 0.36, 0.14, 0.44, 0.14, '#ffe27a']);
+    if (K.wing) for (let i = 0; i < 3; i++) L.push([px + u * (0.6 + i * 0.34), h * 0.5 + 0.2 + i * 0.26, pz, 0.36, 0.9 - i * 0.2, 0.1, look > 9 ? '#c8324a' : '#ffffff']);
+  }
+  if (!used(0, edge + 1)) {
+    const z = edge + 0.5; if (K.plow) L.push([0, -0.3, z + 0.35, 2.4, 0.7, 0.3, '#c5ccd8'], [0, -0.55, z + 0.6, 2.6, 0.3, 0.3, '#8d95a3']);
+    if (K.horn) L.push([0, 0.1, z + 0.5, 0.9, 0.7, 0.9, '#efe6cc'], [0, -0.1, z + 1.1, 0.6, 0.4, 0.6, '#efe6cc'], [0.26, 0.24, z + 0.96, 0.18, 0.18, 0.06, '#ff5a20'], [-0.26, 0.24, z + 0.96, 0.18, 0.18, 0.06, '#ff5a20'], [0.5, 0.6, z + 0.2, 0.16, 0.6, 0.16, '#fff6dc'], [-0.5, 0.6, z + 0.2, 0.16, 0.6, 0.16, '#fff6dc']);
+    if (K.crown) L.push([0, 0.1, z + 0.3, 1.1, 0.4, 0.3, '#ffc83a'], [0, 0.5, z + 0.3, 0.24, 0.5, 0.24, '#ffe27a'], [0.42, 0.42, z + 0.3, 0.2, 0.36, 0.2, '#ffe27a'], [-0.42, 0.42, z + 0.3, 0.2, 0.36, 0.2, '#ffe27a'], [0, 0.12, z + 0.47, 0.26, 0.26, 0.06, K.gem]);
   }
   return mesh(L);
 }
@@ -132,9 +172,9 @@ export const ITEM_MODEL = {
   repair: [F(0, 0.5, 0, 1.3, 0.8, 0.8, '#d8452f'), F(0, 1.05, 0, 0.7, 0.14, 0.2, DK), F(0, 0.55, 0.42, 0.6, 0.18, 0.05, '#fff'), F(0, 0.55, 0.42, 0.18, 0.6, 0.05, '#fff')],
 };
 // 블록 아바타: 몸통은 고정, 팔다리는 어깨·골반을 축으로 흔든다
-const HAT = { warrior: [F(0, 2.72, 0, 0.98, 0.3, 0.98, '#8d95a3'), F(0, 3, 0, 0.2, 0.4, 0.9, '#c8402f')], mage: [F(0, 2.66, 0, 1.5, 0.12, 1.5, '#4a3490'), F(0, 2.95, 0, 0.8, 0.5, 0.8, '#6a4bc4'), F(0, 3.35, 0, 0.4, 0.4, 0.4, '#6a4bc4')], archer: [F(0, 2.7, 0, 1, 0.26, 1, '#2f8f58'), F(0, 2.62, 0.55, 0.9, 0.1, 0.4, '#2f8f58'), F(0.4, 3, -0.1, 0.1, 0.6, 0.2, '#ffe070')] };
-export const AVATAR = (cls, c) => ({
-  torso: [F(0, 1.35, 0, 1, 1.05, 0.52, c), F(0, 0.9, 0, 1.02, 0.14, 0.54, '#3a2a34'), F(0, 1.45, 0.27, 0.4, 0.4, 0.04, '#fff'), F(0, 2.25, 0, 0.8, 0.76, 0.76, '#ffd25a'), F(0.18, 2.34, 0.39, 0.1, 0.18, 0.03, '#241a20'), F(-0.18, 2.34, 0.39, 0.1, 0.18, 0.03, '#241a20'), F(0, 2.08, 0.39, 0.36, 0.07, 0.03, '#241a20'), ...HAT[cls]],
+const HAT = [[F(0, 2.72, 0, 0.98, 0.3, 0.98, '#8d95a3'), F(0, 3, 0, 0.2, 0.4, 0.9, '#c8402f')], [F(0, 2.66, 0, 1.5, 0.12, 1.5, '#4a3490'), F(0, 2.95, 0, 0.8, 0.5, 0.8, '#6a4bc4'), F(0, 3.35, 0, 0.4, 0.4, 0.4, '#6a4bc4')], [F(0, 2.7, 0, 1, 0.26, 1, '#2f8f58'), F(0, 2.62, 0.55, 0.9, 0.1, 0.4, '#2f8f58'), F(0.4, 3, -0.1, 0.1, 0.6, 0.2, '#ffe070')]];
+export const AVATAR = (hat, c) => ({
+  torso: [F(0, 1.35, 0, 1, 1.05, 0.52, c), F(0, 0.9, 0, 1.02, 0.14, 0.54, '#3a2a34'), F(0, 1.45, 0.27, 0.4, 0.4, 0.04, '#fff'), F(0, 2.25, 0, 0.8, 0.76, 0.76, '#ffd25a'), F(0.18, 2.34, 0.39, 0.1, 0.18, 0.03, '#241a20'), F(-0.18, 2.34, 0.39, 0.1, 0.18, 0.03, '#241a20'), F(0, 2.08, 0.39, 0.36, 0.07, 0.03, '#241a20'), ...HAT[hat % 3]],
   arm: [F(0, -0.45, 0, 0.46, 1.05, 0.48, '#ffd25a'), F(0, -0.12, 0, 0.48, 0.42, 0.5, c)], leg: [F(0, -0.42, 0, 0.48, 0.86, 0.5, '#3f5f9a'), F(0, -0.8, 0.04, 0.5, 0.14, 0.58, '#2a2a34')],
 });
 export const DROP_MODEL = {

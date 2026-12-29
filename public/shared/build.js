@@ -1,7 +1,7 @@
-// VERSION: v7.1.0 — 2026-12-28 — 근거리 무기를 바깥쪽에 자동 장착
+// VERSION: v8.0.0 — 2026-12-29 — 장벽 피해 감소(coverOf), 장벽에 가리는 사거리(occOf), 사선을 막지 않는 자동 장착
 // 부품 지도: Map<"x,y,z", { x, y, z, k, lv, hp }>, 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
 // 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 블록은 윗면·옆면에, 전방향 바퀴는 밑면(y=-1)에 붙는다.
-import { PARTS, RULES, isFrame } from './data.js';
+import { PARTS, RULES, isFrame, direct } from './data.js';
 
 export const key = (x, y, z) => `${x},${y},${z}`;
 export const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
@@ -56,17 +56,35 @@ export function linked(parts) {
 }
 export const loose = (parts) => linked(parts).off;
 
+// 무기를 둘러싼 26칸(상하좌우앞뒤와 대각선)에 있는 장벽(블록) 수와, 그만큼 줄어드는 피해 비율
+export function coverOf(parts, q) { let n = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) if (a || b || c) { const o = parts.get(key(q.x + a, q.y + b, q.z + c)); if (o && PARTS[o.k].type === 'block') n++; } return n; }
+export const coverCut = (n) => Math.min(RULES.coverMax, n * RULES.cover);
+// 둘레를 32방향으로 나눠, 같은 높이의 장벽에 가려 쏠 수 없는 방향을 비트로 돌려준다. 방향 i 의 가운데 각도 = (i + 0.5) × 11.25°, 0° = 앞(+z)
+export const SECT = 32; const TAU = Math.PI * 2, wr = (a) => a - Math.round(a / TAU) * TAU;
+export const sector = (a) => Math.floor((((a % TAU) + TAU) % TAU) / TAU * SECT) % SECT;
+export function occOf(parts, q) {
+  let m = 0; if (!direct(q.k)) return 0;
+  for (const o of parts.values()) {
+    if (o.y !== q.y || PARTS[o.k].type !== 'block') continue; const dx = o.x - q.x, dz = o.z - q.z, A = Math.atan2(dx, dz); let h = 0;
+    for (const a of [-0.5, 0.5]) for (const b of [-0.5, 0.5]) h = Math.max(h, Math.abs(wr(Math.atan2(dx + a, dz + b) - A)));
+    for (let i = 0; i < SECT; i++) if (Math.abs(wr(((i + 0.5) / SECT) * TAU - A)) <= h) m |= 1 << i;
+  }
+  return m >>> 0;
+}
+export const openRate = (m) => { let n = 0; for (let i = 0; i < SECT; i++) if (!((m >>> i) & 1)) n++; return n / SECT; };
+
 // 자동 장착 위치. 블록은 코어를 감싸고, 무기는 위쪽 가운데, 톱날은 옆면, 유틸은 짝이 되는 무기 옆을 고른다
 export function autoSpot(parts, k) {
   const d = PARTS[k], c = coreOf(parts), seen = new Set(), from = [], [ha] = bodyOf(parts); let best = null, bs = -Infinity;
   for (const p of parts.values()) if (isFrame(p.k)) from.push([p.x, p.y, p.z]);
   for (const [i, j] of cellsOf(parts)) from.push([i, 0, j]);
+  const guns = d.type === 'block' ? [...parts.values()].filter((q) => direct(q.k)) : [], lines = (x, y, z) => { let n = 0; for (const q of guns) if (q.y === y && Math.max(Math.abs(q.x - x), Math.abs(q.z - z)) < 3) n += 2.5; return n; };   // 블록이 무기 사선을 막지 않게
   for (const [px, py, pz] of from) for (const [a, b, e] of DIRS) {
     const x = px + a, y = py + b, z = pz + e, h = key(x, y, z);
     if (seen.has(h)) continue; seen.add(h);
     if (whyNot(parts, k, x, y, z)) continue;
     let s = -Math.hypot(x, z) - y * 0.6;
-    if (d.type === 'block') s = -Math.abs(x - c.x) - Math.abs(z - c.z) - Math.abs(y - c.y) * 1.2 - (y === 0 ? 20 : 0) - (Math.abs(x) > ha ? 4 : 0);
+    if (d.type === 'block') s = -Math.abs(x - c.x) - Math.abs(z - c.z) - Math.abs(y - c.y) * 1.2 - (y === 0 ? 20 : 0) - (Math.abs(x) > ha ? 4 : 0) - lines(x, y, z);
     else if (d.type === 'lift') s = Math.hypot(x, z) + (parts.has(key(-x, -1, -z)) ? 4 : 0) + (parts.has(key(-x, -1, z)) ? 2 : 0);   // 짝이 맞게 바깥부터
     else if (d.mel && k !== 'ram' && d.range < 7.6) s = (y === 0 ? 8 : 0) + z * 0.5 - y * 2;
     else if (k === 'ram') s = z * 2 - Math.abs(x) - y * 3;
@@ -77,6 +95,7 @@ export function autoSpot(parts, k) {
         if (PARTS[q.k].evo === k || d.evo === q.k) s += 2.5; else if (k === 'crew' && PARTS[q.k].type === 'weapon') s += 0.7;
       }
     }
+    if (s > bs - 6 && direct(k) && k !== 'ram') s -= 9 * (1 - openRate(occOf(parts, { x, y, z, k })));
     if (s > bs) { bs = s; best = [x, y, z]; }
   }
   return best;
