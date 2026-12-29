@@ -8,6 +8,7 @@
 - 브랜치 `claude/busy-johnson-nx4tmb` (저장소 기본 브랜치). PR 은 사용자가 요청할 때만 만든다.
 - 저장소는 **공개**다. 이메일·개인정보·토큰을 커밋하지 않는다.
 - 무기·강화 정리표는 `docs/WEAPONS.md`. 부품 수치나 강화 규칙을 바꾸면 함께 고친다.
+- 단계별 밸런스 조정 계획은 `docs/BALANCE.md`(아직 게임에 적용하지 않음). 밸런스 작업 전에 읽는다.
 - 규칙 설명은 `README.md`, 버전별 변경과 수치는 `CHANGELOG.md`, 조정 가능한 수치는 `public/shared/data.js`.
 - 순수 JS ES 모듈. 빌드 단계 없음. Node 18+, 의존성은 `ws` 하나. Three.js 0.169.0 은 `public/vendor/` 에 포함.
 
