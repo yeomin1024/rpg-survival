@@ -1,6 +1,6 @@
-// VERSION: v7.1.0 — 2026-12-28 — 안전구역 이동 규칙, 근거리 무기 5종과 근거리 강화, 상자 두 종류
+// VERSION: v8.0.0 — 2026-12-29 — 연사 속도 상향·1발 피해 하향(초당 피해 유지), 필살기 충전·밀치기·기절 보정
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v7.1.0';
+export const VERSION = 'v8.0.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -24,13 +24,16 @@ export const RULES = {
   sell: 0.4, maxProj: 4,
   farm: 1.8,                              // 몬스터가 쫓아오지 않아 줄어든 사냥량을 채우는 일반몹 보상 배율(돈·경험치·전리품 확률)
   koStep: 100, koWait: 5, hitWait: 2.5,
+  // 연사를 올린 만큼 '맞을 때마다' 생기는 효과를 줄인다: 필살기 충전(1타당), 무기의 밀치기·띄우기 기절 배율
+  ultHit: 0.085, ultPvpHit: 0.24, ccMul: 0.6,
+  coinMul: 0.68,                        // 주운 금화 한 개의 값 배율(연사 상향으로 늘어난 처치 수 보정, 이전 0.8)
 };
 // 레벨업 n번째에 늘어나는 본체 칸 수: 6, 5, 4, 3, 2, 이후 1
 export const bodyGain = (n) => Math.max(1, 7 - n);
 // 이동 속도와 사거리 배율은 레벨만으로 정해진다(강화·부품으로 오르지 않음). n = 레벨 - 1
 export const speedAt = (n) => 8 + 9 * Math.exp(-n / 9);                    // 레벨 1: 17 → 10: 11.3 → 30: 8.4
 export const rangeAt = (n) => 0.8 + 0.85 * Math.exp(-n / 9);               // 레벨 1: 1.65배 → 10: 1.11 → 30: 0.83
-export const need = (n) => 40 + n * 45 + n * n * 14;          // n레벨에서 다음 레벨까지 필요한 경험치
+export const need = (n) => Math.round((40 + n * 45 + n * n * 14) * 1.12);   // n레벨에서 다음 레벨까지 필요한 경험치. 1.12 = 연사 상향으로 빨라진 사냥 보정
 export const mobHpMul = (min) => 1 + min * 0.45 + min * min * 0.12;       // 시간(분)에 따른 몬스터 강화
 export const mobAtkMul = (min) => 1 + min * 0.3;
 export const mobTotal = (min) => Math.min(3000, 2400 + min * 50);           // 필드 전체의 목표 몬스터 수(유저 위치와 무관)
@@ -51,27 +54,27 @@ export const PARTS = {
   boom:     { type: 'block', name: '폭발벽', hp: 110, m: 1.6, cost: 34, d: '부서질 때 크게 터져 주위 적을 날린다' },
   hover:    { type: 'lift', name: '전방향 바퀴', hp: 130, m: 1, load: 9, cost: 14, d: '본체 밑면에 단다. 무게 9를 버티고 부서지지 않는다' },
   grav:     { type: 'lift', name: '대형 전방향 바퀴', hp: 320, m: 2, load: 21, cost: 55, d: '본체 밑면에 단다. 무게 21을 버티고 부서지지 않는다' },
-  mg:       { type: 'weapon', name: '기관총', hp: 70, m: 1.2, dmg: 7, cd: 0.2, range: 17, evo: 'crew', evoName: '개틀링', d: '가까운 적을 빠르게 쏜다' },
-  cannon:   { type: 'weapon', name: '대포', hp: 100, m: 3, dmg: 34, cd: 1.5, range: 20, r: 3.2, evo: 'radar', evoName: '거포', d: '터지는 포탄' },
-  ballista: { type: 'weapon', name: '노포', hp: 80, m: 1.8, dmg: 25, cd: 1.0, range: 22, evo: 'crew', evoName: '공성 노포', d: '일직선을 꿰뚫는다' },
-  flame:    { type: 'weapon', name: '화염방사기', mel: 1, hp: 230, m: 1.5, dmg: 8.5, cd: 0.16, range: 7.5, evo: 'engine', evoName: '지옥불', d: '가까운 무리를 태운다' },
-  tesla:    { type: 'weapon', name: '번개 코일', hp: 70, m: 1.6, dmg: 17, cd: 0.8, range: 13, n: 4, evo: 'battery', evoName: '뇌신', d: '적 사이를 옮겨 다닌다' },
-  missile:  { type: 'weapon', name: '유도탄', hp: 70, m: 1.8, dmg: 18, cd: 1.8, range: 26, n: 3, r: 2.2, evo: 'radar', evoName: '유성 탄막', d: '여러 발이 흩어져 터진다' },
-  saw:      { type: 'weapon', name: '톱날', mel: 1, hp: 380, m: 1.8, dmg: 26, cd: 0.25, range: 2.4, evo: 'engine', evoName: '분쇄기', d: '닿은 적을 갈아 버린다. 옆면에 달자' },
-  frost:    { type: 'weapon', name: '냉기 방출기', mel: 1, hp: 230, m: 1.5, dmg: 18, cd: 1.6, range: 8, evo: 'battery', evoName: '절대영도', d: '주위를 얼려 느리게 한다' },
-  shotgun:  { type: 'weapon', name: '산탄포', mel: 1, hp: 240, m: 2, dmg: 34, cd: 1.1, range: 9.5, evo: 'crew', evoName: '폭풍 산탄포', d: '앞쪽 부채꼴의 무리를 밀쳐 낸다' },
-  laser:    { type: 'weapon', name: '레이저', hp: 60, m: 1.5, dmg: 4.6, cd: 0.2, range: 14, evo: 'lens', evoName: '태양 광선', d: '일직선의 적을 계속 태운다' },
-  mortar:   { type: 'weapon', name: '박격포', hp: 100, m: 3.4, dmg: 48, cd: 2.8, range: 28, r: 4.4, evo: 'radar', evoName: '대구경 박격포', d: '느리지만 멀리, 넓게 터진다' },
-  rail:     { type: 'weapon', name: '레일건', hp: 80, m: 2.8, dmg: 95, cd: 3.8, range: 30, evo: 'battery', evoName: '전자기 가속포', d: '한 줄을 통째로 꿰뚫는 강한 한 발' },
-  poison:   { type: 'weapon', name: '독 분사기', hp: 70, m: 1.4, dmg: 5, cd: 3.2, range: 14, r: 3.4, evo: 'vamp', evoName: '역병 구름', d: '4초간 남는 독구름을 던진다' },
-  gravity:  { type: 'weapon', name: '중력포', hp: 80, m: 2.2, dmg: 22, cd: 3.4, range: 17, r: 6, evo: 'shield', evoName: '블랙홀', d: '적을 한곳으로 끌어모은다' },
-  orbit:    { type: 'weapon', name: '회전 칼날', mel: 1, hp: 300, m: 1.8, dmg: 20, cd: 0.4, range: 4.2, evo: 'engine', evoName: '칼날 폭풍', d: '둘레를 도는 칼날로 가까운 적을 벤다' },
-  drone:    { type: 'weapon', name: '드론 격납고', hp: 70, m: 1.7, dmg: 11, cd: 1.3, range: 21, n: 3, evo: 'repair', evoName: '드론 편대', d: '드론 여러 대가 흩어져 공격한다' },
-  drill:    { type: 'weapon', name: '드릴', mel: 1, hp: 420, m: 2.2, dmg: 30, cd: 0.2, range: 2.6, evo: 'engine', evoName: '천공기', d: '맞닿은 적 하나를 가장 빠르게 뚫는다' },
-  blade:    { type: 'weapon', name: '대검', mel: 1, hp: 360, m: 2, dmg: 62, cd: 1.0, range: 5.6, evo: 'vamp', evoName: '흡혈 대검', d: '앞쪽을 반원으로 넓게 벤다' },
-  lance:    { type: 'weapon', name: '장창', mel: 1, hp: 340, m: 1.8, dmg: 70, cd: 0.9, range: 7, evo: 'crew', evoName: '용기병의 창', d: '한 줄의 적을 꿰뚫어 찌른다' },
-  mace:     { type: 'weapon', name: '철퇴', mel: 1, hp: 440, m: 3, dmg: 95, cd: 1.5, range: 4.6, r: 3.2, evo: 'plate', evoName: '지진추', d: '내리쳐 둘레의 적까지 띄운다' },
-  fist:     { type: 'weapon', name: '강철 주먹', mel: 1, hp: 400, m: 2.2, dmg: 84, cd: 1.1, range: 4.4, evo: 'battery', evoName: '뇌격권', d: '적 하나를 세게 날려 버린다. 상대 기지도 밀려난다' },
+  mg:       { type: 'weapon', name: '기관총', hp: 70, m: 1.2, dmg: 3.88, cd: 0.13, range: 17, evo: 'crew', evoName: '개틀링', d: '가까운 적을 빠르게 쏜다' },
+  cannon:   { type: 'weapon', name: '대포', hp: 100, m: 3, dmg: 18.1, cd: 0.8, range: 20, r: 3.2, evo: 'radar', evoName: '거포', d: '터지는 포탄' },
+  ballista: { type: 'weapon', name: '노포', hp: 80, m: 1.8, dmg: 13.75, cd: 0.55, range: 22, evo: 'crew', evoName: '공성 노포', d: '일직선을 꿰뚫는다' },
+  flame:    { type: 'weapon', name: '화염방사기', mel: 1, hp: 230, m: 1.5, dmg: 5.85, cd: 0.11, range: 7.5, evo: 'engine', evoName: '지옥불', d: '가까운 무리를 태운다' },
+  tesla:    { type: 'weapon', name: '번개 코일', hp: 70, m: 1.6, dmg: 9.56, cd: 0.45, range: 13, n: 4, evo: 'battery', evoName: '뇌신', d: '적 사이를 옮겨 다닌다' },
+  missile:  { type: 'weapon', name: '유도탄', hp: 70, m: 1.8, dmg: 10, cd: 1, range: 26, n: 3, r: 2.2, evo: 'radar', evoName: '유성 탄막', d: '여러 발이 흩어져 터진다' },
+  saw:      { type: 'weapon', name: '톱날', mel: 1, hp: 380, m: 1.8, dmg: 15.7, cd: 0.16, range: 2.4, evo: 'engine', evoName: '분쇄기', d: '닿은 적을 갈아 버린다. 옆면에 달자' },
+  frost:    { type: 'weapon', name: '냉기 방출기', mel: 1, hp: 230, m: 1.5, dmg: 10.1, cd: 0.9, range: 8, evo: 'battery', evoName: '절대영도', d: '주위를 얼려 느리게 한다' },
+  shotgun:  { type: 'weapon', name: '산탄포', mel: 1, hp: 240, m: 2, dmg: 18, cd: 0.6, range: 9.5, evo: 'crew', evoName: '폭풍 산탄포', d: '앞쪽 부채꼴의 무리를 밀쳐 낸다' },
+  laser:    { type: 'weapon', name: '레이저', hp: 60, m: 1.5, dmg: 2.23, cd: 0.12, range: 14, evo: 'lens', evoName: '태양 광선', d: '일직선의 적을 계속 태운다' },
+  mortar:   { type: 'weapon', name: '박격포', hp: 100, m: 3.4, dmg: 25.7, cd: 1.5, range: 28, r: 4.4, evo: 'radar', evoName: '대구경 박격포', d: '느리지만 멀리, 넓게 터진다' },
+  rail:     { type: 'weapon', name: '레일건', hp: 80, m: 2.8, dmg: 50, cd: 2, range: 30, evo: 'battery', evoName: '전자기 가속포', d: '한 줄을 통째로 꿰뚫는 강한 한 발' },
+  poison:   { type: 'weapon', name: '독 분사기', hp: 70, m: 1.4, dmg: 2.92, cd: 1.8, range: 14, r: 3.4, evo: 'vamp', evoName: '역병 구름', d: '4초간 남는 독구름을 던진다' },
+  gravity:  { type: 'weapon', name: '중력포', hp: 80, m: 2.2, dmg: 11.6, cd: 1.9, range: 17, r: 6, evo: 'shield', evoName: '블랙홀', d: '적을 한곳으로 끌어모은다' },
+  orbit:    { type: 'weapon', name: '회전 칼날', mel: 1, hp: 300, m: 1.8, dmg: 11.5, cd: 0.25, range: 4.2, evo: 'engine', evoName: '칼날 폭풍', d: '둘레를 도는 칼날로 가까운 적을 벤다' },
+  drone:    { type: 'weapon', name: '드론 격납고', hp: 70, m: 1.7, dmg: 6.13, cd: 0.7, range: 21, n: 3, evo: 'repair', evoName: '드론 편대', d: '드론 여러 대가 흩어져 공격한다' },
+  drill:    { type: 'weapon', name: '드릴', mel: 1, hp: 420, m: 2.2, dmg: 16.9, cd: 0.13, range: 2.6, evo: 'engine', evoName: '천공기', d: '맞닿은 적 하나를 가장 빠르게 뚫는다' },
+  blade:    { type: 'weapon', name: '대검', mel: 1, hp: 360, m: 2, dmg: 32.9, cd: 0.55, range: 5.6, evo: 'vamp', evoName: '흡혈 대검', d: '앞쪽을 반원으로 넓게 벤다' },
+  lance:    { type: 'weapon', name: '장창', mel: 1, hp: 340, m: 1.8, dmg: 37.6, cd: 0.5, range: 7, evo: 'crew', evoName: '용기병의 창', d: '한 줄의 적을 꿰뚫어 찌른다' },
+  mace:     { type: 'weapon', name: '철퇴', mel: 1, hp: 440, m: 3, dmg: 53.8, cd: 0.85, range: 4.6, r: 3.2, evo: 'plate', evoName: '지진추', d: '내리쳐 둘레의 적까지 띄운다' },
+  fist:     { type: 'weapon', name: '강철 주먹', mel: 1, hp: 400, m: 2.2, dmg: 49.6, cd: 0.65, range: 4.4, evo: 'battery', evoName: '뇌격권', d: '적 하나를 세게 날려 버린다. 상대 기지도 밀려난다' },
   ram:      { type: 'weapon', name: '충각', mel: 1, hp: 520, m: 2.2, dmg: 0, cd: 0, range: 0, d: '앞면 전용. 들이받는 피해 +60%. 기지 무게 80부터 효과가 난다' },
   engine:   { type: 'util', name: '엔진', hp: 90, m: 1.8, v: 11, d: '버티는 무게 +11, 가속이 빨라진다' },
   crew:     { type: 'util', name: '병사석', hp: 80, m: 0.8, v: 0.25, d: '병사가 옆 칸 무기의 발사 속도를 25% 올린다' },

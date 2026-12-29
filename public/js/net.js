@@ -1,4 +1,4 @@
-// VERSION: v7.0.0 — 2026-12-28 — AI 19명과 솔로 시작
+// VERSION: v8.0.0 — 2026-12-29 — 하위 폴더(바다 2D판)에서도 서버 상태를 확인
 // 연결 계층. 솔로(브라우저 안에서 엔진 실행)와 온라인(WebSocket)이 같은 메시지를 주고받는다.
 import { Game } from '../shared/sim.js';
 import { BOT_NAMES, CLASS_KEYS, RULES, TICK } from '../shared/data.js';
@@ -57,5 +57,5 @@ export class WsConn {
 }
 
 export async function hasServer() {
-  try { const r = await fetch('api/health'); return r.ok && (await r.json()).ok === true; } catch { return false; }
+  try { const r = await fetch(new URL('../api/health', import.meta.url)); return r.ok && (await r.json()).ok === true; } catch { return false; }
 }

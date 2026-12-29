@@ -1,4 +1,4 @@
-// VERSION: v7.0.0 — 2026-12-28 — 20인 방
+// VERSION: v8.0.0 — 2026-12-29 — 20인 방, 바다 2D판 주소
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -50,5 +50,16 @@ test('정적 파일: 경로 탈출 차단', async () => {
   try {
     assert.equal(await get('/'), 200); assert.equal(await get('/api/health'), 200); assert.equal(await get('/shared/sim.js'), 200);
     for (const p of ['/../package.json', '/%2e%2e/package.json', '/..%2fserver/index.js', '/%zz']) assert.notEqual(await get(p), 200, p);
+  } finally { server.close(); }
+});
+
+test('바다 2D판: /sea 는 /sea/ 로 돌리고 index.html 을 준다', async () => {
+  const { server } = createServer();
+  await new Promise((r) => server.listen(0, r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const a = await fetch(`${base}/sea`, { redirect: 'manual' }); assert.equal(a.status, 301); assert.equal(a.headers.get('location'), '/sea/');
+    assert.match(await (await fetch(`${base}/sea/`)).text(), /심해의 왕관/);
+    assert.equal((await fetch(`${base}/sea/boot.js`)).status, 200);
   } finally { server.close(); }
 });

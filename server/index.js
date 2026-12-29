@@ -1,4 +1,4 @@
-// VERSION: v3.0.0 — 2026-12-27 — 3D 차량 엔진 대응(방 관리 로직은 그대로)
+// VERSION: v8.0.0 — 2026-12-29 — 폴더 주소(/sea/)의 index.html 제공
 // 정적 파일 + WebSocket 게임 서버.  PORT(기본 3000), LOG_LEVEL(DEBUG|INFO|WARN|ERROR|SILENT)
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -19,7 +19,8 @@ export function createServer() {
     let url;
     try { url = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
     if (url === '/api/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, version: VERSION, rooms: rooms.size })); return; }
-    const file = path.join(ROOT, url === '/' ? 'index.html' : url);
+    if (url === '/sea') { res.writeHead(301, { location: '/sea/' }).end(); return; }   // 상대 경로 자원이 깨지지 않게
+    const file = path.join(ROOT, url.endsWith('/') ? `${url}index.html` : url);
     if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return; }
     try {
       const body = await readFile(file);
