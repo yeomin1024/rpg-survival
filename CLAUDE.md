@@ -4,7 +4,7 @@
 새 세션은 이 문서를 먼저 읽고 이어서 작업한다. 사용자는 한국어로 요청하므로 **답변은 한국어**로 한다.
 
 ## 1. 지금 상태
-- 게임 버전 **v8.0.0**. 바퀴 달린 이동 기지를 조립해 싸우는 3D 로그라이크 무한 서바이벌 웹 게임. 같은 엔진의 바다 2D판(`/sea/`)이 함께 있다. 유저 + AI 합쳐 20명.
+- 게임 버전 **v8.1.0**. 바퀴 달린 이동 기지를 조립해 싸우는 3D 로그라이크 무한 서바이벌 웹 게임. 같은 엔진의 바다판(`/sea/`, 3D 가 기본, `?view=2d` 는 2D)이 함께 있다. 유저 + AI 합쳐 20명.
 - 브랜치 `claude/busy-johnson-nx4tmb` (저장소 기본 브랜치). PR 은 사용자가 요청할 때만 만든다.
 - 저장소는 **공개**다. 이메일·개인정보·토큰을 커밋하지 않는다.
 - 무기·강화 정리표는 `docs/WEAPONS.md`. 부품 수치나 강화 규칙을 바꾸면 함께 고친다.
@@ -24,10 +24,11 @@
 | `public/js/models.js` | 블록 모델 (코드로 생성) |
 | `public/js/ui.js` | HUD, 상점, 정비 화면, 상자 결과 |
 | `public/js/net.js` | 솔로 `LocalConn` (브라우저에서 엔진 실행), 온라인 `WsConn` |
-| `public/sea/` | 바다 2D판: `theme.js`(이름·용어), `view2d.js`(화면), `art.js`(그림), `boot.js`. `main.js`·`ui.js`·엔진은 공용 |
+| `public/js/settings.js` | 설정 창: 화면 품질, 혼자 하기 테스트 설정. 실제 처리는 `sim.js` 의 `COMMANDS.test` (`sandbox` 판에서만) |
+| `public/sea/` | 바다판. 공통 `theme.js`(이름·용어)·`boot.js`(화면 고르기). 3D: `view3d.js`(`render.js` 의 `View` 상속)·`models3d.js`. 2D: `view2d.js`·`art.js`. `main.js`·`ui.js`·엔진은 공용 |
 | `public/js/text.js` | 화면 문구 통로 `tx()`. 새 화면 문장은 여기를 거치고, 새 용어는 `sea/theme.js` 에도 넣는다 |
 | `server/index.js`, `server/room.js` | 온라인 방 (WebSocket). 2틱마다 스냅샷 |
-| `test/sim.test.js`, `test/server.test.js` | 규칙·서버 테스트 37개 (`test/sea.test.js` 포함) |
+| `test/sim.test.js`, `test/server.test.js` | 규칙·서버 테스트 43개 (`test/sea.test.js`, `test/sandbox.test.js` 포함) |
 | `test/simulate.js` | AI 20명 대전 요약 |
 
 ## 3. 실행과 확인
@@ -80,8 +81,11 @@ npm run simulate -- 4 normal 1
 - 화면은 `render.js` 의 `unwrap` 이 받은 좌표를 내 기지에서 가까운 쪽으로 옮긴다. 스냅샷에 새 좌표 필드를 추가하면 `unwrap` 에도 추가한다.
 - 안전구역은 `zone = SAFE`, `LOUNGE.cx` 만큼 떨어진 별도 공간이다. 필드 로직은 `!p.zone` / `!p.foot` 을 확인한다.
 - `shared/` 는 브라우저(솔로)와 서버가 같이 쓴다. Node 전용 코드를 넣지 않는다.
-- 부품 수치를 바꾸면 `bot.js`(무기 선택), `ui.js`(설명), `models.js`(모델), `build.js`(자동 장착), `sea/theme.js`·`sea/art.js`(2D 이름·그림)도 확인한다. 새 무기는 `PARTS` + `fireOne` + `PART_MODEL` + `shot` 효과(3D `render.js`, 2D `view2d.js`)가 필요하다.
+- 부품 수치를 바꾸면 `bot.js`(무기 선택), `ui.js`(설명), `models.js`(모델), `build.js`(자동 장착), `sea/theme.js`(바다 이름)·`sea/models3d.js`(바다 3D 모델)·`sea/art.js`(2D 그림)도 확인한다. 새 무기는 `PARTS` + `fireOne` + `PART_MODEL` + `shot` 효과(3D `render.js`, 2D `view2d.js`)가 필요하다.
 - 테스트에서는 몬스터를 고정(`spd: 0` 등)하고 다른 유저를 멀리 둔다. 무작위 배회 때문에 흔들린 적이 있다.
+
+- 화면 품질 단계는 `render.js` 의 `QUALITY`. 바다 3D판은 `hull`·`flag`·`floatAt`·`sway`·`wake`·`env`·`world`·`lounge` 만 덮어쓰므로, `render.js` 에서 이 이름이나 인자를 바꾸면 `view3d.js` 도 고친다.
+- 자주 부르는 거리 계산은 `Math.hypot` 대신 `hyp`/`Math.sqrt` 를 쓴다(엔진 시간 약 20% 차이).
 
 ## 7. 게임 페이지(claude.ai 아티팩트) 갱신
 - 주소 https://claude.ai/artifact/7oMPvNzAvQLGyAda74pUzz (slug `370f9d46-5e96-4f48-9e5a-ef516e0ccb77`, 소유자만 볼 수 있음). 솔로 모드만 동작한다.
@@ -91,6 +95,6 @@ npm run simulate -- 4 normal 1
 
 ## 8. 남은 일과 알려진 점
 - 직업 균형: v7.1.0 AI 2판(약 12분)에서 사망이 마법사 9, 전사 4, 궁수 4. 마법사가 약해 보이나 표본이 적어 미조정.
-- 실제 PC·휴대폰 성능 미확인. 20명·몬스터 약 2500~3000마리, 엔진 약 4.5ms/틱(개발 컨테이너).
-- `package.json` 설명이 아직 "10인" 이다.
+- 실제 PC·휴대폰 성능 미확인. 20명·몬스터 약 2500~3000마리, 엔진 약 2.9ms/틱(개발 컨테이너, v8.1.0).
+- 위 게임 페이지에는 2026-12-30 기준 다른 브랜치(`claude/confident-hypatia-m3psjh`)의 v8.0.0 이 올라가 있고 `sea/` 가 없다. 이 브랜치로 덮어쓰면 그 결과가 사라지므로 먼저 사용자에게 묻는다.
 - v4.0.0 때 받은 요구 목록이 2번부터 시작해 **1번 항목은 받은 적이 없다**.

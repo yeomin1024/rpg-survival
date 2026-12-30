@@ -1,4 +1,4 @@
-// VERSION: v8.0.0 — 2026-12-29 — 바다 2D판 화면(신규). 3D판 render.js 의 View 와 같은 통로를 갖는다
+// VERSION: v8.1.0 — 2026-12-30 — 화면 품질 설정, 테스트 설정에서 뺀 상대를 지움. 3D판 render.js 의 View 와 같은 통로를 갖는다
 // 위에서 내려다본 바다. 화면 x = 바다 x, 화면 아래 = 바다 +z. 서버·엔진이 보낸 스냅샷만 그리며 앞일을 미리 계산하지 않는다(두 스냅샷 사이 보간만).
 import { OBJS, BUNDLE, SAFE, LOUNGE, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, wd } from '../shared/data.js';
 import { key, whyNot, cellsOf } from '../shared/build.js';
@@ -16,12 +16,14 @@ export class View {
     log.info('RENDER', { event: 'view2d_ready', w: this.W, h: this.H, dpr: this.dpr });
   }
   get yaw() { return 0; } set yaw(v) { /* 위에서 보는 화면은 돌리지 않는다 */ }
-  resize() { this.W = innerWidth; this.H = innerHeight; this.dpr = Math.min(devicePixelRatio || 1, this.touch ? 1.5 : 2); this.cv.width = this.W * this.dpr; this.cv.height = this.H * this.dpr; }
+  setQuality(q) { this.pr = { low: 1, mid: 1.5, high: 2 }[q] ?? (this.touch ? 1.5 : 2); this.resize(); }
+  resize() { this.W = innerWidth; this.H = innerHeight; this.dpr = Math.min(devicePixelRatio || 1, this.pr ?? (this.touch ? 1.5 : 2)); this.cv.width = this.W * this.dpr; this.cv.height = this.H * this.dpr; }
   reset() { this.snaps = []; this.cars = new Map(); this.parts = []; this.fxs = []; this.nums = []; this.K = []; this.U = null; this.pickL = []; this.shake = 0; this.first = true; this.rt = undefined; this.cx = 0; this.cz = 0; this.s = 0; }
 
   // ── 받은 상태
   onSnap(s) {
     s.at = performance.now(); s.m = new Map(s.M.map((m) => [m[0], m])); s.p = new Map(s.P.map((p) => [p[0], p])); this.snaps.push(s); if (this.snaps.length > 6) this.snaps.shift();
+    for (const id of this.cars.keys()) if (!s.p.has(id)) this.cars.delete(id);
     this.unwrap(s); if (s.names) this.names = s.names; if (s.K) this.K = s.K;
     for (const [id, , L, body] of s.B) this.setCar(id, L, body);
   }

@@ -1,24 +1,48 @@
-// VERSION: v7.1.0 — 2026-12-28 — 앞뒤가 함께 보이는 시점, 안전구역 이동 동작, 근거리 무기 효과
+// VERSION: v8.1.0 — 2026-12-30 — 화면 품질 3단계와 자동 조절, 그리기 횟수 절감, 바다 3D판이 물려받는 지점(floatAt·wake·env 등)
 import * as THREE from '../vendor/three.module.min.js';
-import { mesh, merge, geo, partMat, hotMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, AVATAR, bodyGeo } from './models.js';
+import { mesh, merge, bake, simple, geo, partMat, hotMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, AVATAR, bodyGeo } from './models.js';
 import { OBJS, BUNDLE, SAFE, LOUNGE, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, fmtTime, wd } from '../shared/data.js';
 import { key, whyNot, cellsOf } from '../shared/build.js';
+import { log } from '../shared/log.js';
+import { tx } from './text.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t, wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
-const O = new THREE.Object3D(), C = new THREE.Color(), Y0 = 1.5, FOG = [120, 316], SPAN = RULES.half * 2, near0 = (v) => v - Math.round(v / SPAN) * SPAN, MAXP = 1400, FW = V(0, 0, 1), AX = V(1, 0, 0), Q1 = new THREE.Quaternion();
+const O = new THREE.Object3D(), C = new THREE.Color(), Y0 = 1.5, SPAN = RULES.half * 2, near0 = (v) => v - Math.round(v / SPAN) * SPAN, MAXP = 1400, FW = V(0, 0, 1), AX = V(1, 0, 0), Q1 = new THREE.Quaternion();
+
+// 화면 품질. pr 해상도 배율 상한, shadow 그림자, fog 안개 시작·끝, obj 먼 꾸러미, mob 먼 몬스터, lod 기지를 한 덩어리로 그리는 거리, parts 입자 수, simple 먼 몬스터를 간단히
+export const QUALITY = [
+  { name: 'low', pr: 1, shadow: 0, fog: [70, 180], obj: 120, mob: 130, lod: 26, parts: 450, simple: 1 },
+  { name: 'mid', pr: 1.5, shadow: 0, fog: [95, 240], obj: 190, mob: 210, lod: 44, parts: 800, simple: 1 },
+  { name: 'high', pr: 2, shadow: 1, fog: [120, 316], obj: 330, mob: 330, lod: 62, parts: MAXP, simple: 0 },
+];
 
 export class View {
   constructor(canvas, over, touch) {
-    this.touch = touch; this.over = over; this.x2 = over.getContext('2d');
+    this.touch = touch; this.Q = QUALITY[this.ql = touch ? 1 : 2]; this.auto = true; this.gy = 0; this.over = over; this.x2 = over.getContext('2d');
     const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: !touch, powerPreference: 'high-performance' })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-    this.s = new THREE.Scene(); this.s.background = new THREE.Color('#e9b98a'); this.s.fog = new THREE.Fog('#e9b98a', ...FOG);
+    this.s = new THREE.Scene(); this.s.background = new THREE.Color('#e9b98a'); this.s.fog = new THREE.Fog('#e9b98a', ...this.Q.fog);
     this.cam = new THREE.PerspectiveCamera(60, 1, 0.4, 480); this.yaw = Math.PI; this.pitch = 0.36; this.zoom = 1; this.ct = 1; this.behind = true; this.follow = false; this.dragT = 0; this.orbit = { yaw: 0.7, pitch: 0.65, d: 11 }; this.look = V(0, 0, 0);
     this.hemi = new THREE.HemisphereLight('#fff2dc', '#8a7ca0', 1.9); this.sun = new THREE.DirectionalLight('#ffe6bd', 2.6); this.sun.castShadow = true; this.sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
     const c = this.sun.shadow.camera; c.left = c.bottom = -32; c.right = c.top = 32; c.far = 90; this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.04; this.s.add(this.hemi, this.sun, this.sun.target);
     this.cars = new Map(); this.snaps = []; this.parts = []; this.rings = []; this.nums = []; this.objs = new Map(); this.avs = new Map(); this.shake = 0; this.K = []; this.F = []; this.names = []; this.build = null; this.U = null; this.pickL = []; this.mouse = null;
-    this.world(); this.lounge(); this.pools(); this.resize();
+    this.world(); this.lounge(); this.pools(); this.setLevel(this.ql, 'start');
   }
-  resize() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, this.touch ? 1.5 : 2); this.r.setPixelRatio(d); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 72 : 60; this.cam.updateProjectionMatrix(); this.dpr = Math.min(devicePixelRatio || 1, 2); this.over.width = w * this.dpr; this.over.height = h * this.dpr; this.W = w; this.H = h; }
+  // 품질: auto 는 실제 프레임을 재며 오르내리고, 나머지는 고정한다
+  setQuality(q) { const i = QUALITY.findIndex((o) => o.name === q); this.auto = i < 0; this.tu = null; this.setLevel(this.auto ? (this.touch ? 1 : 2) : i, q); }
+  setLevel(i, why) {
+    const Q = (this.Q = QUALITY[i]), from = this.ql; this.ql = i; this.sun.castShadow = !!Q.shadow; this.s.fog.near = Q.fog[0]; this.s.fog.far = Q.fog[1];
+    this.far.forEach((q, j) => { const k = MOB_KEYS[j], s = Q.simple ? 1 : 0; q.geometry = this.farG[j][s] ??= mesh(s ? simple(MOB_MODEL[k]) : MOB_MODEL[k]); }); this.resize();
+    log.info('RENDER', { event: 'quality', level: Q.name, before: QUALITY[from].name, why, dpr: this.r.getPixelRatio() });
+  }
+  // 자동 품질: 2초 평균 프레임이 42 미만이면 한 단계 낮춘다. 낮춰도 나아지지 않으면(절전 모드의 30프레임 제한 등) 되돌리고 고정한다
+  tune(now) {
+    const d = now - (this.pt || now); this.pt = now; if (!this.auto || d <= 0 || d > 400 || document.hidden) { if (d > 400) this.tu = null; return; }
+    const T = (this.tu ||= { n: 0, t: 0, wait: 1500 }); if (T.wait > 0) { T.wait -= d; return; } T.n++; T.t += d; if (T.t < 2000) return;
+    const fps = (T.n * 1000) / T.t; T.n = T.t = 0; this.fps = fps;
+    if (T.was) { const ok = fps > T.was * 1.08; if (!ok) { this.auto = false; this.setLevel(this.ql + 1, `no_gain ${fps.toFixed(0)}fps`); return; } T.was = 0; T.down = now; }
+    if (fps < 42 && this.ql > 0) { T.was = fps; T.wait = 800; this.setLevel(this.ql - 1, `${fps.toFixed(0)}fps`); }
+  }
+  resize() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, this.Q.pr); this.r.setPixelRatio(d); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 72 : 60; this.cam.updateProjectionMatrix(); this.dpr = Math.min(devicePixelRatio || 1, this.touch ? 1.5 : 2); this.over.width = w * this.dpr; this.over.height = h * this.dpr; this.W = w; this.H = h; }
   reset() { this.snaps = []; for (const c of this.cars.values()) this.s.remove(c.g); this.cars.clear(); for (const o of this.objs.values()) this.s.remove(o); this.objs.clear(); for (const a of this.avs.values()) this.s.remove(a.g); this.avs.clear(); this.K = []; this.F = []; this.parts.length = 0; this.nums = []; for (const q of this.rings) this.s.remove(q.m); this.rings = []; this.first = true; this.U = null; this.pickL = []; }
 
   world() {
@@ -49,18 +73,18 @@ export class View {
   avatar(cls, c) { const M = AVATAR(cls, c), g = new THREE.Group(), add = (L, x, y) => { const m = new THREE.Mesh(mesh(L), partMat); m.position.set(x, y, 0); m.castShadow = true; g.add(m); return m; }; add(M.torso, 0, 0); return { g, a: [add(M.arm, 0.74, 1.78), add(M.arm, -0.74, 1.78)], l: [add(M.leg, 0.26, 0.86), add(M.leg, -0.26, 0.86)], w: 0, t: 0 }; }
   syncObjs(L) {
     const ids = new Set(); for (const [id, t, x, z, r, own] of L) {
-      ids.add(id); { const g = this.objs.get(id); if (g) { g.position.x = x; g.position.z = z; continue; } } const k = OBJS[t], g = new THREE.Group(), m = new THREE.Mesh(mesh(OBJ_MODEL[k]), partMat); m.castShadow = true; g.add(m); g.k = k; g.m = m;
-      const disc = (c, o, s, y = 0.07) => { const d = new THREE.Mesh(this.discG, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); d.scale.setScalar(s); d.position.y = y; g.add(d); return d; };
+      ids.add(id); { const g = this.objs.get(id); if (g) { g.position.x = x; g.position.z = z; continue; } } const k = OBJS[t], g = new THREE.Group(), m = new THREE.Mesh(((this.objG ??= {})[k] ??= mesh(OBJ_MODEL[k])), partMat); m.castShadow = true; g.add(m); g.k = k; g.m = m;
+      const disc = (c, o, s, y = 0.07) => { const d = new THREE.Mesh(this.discG, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); d.scale.setScalar(s); d.position.y = y + this.gy; g.add(d); return d; };
       if (k === 'lava') { disc('#5a2018', 0.9, r + 0.5, 0.05); g.hot = disc('#ff5a18', 0.95, r, 0.08); disc('#ffb030', 0.7, r * 0.55, 0.1); } else if (k === 'mine') disc(own >= 0 ? PLAYER_COLORS[own] : '#ff4030', 0.3, 1.6); else if (k === 'tower') disc('#8ae4ff', 0.12, r); else if (k === 'mid' || k === 'boss') disc(k === 'boss' ? '#c040ff' : '#5fb0ff', 0.3, k === 'boss' ? 3.6 : 2.4);
       if (k === 'safe') { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12, 0, 6.3, 0, 1.57), new THREE.MeshBasicMaterial({ color: '#6fffb0', transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false })); g.add(b); disc('#6fffb0', 0.25, r); }
       g.position.set(x, 0, z); this.s.add(g); this.objs.set(id, g);
     }
-    for (const [id, g] of this.objs) if (!ids.has(id)) { this.s.remove(g); this.objs.delete(id); }
+    for (const [id, g] of this.objs) if (!ids.has(id)) { this.s.remove(g); for (const m of g.children) if (m.material !== partMat) m.material.dispose(); this.objs.delete(id); }
   }
   pools() {
     const inst = (g, n, m = partMat, sh = true) => { const q = new THREE.InstancedMesh(g, m, n); q.count = 0; q.castShadow = sh; q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.s.add(q); return q; };
     this.mobs = MOB_KEYS.map((k) => { const q = inst(mesh(MOB_MODEL[k]), MOBS[k].boss ? 16 : 420); q.setColorAt(0, C.set('#fff')); return q; });
-    this.far = MOB_KEYS.map((k) => { const q = inst(mesh(MOB_MODEL[k]), MOBS[k].boss ? 16 : 900, partMat, false); q.setColorAt(0, C.set('#fff')); return q; });   // 먼 몬스터: 그림자 없음, 초당 2번 갱신
+    this.farG = MOB_KEYS.map(() => []); this.far = MOB_KEYS.map((k) => { const q = inst(this.discG0 ??= new THREE.BufferGeometry(), MOBS[k].boss ? 16 : 900, partMat, false); q.setColorAt(0, C.set('#fff')); return q; });   // 먼 몬스터: 그림자 없음, 초당 2번 갱신
     this.drop = Object.fromEntries(Object.keys(DROP_MODEL).map((k) => [k, inst(mesh(DROP_MODEL[k]), k === 'coin' ? 400 : 120, partMat, k !== 'coin')]));
     this.pm = inst(new THREE.BoxGeometry(1, 1, 1), MAXP, new THREE.MeshBasicMaterial({ toneMapped: false }), false); this.pm.setColorAt(0, C.set('#fff'));
     this.ghost = new THREE.Mesh(new THREE.BoxGeometry(1.03, 1.03, 1.03), new THREE.MeshBasicMaterial({ color: '#60ff90', transparent: true, opacity: 0.45, depthWrite: false })); this.ghost.visible = false; this.s.add(this.ghost);
@@ -70,9 +94,9 @@ export class View {
   // ── 받은 상태
   onSnap(s) {
     s.at = performance.now(); s.m = new Map(s.M.map((m) => [m[0], m])); s.p = new Map(s.P.map((p) => [p[0], p])); this.snaps.push(s); if (this.snaps.length > 6) this.snaps.shift();
-    this.unwrap(s);
+    this.unwrap(s); for (const [id, c] of this.cars) if (!s.p.has(id)) this.dropCar(id, c);   // 테스트 설정에서 뺀 상대
     if (s.names) this.names = s.names; if (s.K) this.K = s.K; if (s.F) this.F = s.F; if (s.F || s.at - (this.farAt || 0) > 200) { this.farAt = s.at; this.syncFar(); }
-    const v = s.p.get(s.cam); this.syncObjs(v[7] ? [] : [...s.O, ...this.K.filter((o) => Math.abs(wd(o[2] - v[1])) >= 58 || Math.abs(wd(o[3] - v[2])) >= 58).map((o) => { const c = o.slice(); c[2] = this.nx(o[2]); c[3] = this.nz(o[3]); return c; })]);
+    const v = s.p.get(s.cam); this.syncObjs(v[7] ? [] : [...s.O, ...this.K.filter((o) => { const a = Math.abs(wd(o[2] - v[1])), b = Math.abs(wd(o[3] - v[2])), m = Math.max(a, b); return m >= 58 && m < (BUNDLE[OBJS[o[1]]] ? this.Q.obj : Math.min(130, this.Q.obj)); }).map((o) => { const c = o.slice(); c[2] = this.nx(o[2]); c[3] = this.nz(o[3]); return c; })]);
     for (const [id, , L, body] of s.B) this.setCar(id, L, body);
   }
   // 맵의 양쪽 끝이 이어져 있으므로, 받은 좌표를 모두 '보고 있는 기지에서 가까운 쪽'으로 옮겨 끊김 없이 그린다
@@ -84,32 +108,42 @@ export class View {
     for (const p of s.P) if (!p[7]) X(p, 1); for (const o of [s.M, s.D, s.O]) for (const q of o) X(q, 2); if (s.king) X(s.king, 0); if (s.F) for (let i = 0; i < s.F.length; i += 3) X(s.F, i + 1);
     for (const e of s.ev) if (e.x !== undefined && (e.zone === undefined || !e.zone)) { e.x = this.nx(e.x); e.z = this.nz(e.z); if (e.tx !== undefined) { e.tx = this.nx(e.tx); e.tz = this.nz(e.tz); } if (e.pts) for (let i = 0; i < e.pts.length; i += 2) X(e.pts, i); }
   }
+  dropCar(id, c) { this.s.remove(c.g); c.stat?.geometry.dispose(); c.lod?.geometry.dispose(); this.cars.delete(id); const a = this.avs.get(id); if (a) { this.s.remove(a.g); this.avs.delete(id); } }
+  // 바다판이 바꾸는 지점: 선체 모양, 깃발, 물결에 뜨는 높이(기울기), 물보라
+  hull(cells, color) { return bodyGeo(cells, color); }
+  flag(color) { return [[0, 0.9, 0, 0.07, 1.8, 0.07, '#5a3a20'], [0.42, 1.5, 0, 0.8, 0.5, 0.05, color]]; }
+  floatAt() { return 0; }
+  sway() { return null; }
+  wake(c, x, z, vx, vz, f, dt) { if (f > 2 && Math.random() < dt * (4 + f * 2)) { const w = Math.random() * 6.28, r = 1 + (c.hl || 1); this.p(x + Math.sin(w) * r, 0.2, z + Math.cos(w) * r, Math.sin(w) * 4 - vx * 0.2, 0.8, Math.cos(w) * 4 - vz * 0.2, 0.5, 0.32, '#cbb488', { g: 1 }); } }
   setCar(id, L, body = 0) {
     let c = this.cars.get(id); if (!c) { c = { g: new THREE.Group(), vis: new THREE.Group(), tilt: 0, roll: 0, f: 0, spin: 0 }; c.g.add(c.vis); this.s.add(c.g); this.cars.set(id, c); }
     c.vis.clear(); c.tops = new Map(); c.spins = []; c.balls = []; c.bq ??= new THREE.Quaternion(); c.map = new Map(); c.map.body = body; c.by = []; c.low = ''; const color = PLAYER_COLORS[id]; let top = 1;
     const add = (g, x, y, z) => { const m = new THREE.Mesh(g, partMat); m.position.set(x, y + Y0, z); m.castShadow = m.receiveShadow = true; c.vis.add(m); return m; };
-    const cl = cellsOf(c.map), h0 = `${body}/${color}`; this.bodyG ??= {}; add((this.bodyG[h0] ??= bodyGeo(cl, color)), 0, 0, 0); c.hl = Math.max(...cl.map((q) => Math.abs(q[1]))); if (c.lod) { c.g.remove(c.lod); c.lod.geometry.dispose(); c.lod = null; }
+    const cl = cellsOf(c.map), h0 = `${body}/${color}`; this.bodyG ??= {}; c.stat?.geometry.dispose(); const fix = [[(this.bodyG[h0] ??= this.hull(cl, color)), 0, Y0, 0]]; c.base = []; c.hots = []; c.hl = Math.max(...cl.map((q) => Math.abs(q[1]))); if (c.lod) { c.g.remove(c.lod); c.lod.geometry.dispose(); c.lod = null; }
     for (const [x, y, z, ki, lv, evo] of L) {
       const k = PART_KEYS[ki], M = PART_MODEL[k]; const from = c.vis.children.length; top = Math.max(top, y); c.map.set(key(x, y, z), { x, y, z, k, lv, evo });
-      if (M.base.length) add(geo(k, 'base', lv, evo), x, y, z);
+      const b0 = M.base.length ? [geo(k, 'base', lv, evo), x, y + Y0, z] : null; c.base.push(b0); if (b0) fix.push(b0);
       if (M.ball) { const m = add(geo(k, 'ball'), x, y - 0.02, z); m.quaternion.copy(c.bq); c.balls.push(m); }
       if (M.top) { const m = add(geo(k, 'top'), x, y, z); m.scale.setScalar(1 + (lv - 1) * 0.07); m.rotation.order = 'YXZ'; c.tops.set(key(x, y, z), { m, a: 0, k }); }
       if (M.spin) { const m = add(geo(k, 'spin'), x, y, z); m.scale.setScalar(1 + (lv - 1) * 0.07); c.spins.push([m, k === 'saw' ? 22 : 2]); }
       c.by.push(c.vis.children.slice(from));
     }
-    c.top = top; const pole = add(mesh([[0, 0.9, 0, 0.07, 1.8, 0.07, '#5a3a20'], [0.42, 1.5, 0, 0.8, 0.5, 0.05, color]]), -0.42, top + 0.4, -0.42); c.flag = pole;
+    c.top = top; fix.push([((this.flagG ??= {})[color] ??= mesh(this.flag(color))), -0.42, top + 0.4 + Y0, -0.42]);
+    c.stat = new THREE.Mesh(bake(fix), partMat); c.stat.castShadow = c.stat.receiveShadow = true; c.vis.add(c.stat);   // 고정된 부분은 한 덩어리
   }
   // 먼 기지는 부품을 한 덩어리로 합쳐 그린다(그리기 횟수 절약)
   makeLod(c) { const L = []; for (const m of c.vis.children) L.push(m.geometry.clone().applyMatrix4(O.matrix.compose(m.position, m.quaternion, m.scale))); c.lod = new THREE.Mesh(merge(L), partMat); for (const g of L) g.dispose(); c.g.add(c.lod); }
   syncFar() {
-    const n = new Array(MOB_KEYS.length).fill(0), F = this.F; for (let i = 0; i < F.length; i += 3) { const el = F[i] >= 50, t = F[i] % 50, q = this.far[t]; if (n[t] >= q.instanceMatrix.count || (this.U && Math.abs(F[i + 1] - this.U[0]) < 56 && Math.abs(F[i + 2] - this.U[1]) < 56)) continue; O.position.set(F[i + 1], MOBS[MOB_KEYS[t]].fly || 0, F[i + 2]); O.rotation.set(0, (F[i + 1] * 7 + F[i + 2] * 3) % 6.28, 0); O.scale.setScalar(el ? 1.65 : 1); O.updateMatrix(); q.setMatrixAt(n[t], O.matrix); q.setColorAt(n[t]++, C.set(el ? '#ffb0a0' : '#ffffff')); }
-    this.far.forEach((q, i) => { q.count = n[i]; q.instanceMatrix.needsUpdate = true; if (q.instanceColor) q.instanceColor.needsUpdate = true; });
+    const n = new Array(MOB_KEYS.length).fill(0), F = this.F; for (let i = 0; i < F.length; i += 3) { const el = F[i] >= 50, t = F[i] % 50, q = this.far[t], R = this.Q.mob; if (this.U && (Math.abs(F[i + 1] - this.U[0]) > R || Math.abs(F[i + 2] - this.U[1]) > R)) continue; if (n[t] >= q.instanceMatrix.count || (this.U && Math.abs(F[i + 1] - this.U[0]) < 56 && Math.abs(F[i + 2] - this.U[1]) < 56)) continue; O.position.set(F[i + 1], MOBS[MOB_KEYS[t]].fly || 0, F[i + 2]); O.rotation.set(0, (F[i + 1] * 7 + F[i + 2] * 3) % 6.28, 0); O.scale.setScalar(el ? 1.65 : 1); O.updateMatrix(); q.setMatrixAt(n[t], O.matrix); q.setColorAt(n[t]++, C.set(el ? '#ffb0a0' : '#ffffff')); }
+    this.far.forEach((q, i) => this.up(q, n[i]));
   }
+  // 쓰는 만큼만 그래픽 메모리로 보낸다
+  up(q, n) { q.count = n; q.visible = n > 0; if (!n) return; for (const [a, s] of [[q.instanceMatrix, 16], [q.instanceColor, 3]]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * s); a.needsUpdate = true; } }
 
   // ── 효과
-  p(x, y, z, vx, vy, vz, life, size, color, o = {}) { if (this.parts.length < MAXP) this.parts.push({ x, y, z, vx, vy, vz, t: life, life, s: size, c: color, g: 14, ...o }); }
+  p(x, y, z, vx, vy, vz, life, size, color, o = {}) { if (this.parts.length < this.Q.parts) this.parts.push({ x, y, z, vx, vy, vz, t: life, life, s: size, c: color, g: 14, ...o }); }
   burst(x, y, z, n, sp, color, size = 0.25, life = 0.6) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, u = Math.random() * sp; this.p(x, y, z, Math.cos(a) * u, Math.random() * sp * 0.9 + 1, Math.sin(a) * u, life * (0.6 + Math.random() * 0.6), size * (0.6 + Math.random()), Array.isArray(color) ? color[i % color.length] : color); } }
-  ring(x, z, r, color, life = 0.45, fill = false, o = {}) { if (this.rings.length > 70) return; const m = new THREE.Mesh(fill ? this.discG : this.ringG, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, opacity: 0.7 })); m.position.set(x, 0.14 + Math.random() * 0.05, z); this.s.add(m); this.rings.push({ m, r, t: life, life, fill, ...o }); }
+  ring(x, z, r, color, life = 0.45, fill = false, o = {}) { if (this.rings.length > 70) return; const m = new THREE.Mesh(fill ? this.discG : this.ringG, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, opacity: 0.7 })); m.position.set(x, 0.14 + this.gy + Math.random() * 0.05, z); this.s.add(m); this.rings.push({ m, r, t: life, life, fill, ...o }); }
   bolt(x0, y0, z0, x1, y1, z1, sp, w, len, color) { const d = V(x1 - x0, y1 - y0, z1 - z0), L = d.length() || 1; d.divideScalar(L); this.p(x0, y0, z0, d.x * sp, d.y * sp, d.z * sp, L / sp, w, color, { g: 0, len, dir: d, solid: true }); }
   seg(a, b, w, color, life) { const d = b.clone().sub(a), L = d.length() || 1; this.p((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, 0, 0, 0, life, w, color, { g: 0, len: L, dir: d.divideScalar(L), solid: true }); }
   events(L, sfx) {
@@ -162,6 +196,7 @@ export class View {
 
   // ── 한 프레임
   frame(now, dt) {
+    this.tune(now);
     const L = this.snaps, S = L.at(-1); if (!S) { this.r.render(this.s, this.cam); return; }
     const gap = L.length > 1 ? Math.max(0.02, (S.time - L[0].time) / (L.length - 1)) : 0.05, late = S.time + (now - S.at) / 1000 - gap * 1.25; this.rt = this.rt === undefined || Math.abs(late - this.rt) > 0.4 ? late : lerp(this.rt + dt, late, 0.08);
     let A = L[0], B = L[0]; for (const s of L) { if (s.time <= this.rt) A = s; B = s; if (s.time > this.rt) break; } const k = B.time > A.time ? Math.min(1, Math.max(0, (this.rt - A.time) / (B.time - A.time))) : 1;
@@ -171,7 +206,7 @@ export class View {
     for (const b of B.P) {
       const a = A.p.get(b[0]) || b, c = this.cars.get(b[0]); if (!c) continue; const vis = b[4] && b[7] === zone; c.g.visible = !!vis; if (!vis && b[0] !== S.cam) continue;
       const far = Math.hypot(b[1] - a[1], b[2] - a[2]) > 8, x = far ? b[1] : lerp(a[1], b[1], k), z = far ? b[2] : lerp(a[2], b[2], k), an = a[3] + wrap(b[3] - a[3]) * k, f = b[9], da = wrap(b[3] - a[3]) / Math.max(0.02, B.time - A.time);
-      const lw = b[13] || 0, lh = lw ? lw.join() : ''; if (lh !== c.low) { c.low = lh; c.by.forEach((L, i) => { const M = lw && lw.includes(i) ? hotMat : partMat; for (const m of L) m.material = M; }); }
+      const lw = b[13] || 0, lh = lw ? lw.join() : ''; if (lh !== c.low) { c.low = lh; for (const m of c.hots) c.vis.remove(m); c.hots = []; c.by.forEach((L, i) => { const hot = lw && lw.includes(i), M = hot ? hotMat : partMat; for (const m of L) m.material = M; const q = c.base[i]; if (hot && q) { const m = new THREE.Mesh(q[0], hotMat); m.position.set(q[1], q[2], q[3]); m.scale.setScalar(1.015); c.vis.add(m); c.hots.push(m); } }); }
       if (b[0] === S.cam) { my = an; }
       const foot = b[8] & 32; let av = this.avs.get(b[0]); if (av) av.g.visible = !!(foot && vis);
       if (foot) {                                                // 안전구역: 아바타가 걷고, 기지는 정비대에 선다
@@ -180,10 +215,10 @@ export class View {
         if (av) { const y = lerp(a[9], b[9], k), v = Math.hypot(x - (av.x ?? x), z - (av.z ?? z)) / Math.max(dt, 0.005); av.x = x; av.z = z; av.w = lerp(av.w, Math.min(1, v / 7), Math.min(1, dt * 10)); av.t += dt * 11; av.g.position.set(x, y, z); av.g.rotation.y = an; const s = y > 0.1 ? 1.1 : Math.sin(av.t) * av.w * 0.9; av.a[0].rotation.x = y > 0.1 ? -2.6 : s; av.a[1].rotation.x = y > 0.1 ? -2.6 : -s; av.l[0].rotation.x = -s; av.l[1].rotation.x = s; }
         if (b[0] === S.cam) { cx = this.build ? LOUNGE.cx + qx : x; cz = this.build ? qz : z; cy = this.build ? c.top : 1; } continue;
       }
-      const lod = !this.build && Math.hypot(x - this.cam.position.x, z - this.cam.position.z) > 62; if (lod && !c.lod) this.makeLod(c); c.vis.visible = !lod; if (c.lod) c.lod.visible = lod;
+      const lod = !this.build && Math.hypot(x - this.cam.position.x, z - this.cam.position.z) > this.Q.lod; if (lod && !c.lod) this.makeLod(c); c.vis.visible = !lod; if (c.lod) c.lod.visible = lod;
       const vx = (b[1] - a[1]) / Math.max(0.02, B.time - A.time), vz = (b[2] - a[2]) / Math.max(0.02, B.time - A.time), fw = far ? 0 : vx * Math.sin(an) + vz * Math.cos(an), sd = far ? 0 : vx * Math.cos(an) - vz * Math.sin(an);
-      c.g.position.set(x, 0, z); c.g.rotation.y = an; c.f = f; c.tilt = lerp(c.tilt, Math.max(-0.16, Math.min(0.16, fw * 0.009)), Math.min(1, dt * 6)); c.roll = lerp(c.roll, Math.max(-0.16, Math.min(0.16, -sd * 0.009)), Math.min(1, dt * 6));   // 가는 쪽으로 기운다
-      c.vis.rotation.set(c.tilt, 0, c.roll); c.vis.position.y = Math.abs(Math.sin(now / 55 + b[0])) * 0.03 * Math.min(1, Math.abs(f) / 6);
+      const sw = this.sway(x, z, an, c, b[0] === S.cam); c.g.position.set(x, sw ? sw[0] : 0, z); c.g.rotation.y = an; c.f = f; c.tilt = lerp(c.tilt, Math.max(-0.16, Math.min(0.16, fw * 0.009)), Math.min(1, dt * 6)); c.roll = lerp(c.roll, Math.max(-0.16, Math.min(0.16, -sd * 0.009)), Math.min(1, dt * 6));   // 가는 쪽으로 기운다
+      c.vis.rotation.set(c.tilt + (sw ? sw[1] : 0), 0, c.roll + (sw ? sw[2] : 0)); c.vis.position.y = Math.abs(Math.sin(now / 55 + b[0])) * 0.03 * Math.min(1, Math.abs(f) / 6);
       // 안전구역으로 이동: 3초 동안 떠올라 돌다가 빛과 함께 작아져 사라진다
       if (b[8] & 128) {
         c.wt = Math.min(RULES.warpT, (c.wt || 0) + dt); const e = c.wt / RULES.warpT, r = 2 + (c.hl || 1); c.vis.position.y += e * e * 3.2; c.vis.rotation.y = e * e * 11; c.vis.scale.setScalar(e > 0.85 ? Math.max(0.05, (1 - e) / 0.15) : 1);
@@ -192,7 +227,7 @@ export class View {
       { const v = Math.hypot(fw, sd); if (v > 0.2 && !lod) { Q1.setFromAxisAngle(AX.set(fw / v, 0, -sd / v), (v * dt) / 0.46); c.bq.premultiply(Q1); for (const w of c.balls) w.quaternion.copy(c.bq); } }   // 공 바퀴는 가는 방향으로 구른다
       for (const [m, v] of c.spins) m.rotation.y += v * dt;
       for (const T of c.tops.values()) { if (T.to !== undefined) { T.a += wrap(T.to - an - T.a) * Math.min(1, dt * 16); T.m.rotation.y = T.a; } const w = PARTS[T.k].mel; T.kick = Math.max(0, (T.kick || 0) - dt * (w ? 4 : 7)); T.m.scale.z = T.m.scale.x * (1 + T.kick * (T.k === 'lance' ? 1.1 : T.k === 'fist' ? 1.6 : T.k === 'drill' ? 0.2 : w ? 0.3 : -0.15)); if (T.k === 'blade') T.m.rotation.y = T.a + (T.kick - 0.5) * 2.6 * (T.kick > 0 ? 1 : 0); else if (T.k === 'mace') T.m.rotation.x = -T.kick * 1.2; }
-      if (!lod && f > 2 && Math.random() < dt * (4 + f * 2)) { const w = Math.random() * 6.28, r = 1 + (c.hl || 1); this.p(x + Math.sin(w) * r, 0.2, z + Math.cos(w) * r, Math.sin(w) * 4 - vx * 0.2, 0.8, Math.cos(w) * 4 - vz * 0.2, 0.5, 0.32, '#cbb488', { g: 1 }); }
+      if (!lod) this.wake(c, x, z, vx, vz, f, dt);
       if (b[8] & 1) for (let i = 0; i < 2; i++) this.p(x - vx * 0.12, 1, z - vz * 0.12, -vx * 0.4 + Math.random() * 3, 1, -vz * 0.4 + Math.random() * 3, 0.35, 0.6, i ? '#ffb040' : '#ff6a30', { g: 0 });
       if (b[8] & 2) this.p(x + (Math.random() - 0.5) * 5, 0.3, z + (Math.random() - 0.5) * 5, 0, 7, 0, 0.6, 0.3, '#ffe070', { g: 0 });
       if (b[5] < 0.5 && Math.random() < dt * 14) this.p(x, 1.6 + c.top, z, 0, 3, 0, 1, 0.5, b[5] < 0.25 ? '#ff7a30' : '#4a4450', { g: -1 });
@@ -200,7 +235,8 @@ export class View {
     }
     // 카메라
     const Bd = this.build, port = this.W < this.H; let tx = cx, tz = cz, pos;
-    if (Bd) { const o = this.orbit, ty = 1.9 + cy * 0.4; this.look.lerp(V(tx, ty, tz), this.first ? 1 : Math.min(1, dt * 10)); const d = o.d * (port ? 1.45 : 1); pos = this.look.clone().add(V(Math.sin(o.yaw) * Math.cos(o.pitch) * d, Math.sin(o.pitch) * d, Math.cos(o.yaw) * Math.cos(o.pitch) * d)); this.look.y = ty; }
+    if (Bd) { const o = this.orbit, low = this.H < 480 && !port, ty = 1.9 + cy * 0.4 - (low ? 1.5 : 0);   // 가로로 쥔 휴대폰: 아래 부품 줄에 가리지 않게 배를 위로 올린다
+      this.look.lerp(V(tx, ty, tz), this.first ? 1 : Math.min(1, dt * 10)); const d = o.d * (port ? 1.45 : low ? 1.25 : 1); pos = this.look.clone().add(V(Math.sin(o.yaw) * Math.cos(o.pitch) * d, Math.sin(o.pitch) * d, Math.cos(o.yaw) * Math.cos(o.pitch) * d)); this.look.y = ty; }
     else {
       // 기지 앞과 뒤가 함께 보이게 조금 위에서 본다. 높이는 거리(스크롤)로만 정해지고, 커서는 좌우 회전만 맡는다
       this.zs = this.first ? this.zoom : lerp(this.zs ?? this.zoom, this.zoom, Math.min(1, dt * 10)); this.pitch = 0.46 + 0.25 * Math.log(this.zs);
@@ -213,10 +249,7 @@ export class View {
     }
     this.first = false; this.shake = Math.max(0, this.shake - dt * 1.6); const sh = this.shake * 0.7; pos.x += (Math.random() - 0.5) * sh; pos.y += (Math.random() - 0.5) * sh; this.cam.position.copy(pos); this.cam.lookAt(this.look.x, this.look.y, this.look.z);
     this.cp = { x: cx, z: cz };
-    const night = hall ? 0 : zone ? 1 : 0.5 - 0.5 * Math.cos((S.time / 720) * Math.PI * 2); C.set(hall ? '#a8dcf0' : zone ? '#2a2236' : '#e9b98a').lerp(new THREE.Color('#4a2a52'), zone ? 0 : night * 0.85); this.s.background.copy(C); this.s.fog.color.copy(C); this.hemi.intensity = hall ? 2 : zone ? 1.5 : 1.9 - night * 0.6; this.sun.intensity = hall ? 2.4 : zone ? 1.7 : 2.6 - night * 0.7;
-    const fx = this.look.x - Math.sin(this.yaw) * 14, fz = this.look.z - Math.cos(this.yaw) * 14; this.sun.position.set(fx + 18, 34, fz - 14); this.sun.target.position.set(fx, 0, fz);
-    this.s.fog.near = hall ? 40 : FOG[0]; this.s.fog.far = hall ? 90 : FOG[1]; for (const q of this.far) q.visible = !hall;
-    this.ground.position.set(Math.round(cx / 10) * 10, 0, Math.round(cz / 10) * 10); this.ground.visible = !hall; for (const g of this.deco) g.visible = !hall; if (!hall) this.uC.value.set(cx, cz);
+    this.env(S, now, dt, cx, cz, hall, zone);
     this.pickL.length = 0; for (const b of B.P) if (b[4] && !b[7] && b[0] !== S.cam && !zone) { const c = this.cars.get(b[0]); if (c?.g.visible) this.pickL.push(['car', b[0], c.g.position.x, 1.5 + c.top * 0.5, c.g.position.z, 1.6 + (c.hl || 1), c.top + 3.2]); }
     // 몬스터
     const n = new Array(MOB_KEYS.length).fill(0), px = cx, pz = cz; this.bars = []; if (this.bites) for (const [i, t] of this.bites) { if (t <= dt) this.bites.delete(i); else this.bites.set(i, t - dt); }
@@ -224,20 +257,28 @@ export class View {
       if (Math.hypot(b[2] - this.cam.position.x, b[3] - this.cam.position.z) < 3 + MOBS[MOB_KEYS[b[1]]].r && this.cam.position.y < 6) continue;   // 카메라 바로 앞을 가리는 몬스터는 숨긴다
       const a = A.m.get(b[0]) || b, q = this.mobs[b[1]], i = n[b[1]]; if (i >= q.instanceMatrix.count) continue; n[b[1]]++;
       const d = MOBS[MOB_KEYS[b[1]]], x = lerp(a[2], b[2], k), z = lerp(a[3], b[3], k), el = b[5] & 1, t = now / 1000 + b[0], up = b[6] > 0 ? Math.sin(Math.PI * (1 - b[6] / 0.6)) * 2.6 : 0, bite = this.bites?.get(b[0]) || 0, hop = b[5] & 4 ? 0 : Math.abs(Math.sin(t * (d.spd * 1.7))) * (d.boss ? 0.2 : 0.28);
-      O.position.set(x, (d.fly || 0) + (d.fly ? Math.sin(t * 5) * 0.25 : hop) + up, z); O.rotation.set(b[6] > 0 ? b[6] * 9 : bite * 1.6, Math.atan2(px - x, pz - z), d.fly ? 0 : Math.sin(t * d.spd * 1.7) * 0.09); const s = el ? 1.65 : 1; O.scale.set(s, MOB_KEYS[b[1]] === 'slime' ? s * (0.85 + hop) : s, s); O.updateMatrix(); q.setMatrixAt(i, O.matrix); q.setColorAt(i, C.set(b[5] & 2 ? '#8ac8ff' : el ? '#ffb0a0' : '#ffffff'));
+      O.position.set(x, (d.fly || 0) + (d.fly ? Math.sin(t * 5) * 0.25 : hop) + up + this.floatAt(x, z), z); O.rotation.set(b[6] > 0 ? b[6] * 9 : bite * 1.6, Math.atan2(px - x, pz - z), d.fly ? 0 : Math.sin(t * d.spd * 1.7) * 0.09); const s = el ? 1.65 : 1; O.scale.set(s, MOB_KEYS[b[1]] === 'slime' ? s * (0.85 + hop) : s, s); O.updateMatrix(); q.setMatrixAt(i, O.matrix); q.setColorAt(i, C.set(b[5] & 2 ? '#8ac8ff' : el ? '#ffb0a0' : '#ffffff'));
       this.pickL.push(['mob', b[0], x, d.r + (d.fly || 0), z, d.r * (el ? 1.6 : 1) + 0.3, d.r * (el ? 3.4 : 2.4) + (d.fly || 0)]);
       if (el || d.boss) Math.hypot(x - cx, z - cz) < 45 && this.bars.push([x, d.boss ? (d.r > 2.5 ? 8 : 5.4) : 3, z, b[4], d.name, el]);
     }
-    this.mobs.forEach((q, i) => { q.count = n[i]; q.instanceMatrix.needsUpdate = true; if (q.instanceColor) q.instanceColor.needsUpdate = true; });
+    this.mobs.forEach((q, i) => this.up(q, n[i]));
     // 전리품
-    const dn = {}; for (const d of S.D) { const t = PICKUPS[d[1]], key2 = t === 'coin' && d[4] ? 'big' : t, q = this.drop[key2], i = dn[key2] || 0; if (i >= q.instanceMatrix.count) continue; dn[key2] = i + 1; O.position.set(d[2], Math.sin(now / 300 + d[0]) * 0.12 + 0.1, d[3]); O.rotation.set(0, now / 700 + d[0], 0); O.scale.setScalar(1); O.updateMatrix(); q.setMatrixAt(i, O.matrix); } for (const h in this.drop) { this.drop[h].count = dn[h] || 0; this.drop[h].instanceMatrix.needsUpdate = true; }
+    const dn = {}; for (const d of S.D) { const t = PICKUPS[d[1]], key2 = t === 'coin' && d[4] ? 'big' : t, q = this.drop[key2], i = dn[key2] || 0; if (i >= q.instanceMatrix.count) continue; dn[key2] = i + 1; O.position.set(d[2], Math.sin(now / 300 + d[0]) * 0.12 + 0.1 + this.floatAt(d[2], d[3]), d[3]); O.rotation.set(0, now / 700 + d[0], 0); O.scale.setScalar(1); O.updateMatrix(); q.setMatrixAt(i, O.matrix); } for (const h in this.drop) this.up(this.drop[h], dn[h] || 0);
     // 입자
     let m = 0; const P = this.parts;
     for (let i = 0; i < P.length; i++) { const q = P[i]; q.t -= dt; if (q.t <= 0) continue; q.vy -= q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.y < 0.1 && !q.solid) { q.y = 0.1; q.vy *= -0.4; q.vx *= 0.7; q.vz *= 0.7; } if (q.trail && Math.random() < 0.6) this.p(q.x, q.y, q.z, 0, 0.5, 0, 0.35, 0.3, q.trail, { g: 0 }); P[m++] = q; }
-    P.length = m; for (let i = 0; i < m; i++) { const q = P[i], s = q.solid ? q.s : q.s * Math.min(1, (q.t / q.life) * 1.6); O.position.set(q.x, q.y, q.z); if (q.dir) { O.quaternion.setFromUnitVectors(FW, q.dir); O.scale.set(s, s, q.len); } else { O.rotation.set(q.t * 5, q.t * 7, 0); O.scale.setScalar(s); } O.updateMatrix(); this.pm.setMatrixAt(i, O.matrix); this.pm.setColorAt(i, C.set(q.c)); } this.pm.count = m; this.pm.instanceMatrix.needsUpdate = true; this.pm.instanceColor.needsUpdate = true;
+    P.length = m; for (let i = 0; i < m; i++) { const q = P[i], s = q.solid ? q.s : q.s * Math.min(1, (q.t / q.life) * 1.6); O.position.set(q.x, q.y, q.z); if (q.dir) { O.quaternion.setFromUnitVectors(FW, q.dir); O.scale.set(s, s, q.len); } else { O.rotation.set(q.t * 5, q.t * 7, 0); O.scale.setScalar(s); } O.updateMatrix(); this.pm.setMatrixAt(i, O.matrix); this.pm.setColorAt(i, C.set(q.c)); } this.up(this.pm, m);
     this.rings = this.rings.filter((q) => { q.t -= dt; const u = 1 - q.t / q.life; q.m.scale.setScalar(q.warn ? q.r : q.r * (0.3 + 0.7 * Math.sqrt(Math.max(0, u)))); q.m.material.opacity = q.warn ? 0.18 + 0.4 * u : 0.8 * (1 - u); if (q.t <= 0) { this.s.remove(q.m); q.m.material.dispose(); return false; } return true; });
     for (const g of this.objs.values()) { if (g.hot) g.hot.material.opacity = 0.75 + Math.sin(now / 200) * 0.2; if (g.k === 'mid' || g.k === 'boss') { g.m.rotation.y = Math.sin(now / 500) * 0.12; g.m.scale.y = 1 + Math.sin(now / 160) * 0.03; } if (g.hot && Math.random() < dt * 6) this.p(g.position.x + (Math.random() - 0.5) * 6, 0.2, g.position.z + (Math.random() - 0.5) * 6, 0, 3, 0, 0.6, 0.3, '#ffb030', { g: 2 }); }
     this.ghostUpdate(); this.r.render(this.s, this.cam); this.overlay(S, B, zone, now, dt);
+  }
+
+  // 하늘·빛·땅
+  env(S, now, dt, cx, cz, hall, zone) {
+    const night = hall ? 0 : zone ? 1 : 0.5 - 0.5 * Math.cos((S.time / 720) * Math.PI * 2); C.set(hall ? '#a8dcf0' : zone ? '#2a2236' : '#e9b98a').lerp(new THREE.Color('#4a2a52'), zone ? 0 : night * 0.85); this.s.background.copy(C); this.s.fog.color.copy(C); this.hemi.intensity = hall ? 2 : zone ? 1.5 : 1.9 - night * 0.6; this.sun.intensity = hall ? 2.4 : zone ? 1.7 : 2.6 - night * 0.7;
+    const fx = this.look.x - Math.sin(this.yaw) * 14, fz = this.look.z - Math.cos(this.yaw) * 14; this.sun.position.set(fx + 18, 34, fz - 14); this.sun.target.position.set(fx, 0, fz);
+    this.s.fog.near = hall ? 40 : this.Q.fog[0]; this.s.fog.far = hall ? 90 : this.Q.fog[1]; for (const q of this.far) q.visible = !hall && q.count > 0;
+    this.ground.position.set(Math.round(cx / 10) * 10, 0, Math.round(cz / 10) * 10); this.ground.visible = !hall; for (const g of this.deco) g.visible = !hall; if (!hall) this.uC.value.set(cx, cz);
   }
 
   // ── 글자·막대는 위에 겹친 2D 캔버스에 그린다
@@ -248,17 +289,17 @@ export class View {
     const bar = (a, b, w, v, c) => { x.fillStyle = '#2a1426'; x.fillRect(a - w / 2 - 2, b - 4, w + 4, 8); x.fillStyle = c; x.fillRect(a - w / 2, b - 2, w * Math.max(0, v), 4); };
     this.nums = this.nums.filter((q) => { q.t -= dt; if (q.t <= 0) return false; q.y += dt * 2.2; const p = this.at(q.x, q.y, q.z); if (p && !this.build) { x.globalAlpha = Math.min(1, q.t * 3) * (q.dim ? 0.45 : 1); txt(q.v, p[0], p[1], q.s, q.c, 3); x.globalAlpha = 1; } return true; });
     if (this.build) { this.drawBuild(x, bar); return; }
-    for (const [a, b, c, v, n, el] of this.bars) { const p = this.at(a, b, c); if (p) { bar(p[0], p[1], el ? 50 : 90, v, '#ff5a48'); txt(el ? `${n} 대장` : n, p[0], p[1] - 14, 13, '#ffd0a0'); } }
+    for (const [a, b, c, v, n, el] of this.bars) { const p = this.at(a, b, c); if (p) { bar(p[0], p[1], el ? 50 : 90, v, '#ff5a48'); txt(tx(el ? `${n} 대장` : n), p[0], p[1] - 14, 13, '#ffd0a0'); } }
     if (this.hall) {
       for (const [id, v] of this.avs) if (v.g.visible) { const p = this.at(v.g.position.x, v.g.position.y + 3.9, v.g.position.z); if (p) txt(this.names[id]?.name || '', p[0], p[1], 14, id === S.cam ? '#fff' : PLAYER_COLORS[id]); }
-      const [sx, sz] = LOUNGE.shop, [px, pz] = LOUNGE.pads[S.cam]; for (const [a, b, h, t] of [[sx, sz, 5.2, '상점'], [px, pz, 5, '내 정비대']]) { const p = this.at(LOUNGE.cx + a, h, b); if (p) txt(t, p[0], p[1], 17, '#ffe08a'); } return;
+      const [sx, sz] = LOUNGE.shop, [px, pz] = LOUNGE.pads[S.cam]; for (const [a, b, h, t] of [[sx, sz, 5.2, '상점'], [px, pz, 5, tx('내 정비대')]]) { const p = this.at(LOUNGE.cx + a, h, b); if (p) txt(t, p[0], p[1], 17, '#ffe08a'); } return;
     }
     if (!zone) for (const o of S.O) { const k = OBJS[o[1]]; if (BUNDLE[k]) { if (Math.hypot(o[2] - this.look.x, o[3] - this.look.z) > 52) continue; const p = this.at(o[2], k === 'boss' ? 5.4 : 3.8, o[3]), r = BUNDLE[k].rec(S.my.life / 60); if (p) { txt(`${BUNDLE[k].name}: ${MOBS[MOB_KEYS[o[6]]].name}`, p[0], p[1], 14, k === 'boss' ? '#e0a0ff' : '#a8d8ff'); txt(`권장 전투력 ${r}`, p[0], p[1] + 18, 13, S.P[S.cam][6] >= r ? '#a8f0a0' : '#ff9a88'); } } else if (o[7]) { const p = this.at(o[2], k === 'safe' ? 3 : 2, o[3]); if (p) txt(`${o[7]}초`, p[0], p[1], 13, '#fff'); } }
     for (const q of B.P) { const c = this.cars.get(q[0]); if (!c?.g.visible || !q[4]) continue; const p = this.at(c.g.position.x, c.top + 4.4, c.g.position.z); if (!p) continue; const nr = Math.hypot(q[1] - this.look.x, q[2] - this.look.z) < 110; if (nr) { bar(p[0], p[1], 56, q[5], q[0] === S.cam ? '#6fe070' : '#ff7a60'); if (q[14] >= 0.01) { bar(p[0], p[1] + 8, 56, q[14], '#ffa030'); txt(`파괴 ${Math.round(q[14] * 100)}%`, p[0], p[1] + 21, 12, '#ffc070', 3); } } if (!nr) { txt(this.names[q[0]]?.name || '', p[0], p[1], 12, PLAYER_COLORS[q[0]], 3); continue; } if (q[0] !== S.cam) txt(`${this.names[q[0]]?.name || ''}  Lv.${q[12]}  전투력 ${q[6]}`, p[0], p[1] - 15, 13, PLAYER_COLORS[q[0]]); }
     this.marks(S, x, txt);
     // 화면 밖 위협 화살표: 폐허의 왕과 가장 가까운 상대 3명
     const arrow = (tx, tz, c, t) => { const a = tx - this.look.x, b = tz - this.look.z, d = Math.hypot(a, b); if (d < 24) return; const y = this.yaw, r = a * Math.cos(y) - b * Math.sin(y), f = -a * Math.sin(y) - b * Math.cos(y), L = Math.hypot(r, f) || 1, R = Math.min(this.W, this.H) * 0.36, X = this.W / 2 + (r / L) * R, Y2 = this.H / 2 - (f / L) * R; x.save(); x.translate(X, Y2); x.rotate(Math.atan2(r, f)); x.fillStyle = c; x.strokeStyle = '#2a1426'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -11); x.lineTo(9, 7); x.lineTo(-9, 7); x.closePath(); x.stroke(); x.fill(); x.restore(); if (t) txt(t, X, Y2 + 19, 12, c, 3); };
-    if (!zone) { if (S.king) arrow(S.king[0], S.king[1], '#d080ff', '폐허의 왕'); const dist = (q) => Math.hypot(q[1] - this.look.x, q[2] - this.look.z); for (const q of S.P.filter((o) => o[0] !== S.cam && o[4] && !o[7]).sort((a, b) => dist(a) - dist(b)).slice(0, 3)) arrow(q[1], q[2], PLAYER_COLORS[q[0]], `${Math.round(Math.hypot(q[1] - this.look.x, q[2] - this.look.z))}칸`); }
+    if (!zone) { if (S.king) arrow(S.king[0], S.king[1], '#d080ff', tx('폐허의 왕')); const dist = (q) => Math.hypot(q[1] - this.look.x, q[2] - this.look.z); for (const q of S.P.filter((o) => o[0] !== S.cam && o[4] && !o[7]).sort((a, b) => dist(a) - dist(b)).slice(0, 3)) arrow(q[1], q[2], PLAYER_COLORS[q[0]], `${Math.round(Math.hypot(q[1] - this.look.x, q[2] - this.look.z))}칸`); }
   }
   // 화면의 점에서 가장 가까운 공격 대상(몬스터, 상대 기지)
   pick(px, py, pad = 16) {
@@ -271,10 +312,11 @@ export class View {
     const id = (q) => T && q[0] === (T[0] ? 'car' : 'mob') && q[1] === T[1], h = this.mouse && this.pick(...this.mouse);
     if (h && !id(h)) box(h, '#fff6e0', 2); const t = this.pickL.find(id); if (t) box(t, '#ff4a3a', 4, '집중 공격');
   }
+  get mm() { return ['#7c9a42', '#8a6a3a', '#8a3ac0']; }   // 미니맵 색: 바탕, 중간몹, 보스
   // 미니맵: 맵이 이어져 있으므로 늘 내가 가운데에 온다
   minimap(cv, S) {
     const x = cv.getContext('2d'), W = cv.width, me = S.P[S.cam], c = me[7] ? [0, 0] : [me[1], me[2]], q = (v) => W / 2 - (near0(v) / SPAN) * W, dot = (a, b, r, k) => { const X = q(a - c[0]), Y = q(b - c[1]); x.fillStyle = '#2a1426'; x.fillRect(X - r - 2, Y - r - 2, r * 2 + 4, r * 2 + 4); x.fillStyle = k; x.fillRect(X - r, Y - r, r * 2, r * 2); };
-    x.fillStyle = '#7c9a42'; x.fillRect(0, 0, W, W); for (const [, t, a, b] of this.K) if (BUNDLE[OBJS[t]]) { const o = OBJS[t] === 'boss', r = o ? 3 : 2; x.fillStyle = o ? '#8a3ac0' : '#8a6a3a'; x.fillRect(q(a - c[0]) - r, q(b - c[1]) - r, r * 2, r * 2); }
+    const mm = this.mm; x.fillStyle = mm[0]; x.fillRect(0, 0, W, W); for (const [, t, a, b] of this.K) if (BUNDLE[OBJS[t]]) { const o = OBJS[t] === 'boss', r = o ? 3 : 2; x.fillStyle = o ? mm[2] : mm[1]; x.fillRect(q(a - c[0]) - r, q(b - c[1]) - r, r * 2, r * 2); }
     if (S.king) dot(S.king[0], S.king[1], 8, '#c050ff'); for (const p of S.P) if (p[4] && !p[7]) dot(p[1], p[2], p[0] === S.cam ? 8 : 5, PLAYER_COLORS[p[0]]);
   }
 

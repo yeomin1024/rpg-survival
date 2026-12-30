@@ -1,6 +1,6 @@
-// VERSION: v8.0.0 — 2026-12-29 — 연사 속도 상향·1발 피해 하향(초당 피해 유지), 필살기 충전·밀치기·기절 보정
+// VERSION: v8.1.0 — 2026-12-30 — 버전 번호만 갱신(수치 변경 없음)
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v8.0.0';
+export const VERSION = 'v8.1.0';
 export const TICK = 1 / 30;
 
 export const RULES = {

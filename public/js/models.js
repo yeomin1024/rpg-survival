@@ -1,4 +1,4 @@
-// VERSION: v7.1.0 — 2026-12-28 — 근거리 무기 5종과 1회용 상자 모델
+// VERSION: v8.1.0 — 2026-12-30 — 움직이지 않는 부품을 한 덩어리로 굽는 bake, 먼 몬스터용 간단한 모델 simple
 import * as THREE from '../vendor/three.module.min.js';
 import { LV_COLORS } from '../shared/data.js';
 
@@ -77,6 +77,20 @@ export function merge(L) {
   for (const a of ['position', 'normal', 'color']) { const F = new Float32Array(n * 3); let o = 0; for (const q of L) { F.set(q.attributes[a].array, o); o += q.attributes[a].array.length; } g.setAttribute(a, new THREE.BufferAttribute(F, 3)); }
   const I = new Uint32Array(k); let o = 0, b = 0; for (const q of L) { for (const i of q.index.array) I[o++] = i + b; b += q.attributes.position.count; } g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
 }
+
+// [도형, x, y, z] 목록을 한 덩어리로 굽는다. 부품마다 따로 그리던 것을 한 번에 그려 휴대폰의 그리기 횟수를 줄인다
+export function bake(L) {
+  let n = 0, k = 0; for (const [q] of L) { n += q.attributes.position.count; k += q.index.count; }
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), I = new Uint32Array(k); let b = 0, o = 0;
+  for (const [q, x, y, z] of L) {
+    const A = q.attributes, p = A.position.array, m = A.position.count, at = b * 3; N.set(A.normal.array, at); C.set(A.color.array, at);
+    for (let i = 0; i < m * 3; i += 3) { P[at + i] = p[i] + x; P[at + i + 1] = p[i + 1] + y; P[at + i + 2] = p[i + 2] + z; }
+    for (const i of q.index.array) I[o++] = i + b; b += m;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
+}
+// 먼 몬스터: 가장 큰 상자 몇 개만 남긴다
+export const simple = (L, n = 4) => [...L].sort((a, b) => b[3] * b[4] * b[5] - a[3] * a[4] * a[5]).slice(0, n);
 
 // 본체 판
 export function bodyGeo(cells, color) {

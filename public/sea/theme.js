@@ -1,5 +1,5 @@
-// VERSION: v8.0.0 — 2026-12-29 — 바다 2D판 테마(신규)
-// 규칙과 수치는 그대로 두고 이름·설명·화면 문구만 바다로 바꾼다. 이 파일은 바다 2D판에서만 불러온다.
+// VERSION: v8.1.0 — 2026-12-30 — 2D·3D 화면이 함께 쓰는 바다 테마, 새 용어
+// 규칙과 수치는 그대로 두고 이름·설명·화면 문구만 바다로 바꾼다. 이 파일은 바다판(2D·3D)에서만 불러온다.
 import { PARTS, MOBS, ITEMS, BOXES, BUNDLE, CLASSES, RELICS } from '../shared/data.js';
 import { setText } from '../js/text.js';
 import { log } from '../shared/log.js';
@@ -41,7 +41,7 @@ const TERMS = {
   '폐허의 왕관': '심해의 왕관', '폐허의 왕': '크라켄', '대형 전방향 바퀴': '대형 부력통', '전방향 바퀴': '부력통', '바퀴': '부력통', '꾸러미': '보물섬', '안전구역': '항구',
   '기지 강화 상자': '선박 개조 상자', '1회용 상자': '표류 보급 상자', '랜덤상자': '표류 상자', '기지': '배', '코어': '조타대', '본체': '갑판', '차체': '선체', '차량': '배', '몬스터': '바다 괴물',
   '간이 안전구역': '평온의 부표', '빈 땅': '빈 바다', '왕은 더 강해져': '크라켄은 더 강해져', '대, 최다 연속': '척, 최다 연속',
-  '정비대': '조선대', '지뢰': '기뢰', '용암': '불기름', '감전탑': '번개 부표', '아바타': '선원', '맵': '바다', '필드': '먼바다', '땅': '물', '유틸': '장비',
+  '정비대': '조선대', '지뢰': '기뢰', '용암': '불기름', '감전탑': '번개 부표', '아바타': '선원', '맵': '바다', '필드': '먼바다', '땅': '물', '유틸': '장비', '블록과 바퀴': '선체와 부력통',
 };
 const PAIRS = [['이', '가'], ['을', '를'], ['은', '는'], ['과', '와'], ['으로', '로'], ['이나', '나']];
 const fixJosa = (word, josa) => {
@@ -50,7 +50,7 @@ const fixJosa = (word, josa) => {
   return pair[hard ? 0 : 1];
 };
 
-export function applyTheme() {
+export function applyTheme(edition = 'sea2d') {
   const dict = { ...TERMS }, put = (obj, name) => { if (obj.name && obj.name !== name) dict[obj.name] = name; dict[name] = name; obj.name = name; };
   for (const [k, [name, d, evo]] of Object.entries(PART)) { put(PARTS[k], name); PARTS[k].d = d; if (evo) { dict[PARTS[k].evoName] = evo; dict[evo] = evo; PARTS[k].evoName = evo; } }
   for (const [k, name] of Object.entries(MOB)) put(MOBS[k], name);
@@ -64,6 +64,6 @@ export function applyTheme() {
   const re = new RegExp(`(${Object.keys(dict).sort((a, b) => b.length - a.length).join('|')})((?:으로|이나|나|이|가|을|를|은|는|과|와|로)(?![가-힣]))?`, 'g');
   const sea = (s) => String(s).replace(re, (m, w, josa) => (dict[w] === w ? m : dict[w] + (josa ? fixJosa(dict[w], josa) : '')));
   setText(sea);
-  log.info('INIT', { event: 'theme', edition: 'sea2d', terms: Object.keys(dict).length });
+  log.info('INIT', { event: 'theme', edition, terms: Object.keys(dict).length });
   return sea;
 }

@@ -1,4 +1,4 @@
-// VERSION: v7.1.0 — 2026-12-28 — 키로 가는 안전구역 이용, 새 근거리 무기 대응
+// VERSION: v8.1.0 — 2026-12-30 — 사냥감 찾기에서 먼 몬스터를 먼저 걸러 계산량을 줄임(판단은 그대로)
 import { PARTS, RULES, BUNDLE, LOUNGE, partCost, wd } from './data.js';
 
 // 안전구역: 상점까지 걸어가 사고, 수리가 끝나면 나온다
@@ -14,7 +14,7 @@ function shop(g, p, A) {
   } else { p.inp = { mx: 0, mz: 0 }; if (p.loungeT < 90 || ![...p.parts.values()].some((q) => q.hp < q.mhp * 0.9)) { A.cool = g.time + 110; g.cmd(p.id, { c: 'warp' }); } }
 }
 
-const far = (a, b) => Math.hypot(wd(a.x - b.x), wd(a.z - b.z));
+const far = (a, b) => { const x = wd(a.x - b.x), z = wd(a.z - b.z); return Math.sqrt(x * x + z * z); };
 const HAZ = { mine: 3, lava: 0, tower: 0 };
 
 // 남는 돈으로 기지를 두껍게 하고, 보관함 부품을 단다. 싸움터에서도 할 수 있다
@@ -72,7 +72,7 @@ export function think(g, p, dt) {
     } else if (king) { const d = far(p, king); face = king; go(king, d > reach * 0.8 + 3 ? 3 : -1.5); if (d < reach + 3) p.focus = king; }
     else if (B && n < 25) { if (go(B.o, 2.4) < 5 + edge) g.cmd(p.id, { c: 'use' }); }
     // ⑤ 가깝고, 경험치가 많고, 이길 만한 몬스터부터
-    let t = null, tv = 0; for (const m of g.mobs) if (!m.dead && !m.zone && m.k !== 'king') { const d = far(m, p); if (d > 90 || ((m.d.boss || m.elite) && p.power < m.atk * (m.d.boss ? 7 : 5))) continue; const v = (m.d.xp + 1.5) * (m.elite ? 6 : 1) / (d + 9) ** 1.6; if (v > tv) { tv = v; t = m; } }
+    let t = null, tv = 0; for (const m of g.mobs) if (!m.dead && !m.zone && m.k !== 'king') { const ax = wd(m.x - p.x); if (ax > 90 || ax < -90) continue; const d = far(m, p); if (d > 90 || ((m.d.boss || m.elite) && p.power < m.atk * (m.d.boss ? 7 : 5))) continue; const v = (m.d.xp + 1.5) * (m.elite ? 6 : 1) / (d + 9) ** 1.6; if (v > tv) { tv = v; t = m; } }
     if (t && !foe) { const d = far(t, p); if (d > (melee ? 1 : reach * 0.7)) go(t, melee ? 2.4 : 1.6); face ||= t; if (t.d.boss && d < reach + t.r) p.focus = t; }
   }
   // ⑥ 전리품: 상자와 부품을 먼저
