@@ -1,6 +1,7 @@
-// VERSION: v8.1.0 — 2026-12-30 — 움직이지 않는 부품을 한 덩어리로 굽는 bake, 먼 몬스터용 간단한 모델 simple
+// VERSION: v8.5.0 — 2026-12-30 — 무기는 arms.js 의 새 모델로 그림
 import * as THREE from '../vendor/three.module.min.js';
 import { LV_COLORS } from '../shared/data.js';
+import { ARMS, armGeo, armMat } from './arms.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1), CP = cube.attributes.position.array, CN = cube.attributes.normal.array, CI = cube.index.array, col = new THREE.Color();
 // 상자: [x, y, z, 너비, 높이, 깊이, 색, (Y축 회전)]
@@ -107,11 +108,13 @@ function ball(dark, light, r) {
   g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.deleteAttribute('uv'); return g;
 }
 const cache = new Map(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+// 무기는 arms.js 의 둥근 모델을, 나머지 부품은 PART_MODEL 의 블록 모델을 쓴다
+export const hasSlot = (k, slot) => (ARMS[k] ? !!ARMS[k][slot] : !!PART_MODEL[k][slot]?.length), topMat = (k) => (ARMS[k] ? armMat : mat);
 export const partMat = mat, hotMat = mat.clone();   // hotMat: 곧 부서질 부품. 렌더러가 매 프레임 붉은빛을 바꾼다
 export function geo(k, slot, lv = 1, evo = 0) {
   const h = `${k}/${slot}/${lv}/${evo}`; if (cache.has(h)) return cache.get(h);
   let g; const M = PART_MODEL[k];
-  if (slot === 'ball') g = ball(...M.ball); else { let L = M[slot] || []; if (slot === 'base' && lv > 1) { const c = evo ? '#ff5ad0' : LV_COLORS[lv - 1]; L = [...L, [0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [0, -0.45, 0, 0.98, 0.1, 0.98, c]]; } g = mesh(L); }
+  if (slot === 'ball') g = ball(...M.ball); else { const arm = armGeo(k, slot); let L = arm ? [] : M[slot] || []; if (slot === 'base' && lv > 1) { const c = evo ? '#ff5ad0' : LV_COLORS[lv - 1]; L = [...L, [0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, 0.44, 0.16, 0.14, 0.16, c], [0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [-0.44, -0.44, -0.44, 0.16, 0.14, 0.16, c], [0, -0.45, 0, 0.98, 0.1, 0.98, c]]; } g = arm ? (L.length ? merge([arm, mesh(L)]) : arm) : mesh(L); }
   cache.set(h, g); return g;
 }
 
@@ -167,7 +170,7 @@ export function thumbs(keys, items = []) {
   const out = {}, r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(112, 112, false);
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 20); c.position.set(2.7, 2.3, 3.5); c.lookAt(0, 0.02, 0.1);
   s.add(new THREE.HemisphereLight('#fff', '#8a7090', 2.2)); const d = new THREE.DirectionalLight('#fff', 2.2); d.position.set(3, 5, 2); s.add(d);
-  for (const k of keys) { const g = new THREE.Group(); for (const q of ['base', 'top', 'spin', 'ball']) if (PART_MODEL[k][q]) g.add(new THREE.Mesh(geo(k, q), mat)); if (k === 'ram') g.position.z = -0.1; if (k === 'saw' || k === 'orbit') g.scale.setScalar(0.75); s.add(g); r.render(s, c); out[k] = r.domElement.toDataURL(); s.remove(g); }
+  for (const k of keys) { const g = new THREE.Group(); for (const q of ['base', 'top', 'spin', 'ball']) if (q === 'ball' ? PART_MODEL[k].ball : hasSlot(k, q)) g.add(new THREE.Mesh(geo(k, q), q === 'top' || q === 'spin' ? topMat(k) : mat)); if (ARMS[k]) { const b = new THREE.Box3().setFromObject(g), z = b.getSize(new THREE.Vector3()), c0 = b.getCenter(new THREE.Vector3()), f = Math.min(1, 1.95 / Math.max(z.z, z.x, z.y)); g.scale.setScalar(f); g.position.copy(c0).multiplyScalar(-f); } s.add(g); r.render(s, c); out[k] = r.domElement.toDataURL(); s.remove(g); }
   for (const k of items) { const g = new THREE.Mesh(mesh(ITEM_MODEL[k] || DROP_MODEL[k]), mat); g.scale.setScalar(0.85); g.position.y = -0.5; s.add(g); r.render(s, c); out[k in out ? `i_${k}` : k] = out[`i_${k}`] = r.domElement.toDataURL(); s.remove(g); }
   r.dispose(); r.forceContextLoss(); return out;
 }

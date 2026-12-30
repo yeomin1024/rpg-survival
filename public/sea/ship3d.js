@@ -1,6 +1,7 @@
-// VERSION: v8.2.0 — 2026-12-30 — 배 모델(신규): 갑판 칸을 감싸는 곡면 선체, 레벨 단계별 모양 6가지
+// VERSION: v8.5.0 — 2026-12-30 — 레벨마다 조금씩 커지는 선체. 외곽선은 충돌 규칙(build.js hullLines)과 같은 선
 // 좌표는 부품 칸과 같다(칸 가운데가 정수, 갑판 윗면 y = 0.5, 앞이 +z). 화면 전용이며 규칙에는 영향이 없다.
 import * as THREE from '../vendor/three.module.min.js';
+import { hullLines, stageMix, shape } from '../shared/build.js';
 
 const D = 0.5, GOLD = '#e0ae45', CREAM = '#f4ead0', IRON = '#2b323b', GLOW = '#ffe08a', tint = new THREE.Color();
 // 면을 모아 도형 하나로 만든다. 면마다 법선이 하나라 블록 모델과 같은 각진 느낌이 난다
@@ -33,23 +34,17 @@ const SPEC = [
   { fb: 2.0, dr: 1.6, st: 3.1, bw: 3.7, rl: 0.44, rb: 1.5, rs: 1.2, ch: 2.1, m: 7.1, bul: '#8a2a24', band: '#2c1712', low: '#6a2c1c', foul: '#1f4a4a', trim: '#f0bf4a', deck: ['#c8965c', '#b5834a'] },
   { fb: 2.45, dr: 1.9, st: 3.9, bw: 4.6, rl: 0.5, rb: 1.9, rs: 1.6, ch: 2.9, m: 8.4, bul: '#1f3160', band: '#0f1730', low: '#33214a', foul: '#8f2620', trim: '#ffd052', deck: ['#c08a52', '#a87440'] },
 ];
-const T0 = 0.42, shape = (t) => (t <= 0 ? 0.84 : t >= 1 ? 0 : t < T0 ? 1 - 0.16 * ((T0 - t) / T0) ** 2 : 1 - ((t - T0) / (1 - T0)) ** 2.4);
 const cache = new Map();
 
-// 갑판 칸을 모두 품는 가장 날씬한 선체 치수. 모양은 언제나 좌우 대칭이다
-export function lines(cells, stage) {
-  const S = SPEC[stage], x1 = Math.max(...cells.map((c) => Math.abs(c[0]))), z0 = Math.min(...cells.map((c) => c[1])), z1 = Math.max(...cells.map((c) => c[1])), zs = z0 - 0.5 - S.st; let best = null, bs = 1e9;
-  for (let e = 0; e <= 5; e += 0.2) for (let w = 0.12; w <= 0.95; w += 0.06) {
-    const zb = z1 + 0.5 + S.bw + e, B = x1 + 0.5 + w, at = (z) => B * shape((z - zs) / (zb - zs)); if (e + w * 4 >= bs) break;
-    if (cells.every(([x, z]) => Math.min(at(z - 0.5), at(z + 0.5)) >= Math.abs(x) + 0.55)) { bs = e + w * 4; best = { B, zs, zb }; }
-  }
-  best ||= { B: x1 + 1.5, zs, zb: z1 + 6 + S.bw }; const { B, zb } = best;
-  return { ...best, S, stage, z0, z1, wl: D - S.fb, fb: S.fb, dr: S.dr, hl: (zb - zs) / 2, mid: (zs + zb) / 2, at: (z) => B * shape((z - zs) / (zb - zs)) };
+// 선체 치수. 외곽선은 충돌 규칙과 같은 build.js 의 hullLines 를 쓴다. 단계 사이 레벨에서는 뱃전과 돛대가 다음 단계 쪽으로 조금씩 커진다
+export function lines(cells, lv) {
+  const H = hullLines(cells.length, lv), a = SPEC[H.stage], b = SPEC[Math.min(5, H.stage + 1)], S = { ...a, st: H.st, bw: H.bw }; for (const k of ['fb', 'dr', 'rl', 'rb', 'rs', 'ch', 'm']) if (a[k]) S[k] = a[k] + (b[k] - a[k]) * H.f * 0.85;
+  return { ...H, S, wl: D - S.fb, fb: S.fb, dr: S.dr };
 }
 
-export function ship(cells, color, stage) {
-  const h = `${cells.length}/${color}/${stage}`; if (cache.has(h)) return cache.get(h);
-  const L = lines(cells, stage), { B, zs, zb, S, wl, z0, z1 } = L, g = new Build(), N = 26, bw = zb - z1 - 0.5, st = S.st, smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function ship(cells, color, lv) {
+  const [stage, mix] = stageMix(lv), h = `${cells.length}/${color}/${stage}/${mix.toFixed(2)}`; if (cache.has(h)) return cache.get(h);
+  const L = lines(cells, lv), { B, zs, zb, S, wl, z0, z1 } = L, g = new Build(), N = 26, bw = zb - z1 - 0.5, st = S.st, smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   const rail = (t) => S.rl + S.rb * smooth(0.66, 1, t) ** 1.5 + S.rs * (1 - smooth(0, 0.24, t));
   // 뱃전 단면: [높이, 폭 배율, 앞이 짧아지는 길이, 뒤가 짧아지는 길이, 아래 띠의 색]
   const J = [[(t) => D + rail(t), 1.05, 0, 0, S.bul], [() => D - 0.02, 1.03, 0.1 * bw, 0, color], [() => D - 0.02 - S.fb * 0.14, 1.05, 0.14 * bw, 0.02 * st, S.band], [() => D - S.fb * 0.62, 1.02, 0.28 * bw, 0.08 * st, S.low], [() => wl - 0.04, 0.95, 0.44 * bw, 0.16 * st, S.foul], [() => wl - S.dr * 0.55, 0.72, 0.68 * bw, 0.4 * st, S.foul], [() => wl - S.dr, 0.12, 0.95 * bw, 0.62 * st, S.foul]];
@@ -108,7 +103,7 @@ export function ship(cells, color, stage) {
   }
   { const y = D + S.ch + S.rl + S.rs * 0.6, z = zs + 0.15, H = 1.5 + stage * 0.42; r.beam([0, D + S.ch, z], [0, y + H, z - 0.35], 0.06, S.trim, 0.7); flag(0, y + H - 0.5, z - 0.35, 1.1 + stage * 0.32, 0.7 + stage * 0.16); }
   if (stage >= 4) for (const s of [-1, 1]) { const z = zs + st * 0.72, x = s * L.at(z) * 0.86, y = D + S.ch * 0.56; r.beam([x, y, z], [x, y + 2.6, z], 0.06, S.trim); flag(x, y + 2.3, z, 1.2, 0.5, 2); }
-  const o = { ...L, geo: g.geo(), rig: r.geo() }; cache.set(h, o); return o;
+  const o = { ...L, geo: g.geo(), rig: r.geo() }; cache.set(h, o); if (cache.size > 70) { const [k, q] = cache.entries().next().value; cache.delete(k); q.geo.dispose(); } return o;
 }
 
 // 갑판 밑 부력통은 뱃전에 매달고, 충각은 뱃머리 곡면에 붙인다. 규칙의 칸과 보이는 자리를 잇는다

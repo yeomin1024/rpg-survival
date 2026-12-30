@@ -1,4 +1,4 @@
-/* VERSION: v8.4.0 — 2026-12-30 — 전체 화면 안내 */
+/* VERSION: v8.5.0 — 2026-12-30 — 돌진 게이지 색, 풀 수 없는 꾸러미 버튼 */
 @font-face{font-family:Galmuri11;src:url(fonts/Galmuri11.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Galmuri11;font-weight:700;src:url(fonts/Galmuri11-Bold.woff2) format("woff2");font-display:swap}
 :root{color-scheme:light;--ink:#2e1a2b;--paper:#f3e3bb;--paper2:#e4cd98;--edge:#54283a;--edge2:#8d4a4c;--teal:#177a78;--red:#c23a2e;--gold:#e9b53c;--t:calc(env(safe-area-inset-top,0px) + var(--ct,0px) + var(--ut,0px));--b:calc(env(safe-area-inset-bottom,0px) + var(--cb,0px));--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
@@ -49,7 +49,7 @@ h1{font-size:clamp(40px,9vw,76px);line-height:1.05;color:#ffe08a;text-shadow:0 3
 #gate{position:absolute;left:50%;top:62%;translate:-50%;color:var(--ink);font-weight:700}
 #quick{position:absolute;right:calc(14px + var(--r));bottom:calc(14px + var(--b));display:flex;gap:10px;align-items:end}
 #quick button{position:relative;width:84px;height:84px;padding:0;background:#3a1c34;color:#fff6e0;border-color:#f0d490;box-shadow:0 0 0 2px var(--edge);display:grid;place-content:center;gap:2px}#quick button>i{position:absolute;inset:0;background:#23142acc;transform-origin:top}#quick b,#quick kbd{position:relative}#quick kbd{font:13px Galmuri11,sans-serif;color:#e4cd98}
-#quick #qult.on{background:#c8501e;animation:glow .6s infinite alternate}#quick #qboost{background:#1d6f73}#quick sup{position:absolute;right:-6px;top:-8px;background:var(--red);padding:0 7px;font-size:14px;line-height:22px}
+#quick #qult.on{background:#c8501e;animation:glow .6s infinite alternate}#quick #qboost{background:linear-gradient(#35c4c8,#1a7f88)}#quick #qboost.low{background:#a8442c}#gate.no{opacity:.85;filter:grayscale(.8)}#quick #qwarp b{text-align:center;line-height:1.2}#quick sup{position:absolute;right:-6px;top:-8px;background:var(--red);padding:0 7px;font-size:14px;line-height:22px}
 @keyframes glow{to{box-shadow:0 0 0 2px var(--edge),0 0 16px 5px #ffd040}}
 #quick .off{opacity:.55}
 #items{position:absolute;right:calc(406px + var(--r));bottom:calc(14px + var(--b));display:flex;gap:8px}#items button{position:relative;width:60px;height:60px;padding:0;background:#3a1c34d0;border-color:#f0d490;box-shadow:none}#items img{width:54px;height:54px}#items sup{position:absolute;right:-5px;top:-7px;background:var(--edge);color:#fff;font-size:13px;line-height:19px;padding:0 5px}#items kbd{position:absolute;left:3px;bottom:0;font:13px Galmuri11,sans-serif;color:#ffe08a}

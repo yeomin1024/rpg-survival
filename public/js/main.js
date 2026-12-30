@@ -1,4 +1,4 @@
-// VERSION: v8.4.0 — 2026-12-30 — 전체 화면 버튼과 시작할 때 자동 전체 화면
+// VERSION: v8.5.0 — 2026-12-30 — 누르는 동안 쓰는 돌진, 도움말 갱신
 import { tx } from './text.js';
 import { UI, $, esc } from './ui.js';
 import { LocalConn, WsConn, hasServer } from './net.js';
@@ -69,11 +69,11 @@ function help() {
 ${ed.help?.drive ?? `<tr><th>운전</th><td>${touch ? '화면 왼쪽 아래를 누른 채 밀기' : 'WASD 또는 방향키'}. 몸을 돌리지 않고 앞뒤좌우 어디로든 바로 움직입니다. 기지 앞면은 보는 방향을 향합니다</td></tr>`}
 ${ed.help?.view ?? `<tr><th>시점</th><td>${touch ? '화면 오른쪽을 좌우로 끌면 돌아가고, 위아래로 끌거나 두 손가락을 벌리고 오므리면 거리와 높이가 바뀝니다. 옆으로 이동하면 시점이 천천히 따라옵니다. 시점 속도와 따라가기는 설정에서 바꿉니다' : '커서를 좌우로 움직이면 돌아갑니다. 커서를 화면 양옆 끝에 두면 계속 돕니다. Q·E로도 돌립니다. 스크롤로 거리와 높이를 조절합니다'}.</td></tr>`}
 <tr><th>공격</th><td>무기는 스스로 쏩니다. 몬스터나 상대 기지를 ${touch ? '누르면' : '클릭하면'} 그 대상만 공격하고, 빈 땅을 ${touch ? '누르면' : '클릭하면'} 풀립니다. 대상이 쓰러지거나 멀어져도 풀립니다. 기지 무게가 ${RULES.ramMass} 이상이면 들이받아도 피해를 줍니다. 가벼우면 밀어내기만 합니다. 몬스터는 쫓아오지 않고 자기 자리에서 가까이 온 상대만 공격합니다. 잡으면 돈과 경험치를 얻고, 가끔 전리품이 나옵니다.</td></tr>
-<tr><th>돌진, 필살기</th><td>${touch ? '오른쪽 아래 버튼. 이동하면서도 누를 수 있습니다' : 'Space, R'}. 돌진은 움직이는 방향으로 튀어 나갑니다. 필살기는 적을 때리거나 맞으면 차고, 3초간 무적입니다.</td></tr>
-<tr><th>레벨</th><td>레벨이 오르면 강화가 하나씩 저절로 적용되고 본체가 넓어집니다. 늘어나는 칸은 6, 5, 4, 3, 2칸으로 줄다가 이후 1칸씩입니다. 이동 속도와 사거리는 레벨 1에서 가장 좋고 레벨이 오를수록 줄어듭니다. 부품은 전리품, 랜덤상자, 상점에서 얻고 같은 등급의 같은 무기·유틸 2개는 합성됩니다.</td></tr>
-<tr><th>꾸러미${touch ? '' : ' (F)'}</th><td>맵에 놓인 중간몹·보스 꾸러미를 풀면 몬스터가 나옵니다. 잡으면 랜덤상자를 줍니다. 상자는 부품이 나오는 기지 강화 상자와 아이템이 나오는 1회용 상자가 번갈아 나옵니다.</td></tr>
+<tr><th>돌진, 필살기</th><td>${touch ? '오른쪽 아래 버튼. 이동하면서도 누를 수 있습니다' : 'Space, R'}. 돌진은 누르고 있는 동안 움직이는 방향으로 빨라지고 게이지가 줄어듭니다. 손을 떼면 다시 찹니다. 가벼울수록, 부스터 부품이 많을수록 오래 씁니다. 필살기는 적을 때리거나 맞으면 차고, 3초간 무적입니다.</td></tr>
+<tr><th>레벨</th><td>레벨이 오르면 강화가 하나씩 저절로 적용되고 본체가 넓어집니다. 늘어나는 칸은 6, 5, 4, 3, 2칸으로 줄다가 이후 1칸씩입니다. 이동 속도와 사거리는 레벨 1에서 가장 좋고 레벨이 오를수록 줄어듭니다. 무게가 기준(레벨 1은 45, 레벨마다 +7)보다 가벼우면 가벼운 만큼 최대 25%까지 더 빨라집니다. 점선 원은 각 기지의 가장 긴 사거리입니다. 부품은 전리품, 랜덤상자, 상점에서 얻고 같은 등급의 같은 무기·유틸 2개는 합성됩니다.</td></tr>
+<tr><th>꾸러미${touch ? '' : ' (F)'}</th><td>맵에 놓인 중간몹·보스 꾸러미를 풀면 몬스터가 나옵니다. 1~5단계가 있고, 전투력이 단계 제한보다 높으면 낮은 단계는 풀 수 없습니다. 5단계는 제한이 없습니다. 잡으면 랜덤상자를 줍니다. 상자는 부품이 나오는 기지 강화 상자와 아이템이 나오는 1회용 상자가 번갈아 나옵니다.</td></tr>
 <tr><th>근거리 무기</th><td>${PART_KEYS.filter((k) => PARTS[k].mel).map((k) => PARTS[k].name).join(', ')}. 가까이 붙어야 하는 대신 원거리 무기보다 훨씬 튼튼하고 강합니다.</td></tr>
-<tr><th>안전구역${touch ? '' : ' (T)'}</th><td>${touch ? '안전구역 버튼을' : 'T를'} 누르면 ${RULES.warpT}초 뒤에 이동합니다. 다른 유저를 공격하거나 공격받은 뒤 ${RULES.calm}초가 지나야 하고, 이동하는 중에 싸움이 나면 취소됩니다. 몬스터와 싸우는 것은 괜찮습니다. 안에서는 아바타로 걸어 다니며 상점을 이용하고, 다시 누르면 떠났던 자리로 돌아갑니다. 한 번에 ${RULES.loungeT / 60}분까지 머물 수 있습니다.</td></tr>
+<tr><th>안전구역${touch ? '' : ' (T)'}</th><td>${touch ? '안전구역 버튼을' : 'T를'} 누르면 ${RULES.warpT}초 뒤에 이동합니다. 다른 유저를 공격하거나 공격받은 뒤 ${RULES.calm}초가 지나야 하고, 이동하는 중에 싸움이 나면 취소됩니다. 몬스터와 싸우는 것은 괜찮습니다. 안에서는 아바타로 걸어 다니며 상점을 이용하고, 다시 누르면 떠났던 자리로 돌아갑니다. 한 번에 ${RULES.loungeT / 60}분까지 머물 수 있습니다. 나온 뒤 다시 들어가기까지 레벨 3까지는 대기가 없고, 이후 레벨마다 4초씩 늘어 최대 45초입니다.</td></tr>
 <tr><th>설정${touch ? '' : ' (O)'}</th><td>메뉴의 설정에서 화면 품질을 바꿉니다. 혼자 하기에서는 상대 수와 움직임을 정하고 부품과 아이템을 마음대로 얻어 시험할 수 있습니다.</td></tr>
 <tr><th>함정</th><td>지뢰, 용암, 감전탑은 범위 피해를 줍니다. 몬스터를 끌어들여 맞힐 수도 있습니다.</td></tr>
 <tr><th>아이템${touch ? '' : ' (1~6)'}</th><td>한 번 쓰면 사라집니다. 간이 안전구역 안에서는 공격받지 않습니다.</td></tr>
@@ -134,8 +134,10 @@ function buildTap(x, y, rm) {
   if (rm || B.tool === 'remove') { if (h.on.k === 'body') return; audio.sfx('build'); return cmd({ c: 'remove', x: h.on.x, y: h.on.y, z: h.on.z }); }
   const s = B.sel, fuse = h.on.k === s.k && h.on.lv === s.lv && ['weapon', 'util'].includes(PARTS[s.k].type) && s.lv < RULES.maxLv, [a, b, c] = fuse ? [h.on.x, h.on.y, h.on.z] : view.target(h, s.k); cmd({ c: 'place', k: s.k, lv: s.lv, x: a, y: b, z: c });
 }
-$('qbuild').onclick = openBuild; $('qult').onclick = () => cmd({ c: 'ult' }); $('qboost').onclick = () => cmd({ c: 'boost' }); $('gate').onclick = () => cmd({ c: snap?.my.wp > 0 ? 'warp' : 'use' }); $('qwarp').onclick = () => cmd({ c: 'warp' });
-for (const k of ['qboost', 'qult', 'items']) press($(k), (e) => $(k).onclick(e), true); for (const k of ['qbuild', 'qwarp', 'gate', 'menu']) press($(k), (e) => $(k).onclick(e));   // 이동하면서도 눌린다
+$('qbuild').onclick = openBuild; $('qult').onclick = () => cmd({ c: 'ult' }); const boost = (on) => { if (on !== boost.on) cmd({ c: 'boost', on: (boost.on = on) }); }; $('qboost').onclick = (e) => { if (!e.detail) cmd({ c: 'boost' }); };   // 누르는 동안 돌진. 키보드로 고른 버튼은 한 번 돌진
+{ const q = $('qboost'), off = (e) => { e.preventDefault?.(); q.classList.remove('hit'); boost(false); }; q.addEventListener('touchstart', (e) => { e.preventDefault(); q.classList.add('hit'); boost(true); }, { passive: false }); q.addEventListener('touchend', off, { passive: false }); q.addEventListener('touchcancel', off); q.onpointerdown = (e) => { if (e.pointerType === 'mouse' && !e.button) { q.setPointerCapture(e.pointerId); boost(true); } }; q.onpointerup = q.onlostpointercapture = (e) => { if (e.pointerType === 'mouse') boost(false); }; }
+ $('gate').onclick = () => cmd({ c: snap?.my.wp > 0 ? 'warp' : 'use' }); $('qwarp').onclick = () => cmd({ c: 'warp' });
+for (const k of ['qult', 'items']) press($(k), (e) => $(k).onclick(e), true); for (const k of ['qbuild', 'qwarp', 'gate', 'menu']) press($(k), (e) => $(k).onclick(e));   // 이동하면서도 눌린다
 
 // ── 입력
 const ptr = new Map(), cv = $('game'); cv.oncontextmenu = (e) => e.preventDefault();
@@ -170,9 +172,9 @@ addEventListener('keydown', (e) => {
   if (/INPUT|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || mode !== 'game') return; const c = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(c)) e.preventDefault(); if (e.repeat) return; audio.unlock(); keys.add(c);
   if (c === 'Escape') { if (!$('shop').hidden) $('shop').hidden = true; else if (B) closeBuild(); else if (menu) { $('modal').hidden = true; menu = setOn = false; } else openMenu(); return; }
   if (c === 'KeyO' && setOn) { $('modal').hidden = true; menu = setOn = false; return; } if (menu || !$('modal').hidden) return; if (c === 'KeyO' && !B && !ended) { $('shop').hidden = true; return openSet(); } if (c === 'KeyB') return B ? closeBuild() : openBuild(); if (B) { if (c === 'KeyX') { B.tool = B.tool === 'remove' ? 'place' : 'remove'; ui.build(B); } return; }
-  if (c === 'Space') cmd({ c: 'boost' }); else if (c === 'KeyR') cmd({ c: 'ult' }); else if (c === 'KeyT') { $('shop').hidden = true; cmd({ c: 'warp' }); } else if (c === 'KeyF') { if ($('shop').hidden) cmd({ c: 'use' }); else $('shop').hidden = true; } else if (/^Digit[1-6]$/.test(c)) ui.useItem(c[5] - 1);
+  if (c === 'Space') boost(true); else if (c === 'KeyR') cmd({ c: 'ult' }); else if (c === 'KeyT') { $('shop').hidden = true; cmd({ c: 'warp' }); } else if (c === 'KeyF') { if ($('shop').hidden) cmd({ c: 'use' }); else $('shop').hidden = true; } else if (/^Digit[1-6]$/.test(c)) ui.useItem(c[5] - 1);
 });
-addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); tc.reset(); if (ui.solo && mode === 'game' && !B && !menu && !ended && conn?.local && !document.hasFocus() && document.hidden) openMenu(); });
+addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'Space') boost(false); }); addEventListener('blur', () => { keys.clear(); boost(false); tc.reset(); if (ui.solo && mode === 'game' && !B && !menu && !ended && conn?.local && !document.hasFocus() && document.hidden) openMenu(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && ui.solo && !B && !menu) openMenu(); });
 addEventListener('resize', () => view.resize()); if (globalThis.ResizeObserver) new ResizeObserver(() => { if (innerWidth !== view.W || innerHeight !== view.H) view.resize(); }).observe(cv);   // 앱의 줄이 나타나거나 휴대폰을 돌릴 때
 

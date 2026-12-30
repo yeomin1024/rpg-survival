@@ -1,6 +1,6 @@
-// VERSION: v8.2.0 — 2026-12-30 — 배 모양 본체를 쓰는 온라인 방도 표시
+// VERSION: v8.5.0 — 2026-12-30 — 사거리 원, 레벨별 배 크기, 꾸러미 단계, 전리품 강조
 // 위에서 내려다본 바다. 화면 x = 바다 x, 화면 아래 = 바다 +z. 서버·엔진이 보낸 스냅샷만 그리며 앞일을 미리 계산하지 않는다(두 스냅샷 사이 보간만).
-import { OBJS, BUNDLE, SAFE, LOUNGE, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, wd } from '../shared/data.js';
+import { OBJS, BUNDLE, bundleRec, bundleCap, sizeAt, LV_COLORS, SAFE, LOUNGE, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, wd } from '../shared/data.js';
 import { key, whyNot, cellsOf } from '../shared/build.js';
 import { log } from '../shared/log.js';
 import { drawPart, drawDrop, island, disc, oval, MOB_ART } from './art.js';
@@ -25,7 +25,7 @@ export class View {
     s.at = performance.now(); s.m = new Map(s.M.map((m) => [m[0], m])); s.p = new Map(s.P.map((p) => [p[0], p])); this.snaps.push(s); if (this.snaps.length > 6) this.snaps.shift();
     for (const id of this.cars.keys()) if (!s.p.has(id)) this.cars.delete(id);
     this.unwrap(s); if (s.names) this.ship = !!s.ship; if (s.names) this.names = s.names; if (s.K) this.K = s.K;
-    for (const [id, , L, body] of s.B) this.setCar(id, L, body);
+    this.lvOf = new Map(s.P.map((p) => [p[0], p[12]])); for (const [id, , L, body] of s.B) this.setCar(id, L, body);
   }
   // 이어진 바다: 받은 좌표를 보고 있는 배에서 가까운 쪽으로 옮겨 끊김 없이 그린다
   nx(x) { return this.U ? this.U[0] + near0(x - this.U[0]) : x; }
@@ -40,8 +40,8 @@ export class View {
     const old = this.cars.get(id), map = new Map(); map.body = body; map.ship = this.ship;
     for (const [x, y, z, ki, lv, evo] of L) { const k = PART_KEYS[ki], h = key(x, y, z), o = old?.map.get(h); map.set(h, { x, y, z, k, lv, evo, aim: o?.k === k ? o.aim : 0, to: o?.k === k ? o.to : undefined, kick: 0 }); }
     const cells = cellsOf(map), rows = new Map(); for (const [x, z] of cells) { const r = rows.get(z) || [x, x]; rows.set(z, [Math.min(r[0], x), Math.max(r[1], x)]); }
-    const c = { map, cells, rows, order: [...map.values()].sort((a, b) => a.y - b.y), hl: Math.max(...cells.map((q) => Math.max(Math.abs(q[0]), Math.abs(q[1])))), low: old?.low || [], x: old?.x ?? 0, z: old?.z ?? 0, a: old?.a ?? 0 };
-    this.cars.set(id, c);
+    const c = { sz: this.ship ? sizeAt((this.lvOf?.get(id) || 1) - 1) : 1, map, cells, rows, order: [...map.values()].sort((a, b) => a.y - b.y), low: old?.low || [], x: old?.x ?? 0, z: old?.z ?? 0, a: old?.a ?? 0 };
+    c.hl = Math.max(...cells.map((q) => Math.max(Math.abs(q[0]), Math.abs(q[1])))) * c.sz; this.cars.set(id, c);
   }
 
   // ── 효과
@@ -182,9 +182,9 @@ export class View {
     const vw = this.W / 2 / this.s + 6, vh = this.H / 2 / this.s + 6, seen = (x, z, r = 0) => Math.abs(x - this.cx) < vw + r && Math.abs(z - this.cz) < vh + r;
     this.pickL.length = 0; const bars = [];
     // 섬과 함정
-    const objs = S.O.slice(); for (const o of this.K) if (Math.abs(wd(o[2] - this.cx)) >= 56 || Math.abs(wd(o[3] - this.cz)) >= 56) objs.push([o[0], o[1], this.nx(o[2]), this.nz(o[3]), o[4], o[5], -1, 0]);
+    const objs = S.O.slice(); for (const o of this.K) if (Math.abs(wd(o[2] - this.cx)) >= 56 || Math.abs(wd(o[3] - this.cz)) >= 56) objs.push([o[0], o[1], this.nx(o[2]), this.nz(o[3]), o[4], o[5], -1, 0, o[8]]);
     for (const o of objs) {
-      const [id, ti, x, z, r, own, mob, ttl] = o, kind = OBJS[ti]; if (!seen(x, z, r)) continue;
+      const [id, ti, x, z, r, own, mob, ttl, tier = 0] = o, kind = OBJS[ti]; if (!seen(x, z, r)) continue;
       this.place(x, z);
       if (kind === 'mid' || kind === 'boss') { island(g, kind === 'boss', t + id); if (mob >= 0) { g.save(); g.translate(-0.2, -0.45 + Math.sin(t * 2 + id) * 0.08); g.scale(0.55, 0.55); MOB_ART[MOB_KEYS[mob]](g, t + id); g.restore(); } }
       else if (kind === 'mine') { disc(g, 0, 0, 1.4, 'rgba(255,70,50,0.16)', own >= 0 ? PLAYER_COLORS[own] : '#ff5040', 0.08); g.translate(0, Math.sin(t * 2 + id) * 0.1); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; g.strokeStyle = '#10181f'; g.lineWidth = 0.16; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 0.95, Math.sin(a) * 0.95); g.stroke(); } disc(g, 0, 0, 0.62, '#26323c'); disc(g, -0.16, -0.18, 0.17, '#8a98a6', null); }
@@ -194,10 +194,10 @@ export class View {
       else if (kind === 'turret') { disc(g, 0, 0, 1.1, own >= 0 ? PLAYER_COLORS[own] : '#e0483c'); g.save(); g.rotate(t * 2); g.scale(1.6, 1.6); drawPart(g, 'mg'); g.restore(); }
       this.screen();
       const px = this.sx(x), py = this.sy(z);
-      if (BUNDLE[kind] && mob >= 0) { const rec = BUNDLE[kind].rec(S.my.life / 60); this.text(`${BUNDLE[kind].name}: ${MOBS[MOB_KEYS[mob]].name}`, px, py - 2.3 * this.s - 16, 13, kind === 'boss' ? '#f0b8ff' : '#fff0b8'); this.text(`권장 전투력 ${rec}`, px, py - 2.3 * this.s, 12, S.P[S.cam][6] >= rec ? '#a8f0a0' : '#ffb0a0'); } else if (ttl) this.text(`${ttl}초`, px, py - this.s, 12, '#fff');
+      if (BUNDLE[kind] && mob >= 0) { const rec = bundleRec(kind, tier), cap = bundleCap(kind, tier), pw = S.P[S.cam][6]; this.text(`${tier + 1}단계 ${BUNDLE[kind].name}: ${MOBS[MOB_KEYS[mob]].name}`, px, py - 2.3 * this.s - 16, 13, kind === 'boss' ? '#f0b8ff' : '#fff0b8'); this.text(pw > cap ? `제한: 전투력 ${cap}까지` : `권장 전투력 ${rec}`, px, py - 2.3 * this.s, 12, pw > cap ? '#c8c0c8' : pw >= rec ? '#a8f0a0' : '#ffb0a0'); } else if (ttl) this.text(`${ttl}초`, px, py - this.s, 12, '#fff');
     }
     // 표류물
-    for (const d of S.D) { const [id, ti, x, z, extra] = d; if (!seen(x, z)) continue; const kind = PICKUPS[ti]; this.place(x, z + Math.sin(t * 3 + id) * 0.12, 1.15); drawDrop(g, kind, extra); }
+    for (const d of S.D) { const [id, ti, x, z, extra] = d; if (!seen(x, z)) continue; const kind = PICKUPS[ti], big = kind !== 'coin'; if (big) { const c = kind === 'part' ? LV_COLORS[(d[6] || 1) - 1] : '#ffd860', u = (t * 0.8 + id * 0.37) % 1; this.place(x, z); g.globalAlpha = 0.3; disc(g, 0, 0, 1.25, c, null); g.globalAlpha = 1 - u; disc(g, 0, 0, 0.8 + u * 1.5, null, c, 0.14); g.globalAlpha = 1; } this.place(x, z + Math.sin(t * 3 + id) * 0.12, big ? 1.5 : 1.15); drawDrop(g, kind, extra); }
     // 바다 생물
     const px0 = this.cars.get(S.cam)?.x ?? this.cx, pz0 = this.cars.get(S.cam)?.z ?? this.cz;
     for (const b of B.M) {
@@ -221,7 +221,8 @@ export class View {
     for (const b of B.P) {
       const c = this.cars.get(b[0]); if (!c?.vis || !seen(c.x, c.z, c.hl + 3)) continue;
       const e = b[8] & 128 ? Math.min(1, (c.wt = (c.wt || 0) + dt) / RULES.warpT) : (c.wt = 0);
-      this.drawShip(b[0], c, c.x, c.z, c.a + e * e * 9, { now, size: 1 - e * 0.6 });
+      this.drawShip(b[0], c, c.x, c.z, c.a + e * e * 9, { now, size: (1 - e * 0.6) * c.sz });
+      if (b[15] && !this.build) { this.place(c.x, c.z); g.setLineDash([1.1, 0.8]); disc(g, 0, 0, b[15], null, b[0] === S.cam ? 'rgba(255,255,255,0.6)' : `${PLAYER_COLORS[b[0]]}90`, 0.12); g.setLineDash([]); }
       if (b[8] & 4) { this.place(c.x, c.z); disc(g, 0, 0, c.hl + 2.2, null, 'rgba(120,200,255,0.55)', 0.16); }
       if (b[8] & 2) { this.place(c.x, c.z); disc(g, 0, 0, c.hl + 2.8, null, `rgba(255,224,112,${0.5 + 0.4 * Math.sin(now / 70)})`, 0.35); }
       if (b[8] & 128) { this.place(c.x, c.z); disc(g, 0, 0, (c.hl + 3) * (1 - e * 0.5), null, '#aef4ff', 0.2); }
@@ -257,7 +258,7 @@ export class View {
     for (const [x, z, v, n, el] of bars) { this.bar(this.sx(x), this.sy(z), el ? 50 : 90, v, '#ff5a48'); this.text(el ? `${n} 두목` : n, this.sx(x), this.sy(z) - 13, 12, '#ffd8b0'); }
     for (const q of B.P) {
       const c = this.cars.get(q[0]); if (!c?.vis) continue; const x = this.sx(c.x), y = this.sy(c.z) - (c.hl + 2.6) * this.s; if (x < -40 || x > this.W + 40 || y < -40 || y > this.H + 40) continue;
-      this.bar(x, y, 56, q[5], q[0] === S.cam ? '#6fe070' : '#ff7a60'); if (q[14] >= 0.01) { this.bar(x, y + 8, 56, q[14], '#ffa030'); this.text(`파손 ${Math.round(q[14] * 100)}%`, x, y + 20, 11, '#ffc890', 3); }
+      this.bar(x, y, 56, q[5], q[0] === S.cam ? '#6fe070' : '#ff7a60'); if (q[0] === S.cam && S.my.bg < 100) this.bar(x, y - 9, 56, S.my.bg / 100, S.my.bg < RULES.boostMin ? '#ff8a60' : '#6fe8ff'); if (q[14] >= 0.01) { this.bar(x, y + 8, 56, q[14], '#ffa030'); this.text(`파손 ${Math.round(q[14] * 100)}%`, x, y + 20, 11, '#ffc890', 3); }
       if (q[0] !== S.cam) this.text(`${this.names[q[0]]?.name || ''}  Lv.${q[12]}  전투력 ${q[6]}`, x, y - 13, 12, PLAYER_COLORS[q[0]]);
     }
     // 지정한 대상

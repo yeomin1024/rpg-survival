@@ -1,5 +1,5 @@
-// VERSION: v8.1.0 — 2026-12-30 — 사냥감 찾기에서 먼 몬스터를 먼저 걸러 계산량을 줄임(판단은 그대로)
-import { PARTS, RULES, BUNDLE, LOUNGE, partCost, wd } from './data.js';
+// VERSION: v8.5.0 — 2026-12-30 — 꾸러미 단계 제한과 사거리 상한을 따름
+import { PARTS, RULES, BUNDLE, bundleRec, bundleCap, LOUNGE, partCost, wd } from './data.js';
 
 // 안전구역: 상점까지 걸어가 사고, 수리가 끝나면 나온다
 function shop(g, p, A) {
@@ -34,7 +34,7 @@ export function think(g, p, dt) {
   let x = 0, z = 0, n = 0, close = 0, face = null;
   const go = (t, w) => { const a = wd(t.x - p.x), b = wd(t.z - p.z), d = Math.hypot(a, b) || 1; x += (a / d) * w; z += (b / d) * w; return d; };
   // 무기가 실제로 닿는 거리: 가장 센 무기 기준
-  let reach = 3, best = 0; for (const q of p.guns) { const d = PARTS[q.k], v = (d.dmg / d.cd) * q.lv, sh = d.mel; if (v > best) { best = v; reach = d.range * (sh ? 0.9 : p.st.range); } }
+  let reach = 3, best = 0; for (const q of p.guns) { const d = PARTS[q.k], v = (d.dmg / d.cd) * q.lv; if (v > best) { best = v; reach = d.mel ? d.range * 0.9 : g.gunReach(p, q); } }
   const melee = reach < 8, edge = p.rad;
 
   // ① 곧 떨어질 공격과 함정에서 비켜선다
@@ -63,14 +63,14 @@ export function think(g, p, dt) {
   p.focus = null;
   if (!hurt && !(big && bd < 24)) {
     const king = g.king && p.power > 1500 && far(p, g.king) < 180 ? g.king : null;
-    const B = g.objs.reduce((b, o) => { if (!BUNDLE[o.t] || p.power < BUNDLE[o.t].rec(min) * (o.t === 'mid' ? 0.9 : 1.5) || hr < 0.8) return b; const d = far(p, o) - (o.t === 'boss' ? 25 : 0); return d < 70 && (!b || d < b.d) ? { o, d } : b; }, null);
+    const B = g.objs.reduce((b, o) => { if (!BUNDLE[o.t] || hr < 0.8 || p.power < bundleRec(o.t, o.g) * (o.t === 'mid' ? 0.9 : 1.2) || p.power > bundleCap(o.t, o.g)) return b; const d = far(p, o) - (o.t === 'boss' ? 25 : 0); return d < 70 && (!b || d < b.d) ? { o, d } : b; }, null);
     if (foe) {
       // ③ 사거리 끝에서 옆으로 돌며 약한 상대 하나만 노린다. 상대의 움직임을 앞질러 쫓는다
       const d = far(p, foe), want = melee ? 2 : reach * 0.75, lead = { x: foe.x + foe.vx * 0.5, z: foe.z + foe.vz * 0.5 }; face = foe; go(lead, d > want + 2 ? 3 : d < want - 3 ? -2 : 0.2);
       if (d < want + 6) { A.side ||= g.R() < 0.5 ? 1 : -1; if (g.R() < 0.02) A.side *= -1; const a = wd(foe.x - p.x) / d, b = wd(foe.z - p.z) / d; x += b * 1.5 * A.side; z -= a * 1.5 * A.side; if (d < reach + foe.rad) p.focus = foe; }
       if ((p.st.mass >= RULES.ramMass && d < 14) || (d > want + 12 && d < 40)) g.cmd(p.id, { c: 'boost' });
     } else if (king) { const d = far(p, king); face = king; go(king, d > reach * 0.8 + 3 ? 3 : -1.5); if (d < reach + 3) p.focus = king; }
-    else if (B && n < 25) { if (go(B.o, 2.4) < 5 + edge) g.cmd(p.id, { c: 'use' }); }
+    else if (B && n < 25) { if (go(B.o, 2.4) < 5 + edge && g.nearBundle(p)) g.cmd(p.id, { c: 'use' }); }
     // ⑤ 가깝고, 경험치가 많고, 이길 만한 몬스터부터
     let t = null, tv = 0; for (const m of g.mobs) if (!m.dead && !m.zone && m.k !== 'king') { const ax = wd(m.x - p.x); if (ax > 90 || ax < -90) continue; const d = far(m, p); if (d > 90 || ((m.d.boss || m.elite) && p.power < m.atk * (m.d.boss ? 7 : 5))) continue; const v = (m.d.xp + 1.5) * (m.elite ? 6 : 1) / (d + 9) ** 1.6; if (v > tv) { tv = v; t = m; } }
     if (t && !foe) { const d = far(t, p); if (d > (melee ? 1 : reach * 0.7)) go(t, melee ? 2.4 : 1.6); face ||= t; if (t.d.boss && d < reach + t.r) p.focus = t; }
@@ -83,6 +83,6 @@ export function think(g, p, dt) {
   const L = Math.hypot(x, z) || 1; p.inp = { mx: x / L, mz: z / L, ...(face ? { a: Math.atan2(wd(face.x - p.x), wd(face.z - p.z)) } : {}) };
   if (close > 8 && !melee || (dodge && hurt)) g.cmd(p.id, { c: 'boost' });
   if (close > 6 && g.R() < 0.06) for (const k of ['turret', 'lava', 'mine']) if (p.items[k]) { g.cmd(p.id, { c: 'item', k }); break; }
-  if (p.items.bundle && !hurt && p.power > BUNDLE.boss.rec(min) * 1.6) g.cmd(p.id, { c: 'item', k: 'bundle' });
+  if (p.items.bundle && !hurt && p.power > bundleRec('boss', 0) * 1.2) g.cmd(p.id, { c: 'item', k: 'bundle' });
   if (p.ult >= 100 && (n > 12 || (hurt && hit) || (foe && far(p, foe) < 12))) g.cmd(p.id, { c: 'ult' });
 }

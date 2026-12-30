@@ -1,4 +1,4 @@
-// VERSION: v7.1.0 — 2026-12-28 — 안전구역 이동 조건, 근거리 무기, 상자 비율 검증
+// VERSION: v8.5.0 — 2026-12-30 — 이동 속도 테스트를 가벼움 보너스에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -45,9 +45,9 @@ test('본체 성장: 레벨마다 늘어나는 칸이 6에서 1까지 줄고, �
   for (let i = 1; i <= 30; i++) { const b = bodyN(p.parts); g.growBody(p, bodyGain(i)); assert.equal(bodyN(p.parts), b + bodyGain(i)); assert.equal(loose(p.parts).length, 0); assert.equal(cnt(), n); const C = new Set(cellsOf(p.parts).map(String)); for (const c of cellsOf(p.parts)) if (String(c) !== '0,0') assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, d]) => C.has(`${c[0] + a},${c[1] + d}`)), '본체 칸은 이어져 있다'); }
   for (let i = 0; i < 200; i++) g.growBody(p, 1); assert.equal(bodyN(p.parts), RULES.maxBody);
 });
-test('이동 속도와 사거리는 레벨로만 정해지고 레벨이 오르면 줄어든다', () => {
+test('사거리는 레벨로, 이동 속도는 레벨과 가벼움으로 정해지고 레벨이 오르면 줄어든다', () => {
   for (let n = 1; n < 60; n++) { assert.ok(speedAt(n) < speedAt(n - 1)); assert.ok(rangeAt(n) < rangeAt(n - 1)); } assert.ok(rangeAt(0) > 1.2 && rangeAt(60) >= 0.8);
-  const g = quiet(mk()), p = g.players[1], v = p.st.top, r = p.st.range; for (const k of ['engine', 'radar']) { const c = autoSpot(p.parts, k); p.parts.set(key(...c), { x: c[0], y: c[1], z: c[2], k, lv: 5, hp: 1 }); } g.recalc(p); assert.equal(p.st.top, v); assert.equal(p.st.range, r); p.n = 20; g.recalc(p); assert.ok(p.st.top < v && p.st.range < r);
+  const g = quiet(mk()), p = g.players[1], v = p.st.top / (1 + RULES.lightTop * p.st.light), r = p.st.range; for (const k of ['engine', 'radar']) { const c = autoSpot(p.parts, k); p.parts.set(key(...c), { x: c[0], y: c[1], z: c[2], k, lv: 5, hp: 1 }); } g.recalc(p); assert.ok(Math.abs(p.st.top / (1 + RULES.lightTop * p.st.light) - v) < 1e-9); assert.equal(p.st.range, r); p.n = 20; g.recalc(p); assert.ok(p.st.top < v && p.st.range < r);
 });
 test('파괴율과 코어 회복', () => {
   const g = quiet(mk()), p = g.players[0], c = g.core(p); clearDist(g); assert.equal(g.wreck(p), 0); const F = [...p.parts.values()].find((q) => q.k === 'frame'); p.parts.delete(key(F.x, F.y, F.z)); p.lost += F.mhp; g.recalc(p); const w = g.wreck(p); assert.ok(w > 0.03 && w < 0.6, `${w}`); assert.equal(g.snapshot(0, true).my.wr, Math.round(w * 100) / 100);

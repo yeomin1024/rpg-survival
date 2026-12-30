@@ -1,6 +1,6 @@
-// VERSION: v8.4.0 — 2026-12-30 — 버전 표기만 변경(규칙과 수치 그대로)
+// VERSION: v8.5.0 — 2026-12-30 — 사거리 상한, 레벨별 배 크기, 꾸러미 단계와 전투력 제한, 가벼움 보너스, 돌진 게이지, 상점 대기 시간
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v8.4.0';
+export const VERSION = 'v8.5.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -19,6 +19,9 @@ export const RULES = {
   placeHp: 0.5,                         // 새로 단 부품은 체력 50%로 시작 → 전투 중 떼었다 붙이기 방지
   dropLock: 15,                         // 무너진 부품을 본인이 다시 줍기까지의 시간(초). 상대는 바로 줍는다
   mids: 100, bosses: 42, mines: 75, lavas: 38, towers: 26,   // 맵에 유지되는 꾸러미와 함정 수
+  boostMul: 1.7, boostUse: 62, boostFill: 12.5, boostWait: 0.6, boostMin: 12,   // 돌진 게이지(0~100): 속도 배율, 초당 소모, 초당 회복, 쓴 뒤 회복이 시작되기까지, 시작에 필요한 양
+  lightTop: 0.25, lightUse: 0.5, lightFill: 0.8,   // 가장 가벼울 때: 이동 속도 +25%, 게이지 소모 -50%, 회복 +80%
+  solid: { mid: 2.2, boss: 3 },   // 꾸러미의 단단한 반지름
   calm: 8, warpT: 3,                    // 다른 유저와 8초 동안 싸우지 않아야 안전구역으로 이동할 수 있고, 이동에는 3초가 걸린다
   loungeT: 120,                         // 안전구역에 한 번에 머무는 최대 시간
   sell: 0.4, maxProj: 4,
@@ -36,6 +39,16 @@ export const bodyGain = (n) => Math.max(1, 7 - n);
 // 이동 속도와 사거리 배율은 레벨만으로 정해진다(강화·부품으로 오르지 않음). n = 레벨 - 1
 export const speedAt = (n) => 8 + 9 * Math.exp(-n / 9);                    // 레벨 1: 17 → 10: 11.3 → 30: 8.4
 export const rangeAt = (n) => 0.8 + 0.85 * Math.exp(-n / 9);               // 레벨 1: 1.65배 → 10: 1.11 → 30: 0.83
+// 긴 사거리 줄이기: 18칸까지는 그대로, 넘는 만큼은 35%만 더하고 28칸을 넘지 않는다. 무기끼리의 길고 짧은 순서는 지켜진다
+export const REACH = { soft: 18, k: 0.35, max: 28 };
+export const reachCap = (r) => (r <= REACH.soft ? r : Math.min(REACH.max, REACH.soft + (r - REACH.soft) * REACH.k));
+// 배 전체 크기 배율(배 모양 본체에서만): 레벨마다 +2%, 최대 1.6배. 선체, 부품, 충돌 범위가 함께 커진다
+export const sizeAt = (n) => 1 + 0.02 * Math.min(30, n);
+// 가벼움 0~1: 기준 무게(레벨 1은 45, 레벨마다 +7)보다 가벼울수록 커지고, 기준의 40% 무게에서 최대가 된다
+export const lightLim = (n) => 45 + 7 * n;
+export const lightOf = (n, mass) => Math.max(0, Math.min(1, (lightLim(n) - mass) / (lightLim(n) * 0.6)));
+// 상점(안전구역) 재입장 대기: 레벨 3까지 없음, 이후 레벨마다 +4초, 최대 45초
+export const shopCd = (n) => Math.min(45, Math.max(0, n - 2) * 4);
 export const need = (n) => Math.round((40 + n * 45 + n * n * 14) * 1.12);   // n레벨에서 다음 레벨까지 필요한 경험치. 1.12 = 연사 상향으로 빨라진 사냥 보정
 export const mobHpMul = (min) => 1 + min * 0.45 + min * min * 0.12;       // 시간(분)에 따른 몬스터 강화
 export const mobAtkMul = (min) => 1 + min * 0.3;
@@ -92,7 +105,7 @@ export const PARTS = {
   mint:     { type: 'util', name: '금화 압착기', hp: 60, m: 1, v: 0.12, d: '줍는 돈 +12%' },
   heart:    { type: 'util', name: '코어 강화기', hp: 90, m: 1.4, v: 0.2, d: '코어 최대 체력 +20%' },
   magnet:   { type: 'util', name: '자석', hp: 60, m: 0.8, v: 3, d: '줍는 거리 +3' },
-  booster:  { type: 'util', name: '부스터', hp: 70, m: 1, v: 0.2, d: '돌진 대기 시간 -20%, 돌진 위력 증가' },
+  booster:  { type: 'util', name: '부스터', hp: 70, m: 1, v: 0.2, d: '돌진 게이지를 20% 덜 쓰고 20% 빨리 채운다. 돌진 속도도 오른다' },
 };
 export const PART_KEYS = Object.keys(PARTS);
 export const WEAPONS = PART_KEYS.filter((k) => PARTS[k].type === 'weapon');
@@ -153,7 +166,11 @@ export const BOXES = {
 };
 export const partCost = (k, lv = 1) => PARTS[k].cost || (PARTS[k].type === 'weapon' ? 110 : 85) * 2 ** (lv - 1);
 export const OBJS = ['mid', 'boss', 'mine', 'lava', 'tower', 'safe', 'turret'];
-export const BUNDLE = { mid: { name: '중간몹 꾸러미', rec: (min) => Math.round((50 + min * 55) / 10) * 10 }, boss: { name: '보스 꾸러미', rec: (min) => Math.round((130 + min * 130) / 10) * 10 } };
+// 꾸러미 단계: min = 몬스터 세기(생존 분 기준), rec = 권장 전투력, w = 나오는 비율. 다음 단계 권장의 1.5배를 넘는 유저는 풀 수 없다. 마지막 단계는 제한이 없다
+export const TIERS = [{ min: 0, rec: 50, w: 0.3 }, { min: 2.5, rec: 200, w: 0.25 }, { min: 5, rec: 600, w: 0.2 }, { min: 8, rec: 1800, w: 0.15 }, { min: 12, rec: 5000, w: 0.1 }];
+export const BUNDLE = { mid: { name: '중간몹 꾸러미', mul: 1 }, boss: { name: '보스 꾸러미', mul: 2.4 } };
+export const bundleRec = (t, g) => Math.round((TIERS[g].rec * BUNDLE[t].mul) / 10) * 10;
+export const bundleCap = (t, g) => (g < TIERS.length - 1 ? Math.round((TIERS[g + 1].rec * BUNDLE[t].mul * 1.5) / 10) * 10 : Infinity);
 export const SAFE = -1;                                                       // 안전구역 공간 번호
 export const LOUNGE = { cx: 5000, hx: 40, hz: 23, shop: [0, 10], pads: Array.from({ length: 20 }, (_, i) => [[-21, 21, -33, 33][i % 4], 18 - (i >> 2) * 9]) };   // 정비대는 유저마다 하나
 export const PLAYER_COLORS = ['#e8483c', '#3a86e8', '#f0a828', '#a058d8', '#3ec46a', '#ff7ac0', '#30c8d0', '#f0ead8', '#a87048', '#c8e040', '#7a7fe8', '#8a2f4a', '#2f7a5a', '#ffb8a0', '#7fd8b0', '#b0b8c8', '#d8a0ff', '#8a8a30', '#ff6a20', '#406080'];

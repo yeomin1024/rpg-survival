@@ -1,4 +1,4 @@
-// VERSION: v8.2.0 — 2026-12-30 — 물(신규): 거스트너 파도, 하늘 반사, 햇빛, 물마루 거품, 뱃전 거품과 항적
+// VERSION: v8.5.0 — 2026-12-30 — 물 높이 식을 다른 셰이더에 넘기는 waveGLSL
 // 파도 높이 식은 셰이더와 heightAt 이 똑같다. 그래서 배와 괴물이 보이는 물 위에 정확히 뜬다. 화면 전용이며 규칙에는 영향이 없다.
 import * as THREE from '../vendor/three.module.min.js';
 
@@ -10,6 +10,8 @@ export function heightAt(x, z, t) {
   for (let n = 0; n < 2; n++) { let a = 0, b = 0; y = 0; for (const w of W) { const p = w.k * (w.x * u + w.z * v) - w.w * t, c = Math.cos(p) * w.q * w.h * 1.6; a += w.x * c; b += w.z * c; y += Math.sin(p) * w.h; } u = x - a; v = z - b; }
   return y;
 }
+// 다른 셰이더가 같은 물 높이를 쓰게 하는 식(사거리 원)
+export const waveGLSL = (p, t) => W.map((w) => `${f(w.h)} * sin(${f(w.k)} * (${f(w.x)} * ${p}.x + ${f(w.z)} * ${p}.y) - ${f(w.w)} * ${t})`).join(' + ');
 const f = (n) => { const s = n.toFixed(5); return s.includes('.') ? s : `${s}.`; }, ph = (w) => `${f(w.k)} * (${f(w.x)} * p.x + ${f(w.z)} * p.y) - ${f(w.w)} * uT`;
 
 // 이음매 없는 잔물결 무늬: RG 기울기, B 높이, A 거품 그물(보로노이 경계)

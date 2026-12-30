@@ -1,6 +1,7 @@
-// VERSION: v8.2.0 — 2026-12-30 — 바다 부품·괴물·보물섬·부표·항구 모델. 배 선체와 깃발은 ship3d.js 로 옮김
+// VERSION: v8.5.0 — 2026-12-30 — 바다 무기는 js/arms.js 의 새 모델을 씀
 // 상자: [x, y, z, 너비, 높이, 깊이, 색, (Y축 회전)]. 앞은 +z, y = 0 은 물 높이.
 import { PART_MODEL, MOB_MODEL, OBJ_MODEL, ITEM_MODEL } from '../js/models.js';
+import { seaArms } from '../js/arms.js';
 import { PLAYER_COLORS, LOUNGE } from '../shared/data.js';
 
 const TAU = Math.PI * 2, W = '#a8743e', W2 = '#7d5228', W3 = '#5a3819', ST = '#8d95a3', S2 = '#5c6472', DK = '#2c333b', BR = '#d9a441', RD = '#d8452f', CR = '#f6ecd4';
@@ -76,6 +77,7 @@ export function harborBoxes() {
 
 // 공용 모델 표를 바다 것으로 바꿔 끼운다. 바다 3D판에서만 부르며, 화면(View)을 만들기 전에 불러야 한다
 export function applyModels() {
+  seaArms();
   Object.assign(PART_MODEL, PART); Object.assign(MOB_MODEL, MOB); Object.assign(OBJ_MODEL, OBJ);
   Object.assign(ITEM_MODEL, { safe: grow(OBJ.safe, 0.62), mine: OBJ.mine, turret: grow(OBJ.turret, 0.85), bundle: [[0, 0.5, 0, 1.4, 0.08, 1, CR], [0, 0.5, 0.46, 1.44, 0.16, 0.12, '#d8c090'], [0, 0.5, -0.46, 1.44, 0.16, 0.12, '#d8c090'], [0.2, 0.56, 0.05, 0.5, 0.05, 0.12, RD, 0.78], [0.2, 0.56, 0.05, 0.5, 0.05, 0.12, RD, -0.78], [-0.4, 0.56, -0.15, 0.12, 0.04, 0.12, W2], [-0.22, 0.56, 0.02, 0.12, 0.04, 0.12, W2]] });
 }

@@ -1,7 +1,7 @@
-// VERSION: v8.2.0 — 2026-12-30 — 배 모양 본체 칸(SHIP_CELLS)과 갑판 위 배치 규칙. 네모 본체는 그대로
+// VERSION: v8.5.0 — 2026-12-30 — 선체 외곽선 hullLines(신규): 충돌 규칙과 화면이 같은 선을 쓴다
 // 부품 지도: Map<"x,y,z", { x, y, z, k, lv, hp }>, 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
 // 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 블록은 윗면·옆면에, 전방향 바퀴는 밑면(y=-1)에 붙는다.
-import { PARTS, RULES, isFrame } from './data.js';
+import { PARTS, RULES, SHIP_AT, shipStage, isFrame } from './data.js';
 
 export const key = (x, y, z) => `${x},${y},${z}`;
 export const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
@@ -19,6 +19,24 @@ export const SHIP_CELLS = (() => {
   return L;
 })();
 const SI = index(SHIP_CELLS), SBOX = (() => { let x = 0, a = 0, b = 0; return SHIP_CELLS.map(([i, j]) => [x = Math.max(x, Math.abs(i)), a = Math.min(a, j), b = Math.max(b, j)]); })();
+// 선체 외곽선(배 모양 본체): 갑판 칸을 모두 품는 가장 날씬한 모양. 충돌 규칙과 화면(sea/ship3d.js)이 같은 선을 쓴다
+// HULL = 단계별 [고물 길이, 뱃머리 길이]. 단계 사이 레벨에서는 다음 단계 쪽으로 조금씩 늘어난다
+const HULL = [[0.8, 1.2], [1.2, 1.8], [1.8, 2.4], [2.4, 3], [3.1, 3.7], [3.9, 4.6]], T0 = 0.42, lineC = new Map();
+export const shape = (t) => (t <= 0 ? 0.84 : t >= 1 ? 0 : t < T0 ? 1 - 0.16 * ((T0 - t) / T0) ** 2 : 1 - ((t - T0) / (1 - T0)) ** 2.4);
+export const stageMix = (lv) => { const s = shipStage(lv); return [s, s < 5 ? Math.min(1, (lv - SHIP_AT[s]) / (SHIP_AT[s + 1] - SHIP_AT[s])) : 0]; };
+export function hullLines(n, lv) {
+  const [stage, f] = stageMix(lv), h = `${n}/${stage}/${f}`; if (lineC.has(h)) return lineC.get(h);
+  const cells = SHIP_CELLS.slice(0, n), up = HULL[Math.min(5, stage + 1)], st = HULL[stage][0] + (up[0] - HULL[stage][0]) * f, bw = HULL[stage][1] + (up[1] - HULL[stage][1]) * f;
+  const x1 = Math.max(...cells.map((c) => Math.abs(c[0]))), z0 = Math.min(...cells.map((c) => c[1])), z1 = Math.max(...cells.map((c) => c[1])), zs = z0 - 0.5 - st; let best = null, bs = 1e9;
+  for (let e = 0; e <= 5; e += 0.2) for (let w = 0.12; w <= 0.95; w += 0.06) {
+    if (e + w * 4 >= bs) break; const zb = z1 + 0.5 + bw + e, B = x1 + 0.5 + w, at = (z) => B * shape((z - zs) / (zb - zs));
+    if (cells.every(([x, z]) => Math.min(at(z - 0.5), at(z + 0.5)) >= Math.abs(x) + 0.55)) { bs = e + w * 4; best = { B, zb }; }
+  }
+  const { B, zb } = best || { B: x1 + 1.5, zb: z1 + 6 + bw }, at = (z) => B * shape((z - zs) / (zb - zs)), len = zb - zs;
+  const tab = Float32Array.from({ length: 33 }, (_, i) => at(zs + (len * i) / 32)), half = (z) => { const q = ((z - zs) / len) * 32; return q <= 0 ? tab[0] : q >= 32 ? 0 : tab[q | 0] + (tab[(q | 0) + 1] - tab[q | 0]) * (q % 1); };   // half: at 을 표로 빠르게
+  const side = [0, 0.2, T0, 0.62, 0.8, 0.92].map((t) => [B * shape(t), zs + len * t]), poly = [...side, [0, zb], ...side.map(([x, z]) => [-x, z]).reverse()];
+  const o = { B, zs, zb, z0, z1, x1, st, bw, stage, f, at, half, poly, hl: len / 2, mid: (zs + zb) / 2 }; lineC.set(h, o); return o;
+}
 export const bodyN = (parts) => 9 + (parts.body || 0);
 export const cellsOf = (parts) => (parts.ship ? SHIP_CELLS : CELLS).slice(0, bodyN(parts));
 export const bodyOf = (parts) => { const n = bodyN(parts); if (parts.ship) { const [x, a, b] = SBOX[n - 1]; return [x, Math.max(-a, b)]; } const r = n > 81 ? 5 : n > 49 ? 4 : n > 25 ? 3 : n > 9 ? 2 : 1; return [r, r]; };   // 가운데에서 가장 먼 칸까지
