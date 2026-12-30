@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<!-- VERSION: v8.1.0 — 2026-12-30 — 설정 버튼 -->
+<!-- VERSION: v8.3.0 — 2026-12-30 — 앱의 상단 줄 밑에 깔리지 않게 화면 맞춤 설정 변경 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <title>폐허의 왕관</title>
 <meta name="claude:search" content="사방으로 구르는 이동 기지를 몰고 싸우는 3D 로그라이크 서바이벌 웹 게임. 본체 위에 블록, 무기, 유틸 부품을 비시즈처럼 붙여 조립하고, 몬스터 꾸러미를 풀어 싸운다. 키 하나로 이동하는 안전구역에서는 블록 아바타로 걸어 다니며 기지를 정비하고 상점을 쓴다. 다른 기지 열아홉과 끝없이 겨룬다. 복셀 그래픽, 키보드·마우스·터치 지원.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -59,7 +59,7 @@
     <button id="qult" title="필살기 (R)"><i></i><b>필살기</b><kbd>R</kbd></button>
     <button id="qboost" title="돌진 (Space)"><i></i><b>돌진</b><kbd>Space</kbd></button>
   </div>
-  <div id="stick" hidden><i></i></div>
+  <div id="stick" class="idle"><i></i></div>
 </div>
 
 <div id="build" hidden>

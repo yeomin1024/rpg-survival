@@ -1,6 +1,6 @@
 {
   "name": "rpg-survival",
-  "version": "8.2.0",
+  "version": "8.3.0",
   "description": "이동 기지를 조립해 싸우는 20인 3D 로그라이크 서바이벌 웹 게임",
   "type": "module",
   "private": true,

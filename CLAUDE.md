@@ -4,7 +4,7 @@
 새 세션은 이 문서를 먼저 읽고 이어서 작업한다. 사용자는 한국어로 요청하므로 **답변은 한국어**로 한다.
 
 ## 1. 지금 상태
-- 게임 버전 **v8.2.0**. 바퀴 달린 이동 기지를 조립해 싸우는 3D 로그라이크 무한 서바이벌 웹 게임. 같은 엔진의 바다판(`/sea/`, 3D 가 기본, `?view=2d` 는 2D)이 함께 있다. 유저 + AI 합쳐 20명.
+- 게임 버전 **v8.3.0**. 바퀴 달린 이동 기지를 조립해 싸우는 3D 로그라이크 무한 서바이벌 웹 게임. 같은 엔진의 바다판(`/sea/`, 3D 가 기본, `?view=2d` 는 2D)이 함께 있다. 유저 + AI 합쳐 20명.
 - 브랜치 `claude/busy-johnson-nx4tmb` (저장소 기본 브랜치). PR 은 사용자가 요청할 때만 만든다.
 - 저장소는 **공개**다. 이메일·개인정보·토큰을 커밋하지 않는다.
 - 무기·강화 정리표는 `docs/WEAPONS.md`. 부품 수치나 강화 규칙을 바꾸면 함께 고친다.
@@ -20,6 +20,7 @@
 | `public/shared/bot.js` | AI `think` (0.12초마다) |
 | `public/shared/log.js` | 구조화 로그 |
 | `public/js/main.js` | 입력, 화면 전환, 도움말 표 |
+| `public/js/touch.js` | 터치 조작 `Touch`(스틱·시점·확대), 버튼 `press`, 잘린 가장자리 `watchEdges` |
 | `public/js/render.js` | 3D 화면 `View`: 카메라, 이어진 맵 보정 `unwrap`, 효과, 클릭 대상 `pick`, 미니맵 |
 | `public/js/models.js` | 블록 모델 (코드로 생성) |
 | `public/js/ui.js` | HUD, 상점, 정비 화면, 상자 결과 |
@@ -28,7 +29,7 @@
 | `public/sea/` | 바다판. 공통 `theme.js`(이름·용어)·`boot.js`(화면 고르기). 3D: `view3d.js`(`render.js` 의 `View` 상속)·`water.js`(물 셰이더, 물 높이 `heightAt`)·`ship3d.js`(단계별 선체)·`models3d.js`. 2D: `view2d.js`·`art.js`. `main.js`·`ui.js`·엔진은 공용 |
 | `public/js/text.js` | 화면 문구 통로 `tx()`. 새 화면 문장은 여기를 거치고, 새 용어는 `sea/theme.js` 에도 넣는다 |
 | `server/index.js`, `server/room.js` | 온라인 방 (WebSocket). 2틱마다 스냅샷 |
-| `test/sim.test.js`, `test/server.test.js` | 규칙·서버 테스트 49개 (`test/sea.test.js`, `test/sandbox.test.js`, `test/ship.test.js` 포함) |
+| `test/sim.test.js`, `test/server.test.js` | 규칙·서버 테스트 54개 (`test/sea.test.js`, `test/sandbox.test.js`, `test/ship.test.js`, `test/touch.test.js` 포함) |
 | `test/simulate.js` | AI 20명 대전 요약 |
 
 ## 3. 실행과 확인
@@ -66,6 +67,7 @@ npm run simulate -- 4 normal 1
 - 클릭한 대상만 공격. 맵은 양쪽 끝이 이어짐. AI 19명, 수준 높게.
 - 근거리 무기는 원거리보다 내구도·공격력이 세게. 상자는 기지 강화 / 1회용 두 종류가 비슷하게 나옴.
 - 부품은 다양하게.
+- 휴대폰: 앱의 상단 줄에 화면이 잘리지 않게, 이동과 시점 전환이 불편하지 않게.
 - 바다 3D판: 물은 실제로 출렁이고 흐르게, 배는 물에 떠서 움직이게, 본체는 배 모양이고 그 갑판 위에 부품을 배치, 레벨에 따라 배의 크기와 모양이 위엄 있게 커지게.
 
 ## 5. 작업 방식 (사용자 지정)
@@ -89,12 +91,14 @@ npm run simulate -- 4 normal 1
 - 본체 모양은 두 가지다: 네모(`hull='land'`, 육지판·바다 2D판)와 배(`hull='ship'`, 바다 3D판, `parts.ship`). 칸은 `cellsOf`, 충돌 상자는 `boxOf`, 배치 규칙은 `whyNot` 을 거친다. 배 부품은 규칙의 칸과 보이는 자리가 다를 수 있다(`spot`).
 - `water.js` 의 파도 식은 셰이더와 `heightAt` 이 같아야 배가 물에 뜬다. 상수 `W` 만 고친다.
 - 자주 부르는 거리 계산은 `Math.hypot` 대신 `hyp`/`Math.sqrt` 를 쓴다(엔진 시간 약 20% 차이).
+- 게임 중 버튼은 `press()` 로 터치를 직접 받는다. `click` 은 다른 손가락이 닿아 있으면 생기지 않는다.
+- `viewport-fit=cover` 를 다시 넣지 않는다. Claude 앱이 페이지를 상단 줄 밑에 그려 화면이 잘린다. 가장자리 여백은 `--t`·`--b` 를 쓴다.
 
 ## 7. 게임 페이지(claude.ai 아티팩트) 갱신
 - 주소 https://claude.ai/artifact/7oMPvNzAvQLGyAda74pUzz (slug `370f9d46-5e96-4f48-9e5a-ef516e0ccb77`, 소유자만 볼 수 있음). 솔로 모드만 동작한다.
 - 아티팩트 도구가 있으면: `list_files` → `get_artifact` 로 live version 확인 → `publish_files` 에 `base_version`, label `vX.Y.Z`, 바뀐 `public/` 파일만 넘긴다(`as` 는 `public/` 기준 상대 경로, 예 `js/main.js`). 사용자에게는 "게시"가 아니라 "업데이트"라고 말한다.
 - 도구가 없거나 권한이 없으면 사용자에게 알리고, 새 페이지를 만들지는 먼저 묻는다.
-- 바다 3D판은 별도 페이지다: https://claude.ai/artifact/9xRxwoWWEdJVqGAUbLe1FZ (slug `488666ce-a58b-4c47-b5c2-5959f90d30c4`, v8.2.0). 첫 파일 `index.html` 은 `public/sea/index.html` 에서 경로만 바꾼 것이다: `../style.css` → `style.css`, `sea.css` → `sea/sea.css`, `boot.js` → `sea/boot.js`, 2D·육지판 링크 제거, `<title>` 뒤에 `claude:search` 메타 추가. `sea/index.html`·`sea/view2d.js`·`sea/art.js` 는 넣지 않는다. 나머지는 `public/` 그대로.
+- 바다 3D판은 별도 페이지다: https://claude.ai/artifact/9xRxwoWWEdJVqGAUbLe1FZ (slug `488666ce-a58b-4c47-b5c2-5959f90d30c4`, v8.3.0). 첫 파일 `index.html` 은 `public/sea/index.html` 에서 경로만 바꾼 것이다: `../style.css` → `style.css`, `sea.css` → `sea/sea.css`, `boot.js` → `sea/boot.js`, 2D·육지판 링크 제거, `<title>` 뒤에 `claude:search` 메타 추가. `sea/index.html`·`sea/view2d.js`·`sea/art.js` 는 넣지 않는다. 나머지는 `public/` 그대로.
 - 페이지는 외부 호스트를 못 부르므로 자원은 모두 상대 경로. `alert`/`confirm` 금지.
 
 ## 8. 남은 일과 알려진 점

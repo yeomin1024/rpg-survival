@@ -1,9 +1,9 @@
-// VERSION: v8.1.0 — 2026-12-30 — 설정 창(신규): 화면 품질, 혼자 하기 테스트 설정(상대 수·움직임, 부품·아이템 얻기)
+// VERSION: v8.3.0 — 2026-12-30 — 터치 설정: 시점 속도, 시점 따라가기, 위쪽 여백
 // 저장 값은 브라우저에만 남는다. 실제 처리는 엔진의 COMMANDS.test 가 하며, 온라인에서는 화면 품질만 보인다.
 import { BOXES, ITEMS, ITEM_KEYS, PARTS, PART_KEYS, RULES, LV_COLORS } from '../shared/data.js';
 import { log } from '../shared/log.js';
 
-const MAX = RULES.maxPlayers - 1, OPT = { q: ['auto', 'low', 'mid', 'high'], foeMove: ['act', 'stop'], mobs: ['act', 'stop', 'none'] };
+const MAX = RULES.maxPlayers - 1, OPT = { q: ['auto', 'low', 'mid', 'high'], foeMove: ['act', 'stop'], mobs: ['act', 'stop', 'none'], sens: ['mid', 'slow', 'fast'], follow: ['on', 'off'], top: ['0', '40', '80'] };
 const KIND = { weapon: '무기', util: '유틸', body: '블록과 바퀴', item: '아이템과 상자' }, kindOf = (k) => (['weapon', 'util'].includes(PARTS[k].type) ? PARTS[k].type : 'body');
 
 export class Settings {
@@ -14,11 +14,12 @@ export class Settings {
   get test() { return { foes: this.v.foes, foeMove: this.v.foeMove, mobs: this.v.mobs }; }
   get normal() { return this.v.foes === MAX && this.v.foeMove === 'act' && this.v.mobs === 'act'; }
   set(k, v) { const b = this.v[k]; if (b === v) return; this.v[k] = v; this.store.set('settings', JSON.stringify(this.v)); log.info('INIT', { event: 'setting', key: k, before: b, after: v }); }
-  // o: { game 게임 중, solo 혼자 하기, th 그림, me 내 상태 }
+  // o: { game 게임 중, solo 혼자 하기, touch 터치 기기, flat 위에서 보는 화면, th 그림, me 내 상태 }
   html(o) {
     const v = this.v, seg = (k, L) => `<div class="seg" role="group">${L.map(([a, t]) => `<button data-set="${k}" data-v="${a}" aria-pressed="${v[k] === a}">${t}</button>`).join('')}</div>`, act = (a, t, x = '') => `<button data-act="${a}" ${x}>${t}</button>`;
     let h = `<header><h2>설정</h2><button data-m="close" class="big">${o.game ? '계속하기' : '닫기'}</button></header>
 <h3>화면 품질</h3>${seg('q', [['auto', '자동'], ['low', '낮음'], ['mid', '보통'], ['high', '높음']])}<p class="note">끊기면 낮음으로 바꾸세요. 자동은 프레임을 재서 스스로 조절합니다.</p>`;
+    if (o.touch) h += `${o.flat ? '' : `<h3>시점</h3><h4>끄는 속도</h4>${seg('sens', [['slow', '느림'], ['mid', '보통'], ['fast', '빠름']])}<h4>옆으로 이동할 때 시점 따라가기</h4>${seg('follow', [['on', '켬'], ['off', '끔']])}`}<h3>위쪽 여백</h3>${seg('top', [['0', '자동'], ['40', '넓게'], ['80', '더 넓게']])}<p class="note">위쪽이 앱의 닫기, 공유 줄에 가려지면 넓히세요.</p>`;
     if (!o.solo) return `${h}<p class="note">테스트 설정은 혼자 하기에서만 쓸 수 있습니다.</p>`;
     h += `<h3>상대</h3><div class="num"><button data-foes="-1" aria-label="상대 줄이기">−</button><label>상대 수 <b id="foesN">${v.foes}</b>명<input id="foes" type="range" min="0" max="${MAX}" value="${v.foes}"></label><button data-foes="1" aria-label="상대 늘리기">+</button></div>
 <h4>상대 움직임</h4>${seg('foeMove', [['act', '행동'], ['stop', '정지']])}<p class="note">정지한 상대는 움직이지도 쏘지도 않습니다.</p>
