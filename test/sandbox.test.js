@@ -1,4 +1,4 @@
-// VERSION: v8.1.0 — 2026-12-30 — 테스트 설정(상대 수·정지·얻기·무적·거절)과 바다 3D 모델 검증(신규)
+// VERSION: v8.2.0 — 2026-12-30 — 설정·바다 모델 테스트. 선체 검사는 ship.test.js 로 옮김
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -60,5 +60,5 @@ test('바다 3D 모델: 모든 부품·괴물·맵 요소·아이템에 올바�
   const ok = (L, n) => { assert.ok(L?.length, n); for (const b of L) { assert.ok(b.length >= 7 && b.length <= 8, n); for (const v of b.slice(0, 6)) assert.ok(Number.isFinite(v), n); assert.match(b[6], /^#[0-9a-f]{3}([0-9a-f]{3})?$/i, n); } };
   for (const k of PART_KEYS) { const m = M.PART_MODEL[k]; assert.ok(m, k); ok([...(m.base || []), ...(m.top || []), ...(m.spin || [])], k); }
   for (const k of Object.keys(MOBS)) ok(M.MOB_MODEL[k], k); for (const k of land) ok(M.OBJ_MODEL[k], k); for (const k of items) assert.ok(M.ITEM_MODEL[k], k);
-  ok(S.harborBoxes(), 'harbor'); for (const L of [[[0, 0]], [[0, 0], [1, 0], [0, 1], [-1, -1]]]) ok(S.shipBoxes(L, '#ffffff'), 'ship');
+  ok(S.harborBoxes(), 'harbor');
 });

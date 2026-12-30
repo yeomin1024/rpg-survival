@@ -1,4 +1,4 @@
-// VERSION: v8.1.0 — 2026-12-30 — 바다판 시작점: 기본은 3D 화면, 주소에 ?view=2d 를 붙이면 2D 화면
+// VERSION: v8.2.0 — 2026-12-30 — 3D 화면은 배 모양 본체(hull: 'ship')를 쓴다. 기본은 3D, 주소에 ?view=2d 를 붙이면 2D 화면
 // 테마를 먼저 입히고, 고른 화면을 끼워 넣은 뒤 공용 main.js 를 부른다.
 import { applyTheme } from './theme.js';
 
@@ -18,10 +18,10 @@ if (flat) {
   const [{ applyModels }, { View }, { thumbs }] = await Promise.all([import('./models3d.js'), import('./view3d.js'), import('../js/models.js')]);
   applyModels();                                                       // 화면과 부품 그림을 만들기 전에 모델을 바꾼다
   globalThis.__edition = {
-    View, thumbs,
+    View, thumbs, hull: 'ship',
     help: {
       drive: `<tr><th>조타</th><td>${touch ? '화면 왼쪽을 누른 채 밀기' : 'WASD 또는 방향키'}. 앞뒤좌우 어디로든 바로 나아가고, 뱃머리는 보는 방향을 향합니다</td></tr>`,
-      build: '부품을 고르고 배의 원하는 면을 누르면 붙습니다. 부력통은 누른 갑판 칸 밑에 붙습니다.',
+      build: '부품을 고르고 금빛으로 표시된 갑판 칸이나 이미 단 부품의 면을 누르면 붙습니다. 갑판 밖에는 달 수 없습니다. 부력통은 뱃전에 매달리고, 충각은 갑판을 누르면 뱃머리에 붙습니다. 레벨 3, 5, 8, 12, 17이 되면 배가 돛단배, 쌍돛 범선, 호위함, 갈레온, 제왕의 전함으로 커집니다.',
     },
   };
 }

@@ -1,4 +1,4 @@
-// VERSION: v8.1.0 — 2026-12-30 — 화면 품질 설정, 테스트 설정에서 뺀 상대를 지움. 3D판 render.js 의 View 와 같은 통로를 갖는다
+// VERSION: v8.2.0 — 2026-12-30 — 배 모양 본체를 쓰는 온라인 방도 표시
 // 위에서 내려다본 바다. 화면 x = 바다 x, 화면 아래 = 바다 +z. 서버·엔진이 보낸 스냅샷만 그리며 앞일을 미리 계산하지 않는다(두 스냅샷 사이 보간만).
 import { OBJS, BUNDLE, SAFE, LOUNGE, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, wd } from '../shared/data.js';
 import { key, whyNot, cellsOf } from '../shared/build.js';
@@ -24,7 +24,7 @@ export class View {
   onSnap(s) {
     s.at = performance.now(); s.m = new Map(s.M.map((m) => [m[0], m])); s.p = new Map(s.P.map((p) => [p[0], p])); this.snaps.push(s); if (this.snaps.length > 6) this.snaps.shift();
     for (const id of this.cars.keys()) if (!s.p.has(id)) this.cars.delete(id);
-    this.unwrap(s); if (s.names) this.names = s.names; if (s.K) this.K = s.K;
+    this.unwrap(s); if (s.names) this.ship = !!s.ship; if (s.names) this.names = s.names; if (s.K) this.K = s.K;
     for (const [id, , L, body] of s.B) this.setCar(id, L, body);
   }
   // 이어진 바다: 받은 좌표를 보고 있는 배에서 가까운 쪽으로 옮겨 끊김 없이 그린다
@@ -37,7 +37,7 @@ export class View {
     for (const e of s.ev) if (e.x !== undefined && !e.zone) { e.x = this.nx(e.x); e.z = this.nz(e.z); if (e.tx !== undefined) { e.tx = this.nx(e.tx); e.tz = this.nz(e.tz); } if (e.pts) for (let i = 0; i < e.pts.length; i += 2) X(e.pts, i); }
   }
   setCar(id, L, body = 0) {
-    const old = this.cars.get(id), map = new Map(); map.body = body;
+    const old = this.cars.get(id), map = new Map(); map.body = body; map.ship = this.ship;
     for (const [x, y, z, ki, lv, evo] of L) { const k = PART_KEYS[ki], h = key(x, y, z), o = old?.map.get(h); map.set(h, { x, y, z, k, lv, evo, aim: o?.k === k ? o.aim : 0, to: o?.k === k ? o.to : undefined, kick: 0 }); }
     const cells = cellsOf(map), rows = new Map(); for (const [x, z] of cells) { const r = rows.get(z) || [x, x]; rows.set(z, [Math.min(r[0], x), Math.max(r[1], x)]); }
     const c = { map, cells, rows, order: [...map.values()].sort((a, b) => a.y - b.y), hl: Math.max(...cells.map((q) => Math.max(Math.abs(q[0]), Math.abs(q[1])))), low: old?.low || [], x: old?.x ?? 0, z: old?.z ?? 0, a: old?.a ?? 0 };

@@ -1,6 +1,6 @@
-// VERSION: v8.1.0 — 2026-12-30 — 버전 번호만 갱신(수치 변경 없음)
+// VERSION: v8.2.0 — 2026-12-30 — 배의 단계 이름과 레벨(SHIP_AT). 밸런스 수치 변경 없음
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v8.1.0';
+export const VERSION = 'v8.2.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -29,6 +29,9 @@ export const RULES = {
   coinMul: 0.68,                        // 주운 금화 한 개의 값 배율(연사 상향으로 늘어난 처치 수 보정, 이전 0.8)
 };
 // 레벨업 n번째에 늘어나는 본체 칸 수: 6, 5, 4, 3, 2, 이후 1
+// 배의 단계(배 모양 본체에서만): 이 레벨부터 다음 모양이 된다. 모양과 이름만 바뀌고 수치는 그대로다
+export const SHIP_AT = [1, 3, 5, 8, 12, 17], SHIP_NAMES = ['조각배', '돛단배', '쌍돛 범선', '호위함', '갈레온', '제왕의 전함'];
+export const shipStage = (lv) => { let i = 0; while (i < 5 && lv >= SHIP_AT[i + 1]) i++; return i; };
 export const bodyGain = (n) => Math.max(1, 7 - n);
 // 이동 속도와 사거리 배율은 레벨만으로 정해진다(강화·부품으로 오르지 않음). n = 레벨 - 1
 export const speedAt = (n) => 8 + 9 * Math.exp(-n / 9);                    // 레벨 1: 17 → 10: 11.3 → 30: 8.4

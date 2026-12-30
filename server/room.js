@@ -1,4 +1,4 @@
-// VERSION: v5.0.0 — 2026-12-28 — 끝나지 않는 방, 진행 중 참가
+// VERSION: v8.2.0 — 2026-12-30 — 방마다 본체 모양(네모·배)
 // 방 하나 = 로비 + 끝나지 않는 세계 하나. 진행 중에도 AI 자리로 참가할 수 있다. 빈자리는 AI가 채우고, 끊긴 유저는 토큰으로 복귀할 수 있다.
 import { randomBytes } from 'node:crypto';
 import { Game } from '../public/shared/sim.js';
@@ -9,7 +9,8 @@ const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim(
 const cleanCls = (c) => (Object.hasOwn(CLASSES, c) ? c : 'warrior');
 
 export class Room {
-  constructor(code, diff, onClose) {
+  constructor(code, diff, onClose, hull) {
+    this.hull = hull === 'ship' ? 'ship' : 'land';                     // 방을 만든 사람의 판을 따른다
     this.code = code; this.diff = ['easy', 'normal', 'hard'].includes(diff) ? diff : 'normal';
     this.onClose = onClose; this.seats = []; this.game = null; this.timer = null; this.emptyAt = 0;
   }
@@ -76,7 +77,7 @@ export class Room {
     const slots = this.seats.map((s) => ({ name: s.name, cls: s.cls, bot: !s.ws }));
     const cs = Object.keys(CLASSES);
     while (slots.length < RULES.maxPlayers) slots.push({ name: BOT_NAMES[slots.length], cls: cs[slots.length % 3], bot: true });
-    this.game = new Game(slots, { difficulty: this.diff });
+    this.game = new Game(slots, { difficulty: this.diff, hull: this.hull });
     log.info('ROOM', { room: this.code, event: 'start', humans: this.online().length, bots: slots.filter((s) => s.bot).length, seed: this.game.seed });
     for (const s of this.seats) this.sendStart(s);
     let last = performance.now(), acc = 0;

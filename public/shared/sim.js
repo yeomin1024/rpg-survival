@@ -1,7 +1,7 @@
-// VERSION: v8.1.0 — 2026-12-30 — 혼자 하기 테스트 설정(상대 수·움직임, 부품·아이템 얻기), 거리 계산 최적화
+// VERSION: v8.2.0 — 2026-12-30 — 배 모양 본체로 시작하는 판(hull=ship), 배 단계가 오르면 알림
 // 게임 규칙 엔진. 화면·통신을 모르며 서버와 브라우저(혼자 하기)가 같은 코드를 돌린다. 모든 난수는 시드에서 나온다.
-import { TICK, RULES, PARTS, WEAPONS, UTILS, PART_KEYS, RELICS, upgradeAt, ITEMS, ITEM_KEYS, BOXES, OBJS, BUNDLE, SAFE, LOUNGE, partCost, CLASSES, MOBS, MOB_KEYS, PICKUPS, DIFF, need, mobHpMul, mobAtkMul, mobTotal, speedAt, rangeAt, bodyGain, wd, isFrame, lvMul, partHp, josa } from './data.js';
-import { key, whyNot, whyNotCore, linked, loose, autoSpot, baseOf, bodyOf, bodyN, bodyName, inBody, cellsOf, coreOf } from './build.js';
+import { TICK, RULES, PARTS, WEAPONS, UTILS, PART_KEYS, RELICS, upgradeAt, ITEMS, ITEM_KEYS, BOXES, OBJS, BUNDLE, SAFE, LOUNGE, partCost, CLASSES, MOBS, MOB_KEYS, PICKUPS, DIFF, need, mobHpMul, mobAtkMul, mobTotal, speedAt, rangeAt, bodyGain, SHIP_NAMES, shipStage, wd, isFrame, lvMul, partHp, josa } from './data.js';
+import { key, whyNot, whyNotCore, linked, loose, autoSpot, baseOf, boxOf, bodyN, bodyName, inBody, cellsOf, coreOf } from './build.js';
 import { think } from './bot.js';
 import { log } from './log.js';
 
@@ -14,7 +14,8 @@ const CELL = 4, GN = (RULES.half * 2) / CELL, gi = (i) => ((i % GN) + GN) % GN, 
 
 export class Game {
   // sandbox: 혼자 하기에서만 켠다. 켜지 않으면 COMMANDS.test 가 모두 거절된다(온라인 방은 켜지 않는다)
-  constructor(slots, { seed = (Math.random() * 1e9) | 0, difficulty = 'normal', sandbox = false, test = {} } = {}) {
+  constructor(slots, { seed = (Math.random() * 1e9) | 0, difficulty = 'normal', sandbox = false, test = {}, hull = 'land' } = {}) {
+    this.ship = hull === 'ship';                                       // 본체 모양: 네모(land) 또는 배(ship). 한 판의 모두에게 같다
     this.seed = seed; this.R = mulberry(seed); this.diff = DIFF[difficulty] ? difficulty : 'normal'; this.D = DIFF[this.diff];
     this.time = 0; this.tick = 0; this.nid = 1; this.king = null; this.kingT = RULES.kingAt; this.kingN = 0;
     this.mobs = []; this.drops = []; this.later = []; this.events = []; this.objs = []; this.haz = []; this.grid = Array.from({ length: GN * GN }, () => []); this.used = [];
@@ -23,7 +24,7 @@ export class Game {
     this.sandbox = sandbox; this.tested = false; this.foeStop = false; this.mobMode = 'act';
     if (sandbox) { this.setFoes(test.foes ?? TEST_FOES); this.setMoves(test); }
     this.fillMap(); for (let i = 0; i < 20; i++) this.spawn();
-    log.info('INIT', { event: 'game_start', seed, difficulty: this.diff, players: this.players.map((p) => `${p.name}/${p.cls}${p.bot ? '/AI' : ''}`).join(',') });
+    log.info('INIT', { event: 'game_start', hull, seed, difficulty: this.diff, players: this.players.map((p) => `${p.name}/${p.cls}${p.bot ? '/AI' : ''}`).join(',') });
   }
 
   // ───────────── 유저와 차량
@@ -33,7 +34,7 @@ export class Game {
       parts: new Map(), inv: {}, relics: {}, items: { safe: 1, mine: 1 }, auto: true, build: false, gold: 60, xp: 0, n: 0, ups: 0, foot: false, jy: 0, jv: 0, safe: false, warp: 0, pvpT: -99, boxN: [0, 0], loungeT: 0, stock: [],
       shield: 0, hurtT: -99, boost: 0, boostCd: 0, ult: 0, ultOn: 0, ultN: 0, hits: 0, hitsT: 0, ko: 0, koT: 0, koBest: 0, kills: 0, pk: 0, cleared: 0, dealt: 0, crowns: 0, born: this.time, diedT: 0, lost: 0, layT: 5, last: null, lastT: -99, focus: null,
       ver: 0, dirty: true, seen: {}, ai: {}, watch: id };
-    p.parts.body = 0; p.parts.set(key(0, 1, 0), { x: 0, y: 1, z: 0, k: 'core', lv: 1, hp: 1 });
+    p.parts.body = 0; p.parts.ship = this.ship; p.parts.set(key(0, 1, 0), { x: 0, y: 1, z: 0, k: 'core', lv: 1, hp: 1 });
     for (const [k, a, b, c] of baseOf(p.parts)) p.parts.set(key(a, b, c), { x: a, y: b, z: c, k, lv: 1, hp: 1 });
     this.recalc(p);
     for (const k of CLASSES[cls].start) this.give(p, k, 1);
@@ -85,10 +86,10 @@ export class Game {
   // 조립이 바뀔 때만 부른다: 떨어진 부품 분리, 무게·출력·무기 목록 재계산
   recalc(p) {
     this.collapse(p);
-    const [ha, hb] = bodyOf(p.parts);
+    const [bx0, bx1, bz0, bz1] = boxOf(p.parts);
     let mass = bodyN(p.parts) * 0.6, load = 0, W = 0, val = 0, heart = 1;
     const st = { range: rangeAt(p.n) * (1 + this.rel(p, 'range')), crit: 0.05 + this.rel(p, 'crit'), armor: this.rel(p, 'armor'), vamp: this.rel(p, 'mend'), coin: 1 + this.rel(p, 'luck'), lay: 0, acc: 1, rate: 1 + this.rel(p, 'rate'), dmg: 1 + this.rel(p, 'dmg'), area: 1 + this.rel(p, 'area'), ram: 1 + this.rel(p, 'ram'), shield: 0, repair: 0, magnet: 3.2, boost: 0, ultGain: 1, proj: Math.min(RULES.maxProj, this.rel(p, 'proj')) };
-    const hull = 1 + this.rel(p, 'hull'), b = { x0: -ha, x1: ha, z0: -hb, z1: hb, y1: 1 };
+    const hull = 1 + this.rel(p, 'hull'), b = { x0: bx0, x1: bx1, z0: bz0, z1: bz1, y1: 1 };
     p.guns = []; p.regs = []; const all = [...p.parts.values()]; for (const q of all) if (q.k === 'heart') heart += PARTS.heart.v * (1 + (q.lv - 1) * 0.7);
     for (const q of all) {
       const d = PARTS[q.k], m = partHp(q.k, q.lv) * hull * (q.k === 'core' ? heart : 1);
@@ -383,6 +384,7 @@ export class Game {
   levelBonus(p) {
     const k = upgradeAt(p.n - p.ups + 1, p.relics), w0 = p.power; p.ups--; p.relics[k] = (p.relics[k] || 0) + 1;
     const b = this.growBody(p, bodyGain(p.n - p.ups));
+    const lv = p.n - p.ups + 1, sg = this.ship ? shipStage(lv) : 0; if (sg > (this.ship ? shipStage(lv - 1) : 0)) { this.msg(p, `배가 ${josa(SHIP_NAMES[sg], '으로', '로')} 커졌습니다!`, 'big'); log.info('BUILD', { event: 'ship_stage', player: p.name, before: SHIP_NAMES[sg - 1], after: SHIP_NAMES[sg], level: lv, body_cells: bodyN(p.parts), time: this.time }); }
     this.toMe(p, { e: 'lvup', n: p.n - p.ups + 1, k, c: p.relics[k], b });
     log.info('PICK', { event: 'upgrade', player: p.name, time: this.time, item: k, count: p.relics[k], body_cells: bodyN(p.parts), speed: r1(p.st.top), range: r2(p.st.range), level: p.n - p.ups + 1, power_before: w0, power_after: p.power });
   }
@@ -680,7 +682,7 @@ export class Game {
       me.dirty = false; const st = me.st;
       s.me = { cls: me.cls, state: me.state, n: me.n, power: me.power, inv: me.inv, relics: me.relics, items: me.items, stock: me.stock, body: me.parts.body, auto: me.auto, build: me.build, parts: [...me.parts.values()].map((q) => [q.x, q.y, q.z, q.k, q.lv, q.evo ? 1 : 0]),
         st: { mass: r1(st.mass), load: st.load, top: r1(st.top), crit: r2(st.crit), armor: r2(Math.min(0.75, st.armor)), over: r2(st.over), dmg: r2(st.dmg), rate: r2(st.rate), range: r2(st.range), area: r2(st.area), proj: st.proj }, kills: me.kills, pk: me.pk, cleared: me.cleared, koBest: me.koBest, crowns: me.crowns, dealt: Math.round(me.dealt) };
-      s.names = this.players.map((p) => ({ name: p.name, cls: p.cls, bot: p.bot }));
+      s.ship = this.ship ? 1 : 0; s.names = this.players.map((p) => ({ name: p.name, cls: p.cls, bot: p.bot }));
     }
     return s;
   }

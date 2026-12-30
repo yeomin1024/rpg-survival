@@ -1,4 +1,4 @@
-// VERSION: v7.1.0 — 2026-12-28 — 근거리 무기를 바깥쪽에 자동 장착
+// VERSION: v8.2.0 — 2026-12-30 — 배 모양 본체 칸(SHIP_CELLS)과 갑판 위 배치 규칙. 네모 본체는 그대로
 // 부품 지도: Map<"x,y,z", { x, y, z, k, lv, hp }>, 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
 // 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 블록은 윗면·옆면에, 전방향 바퀴는 밑면(y=-1)에 붙는다.
 import { PARTS, RULES, isFrame } from './data.js';
@@ -7,12 +7,25 @@ export const key = (x, y, z) => `${x},${y},${z}`;
 export const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 // 본체 칸이 늘어나는 순서: 3×3 에서 시작해 한 겹씩, 겹 안에서는 변의 가운데부터 좌우 짝으로 채운다
 export const CELLS = (() => { const L = []; for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) L.push([x, z]); const r = ([x, z]) => Math.max(1, Math.abs(x), Math.abs(z)), m = ([x, z]) => Math.abs(x) + Math.abs(z); return L.sort((a, b) => r(a) - r(b) || m(a) - m(b) || Math.abs(b[0]) - Math.abs(a[0]) || b[1] - a[1] || a[0] - b[0]); })();
-const CI = new Map(CELLS.map(([x, z], i) => [`${x},${z}`, i]));
+const index = (L) => new Map(L.map(([x, z], i) => [`${x},${z}`, i])), CI = index(CELLS);
+// 배 모양 본체(parts.ship): 좁고 길며 앞이 뾰족하다. 단계별 갑판 [반폭, 뒤끝, 앞끝, 그 앞줄들의 반폭] 을 차례로 채운다. 칸 수는 네모 본체와 같다
+export const SHIP_CELLS = (() => {
+  const L = [], has = new Set();
+  for (const [w, z0, z1, tip] of [[1, -1, 1, []], [1, -2, 2, [0]], [1, -3, 3, [0]], [2, -4, 2, [1, 1, 0]], [2, -5, 4, [1, 1, 0]], [3, -5, 4, [2, 2, 1, 0]], [4, -6, 4, [3, 3, 2, 1]]]) {
+    const N = [], row = (z, r) => { for (let x = -r; x <= r; x++) if (!has.has(`${x},${z}`)) N.push([x, z]); };
+    for (let z = z0; z <= z1; z++) row(z, w); tip.forEach((r, i) => row(z1 + 1 + i, r));
+    const d = ([x, z]) => x * x + (z * z) / 4; N.sort((a, b) => d(a) - d(b) || Math.abs(a[0]) - Math.abs(b[0]) || b[1] - a[1] || a[0] - b[0]); for (const c of N) { has.add(c.join()); L.push(c); }
+  }
+  return L;
+})();
+const SI = index(SHIP_CELLS), SBOX = (() => { let x = 0, a = 0, b = 0; return SHIP_CELLS.map(([i, j]) => [x = Math.max(x, Math.abs(i)), a = Math.min(a, j), b = Math.max(b, j)]); })();
 export const bodyN = (parts) => 9 + (parts.body || 0);
-export const cellsOf = (parts) => CELLS.slice(0, bodyN(parts));
-export const bodyOf = (parts) => { const n = bodyN(parts), r = n > 81 ? 5 : n > 49 ? 4 : n > 25 ? 3 : n > 9 ? 2 : 1; return [r, r]; };   // 가운데에서 가장 먼 칸까지
+export const cellsOf = (parts) => (parts.ship ? SHIP_CELLS : CELLS).slice(0, bodyN(parts));
+export const bodyOf = (parts) => { const n = bodyN(parts); if (parts.ship) { const [x, a, b] = SBOX[n - 1]; return [x, Math.max(-a, b)]; } const r = n > 81 ? 5 : n > 49 ? 4 : n > 25 ? 3 : n > 9 ? 2 : 1; return [r, r]; };   // 가운데에서 가장 먼 칸까지
+// 부딪히는 범위 [x0, x1, z0, z1]. 배는 칸 밖으로 나온 뱃머리와 고물까지 한 칸씩 더 잡는다
+export const boxOf = (parts) => { if (parts.ship) { const [x, a, b] = SBOX[bodyN(parts) - 1]; return [-x, x, a - 1, b + 1]; } const [r] = bodyOf(parts); return [-r, r, -r, r]; };
 export const bodyName = (n) => `${9 + n}칸`;
-export const inBody = (parts, x, y, z) => y === 0 && (CI.get(`${x},${z}`) ?? 1e9) < bodyN(parts);
+export const inBody = (parts, x, y, z) => y === 0 && ((parts.ship ? SI : CI).get(`${x},${z}`) ?? 1e9) < bodyN(parts);
 export const frameAt = (parts, x, y, z) => { if (inBody(parts, x, y, z)) return true; const q = parts.get(key(x, y, z)); return !!q && isFrame(q.k); };
 export const coreOf = (parts) => { for (const q of parts.values()) if (q.k === 'core') return q; return null; };
 // 코어를 감싸는 기본 블록과 전방향 바퀴 4개
@@ -39,6 +52,10 @@ export function whyNot(parts, k, x, y, z) {
   if (parts.size >= RULES.maxParts) return `부품은 ${RULES.maxParts}개까지입니다`;
   if (d.type === 'lift') return y === -1 && inBody(parts, x, 0, z) ? null : '전방향 바퀴는 본체 밑면에 답니다';
   if (y < 0) return '본체 밑면에는 전방향 바퀴만 답니다';
+  if (parts.ship) {                                                    // 배: 부품은 갑판 위에만, 충각은 뱃머리(갑판 앞면)에만
+    if (k === 'ram') return y === 0 && inBody(parts, x, 0, z - 1) ? null : '충각은 본체 앞면에 답니다';
+    if (!inBody(parts, x, 0, z)) return '본체 위에만 답니다';
+  }
   if (k === 'ram') return y <= 1 && frameAt(parts, x, y, z - 1) ? null : '충각은 블록이나 본체 앞면에 답니다';
   return DIRS.some(([p, q, r]) => frameAt(parts, x + p, y + q, z + r)) ? null : '블록이나 본체에 붙여야 합니다';
 }
@@ -68,7 +85,7 @@ export function autoSpot(parts, k) {
     let s = -Math.hypot(x, z) - y * 0.6;
     if (d.type === 'block') s = -Math.abs(x - c.x) - Math.abs(z - c.z) - Math.abs(y - c.y) * 1.2 - (y === 0 ? 20 : 0) - (Math.abs(x) > ha ? 4 : 0);
     else if (d.type === 'lift') s = Math.hypot(x, z) + (parts.has(key(-x, -1, -z)) ? 4 : 0) + (parts.has(key(-x, -1, z)) ? 2 : 0);   // 짝이 맞게 바깥부터
-    else if (d.mel && k !== 'ram' && d.range < 7.6) s = (y === 0 ? 8 : 0) + z * 0.5 - y * 2;
+    else if (d.mel && k !== 'ram' && d.range < 7.6) s = (y === 0 || (parts.ship && y === 1 && DIRS.some(([p, , r]) => !inBody(parts, x + p, 0, z + r))) ? 8 : 0) + z * 0.5 - y * 2;   // 배는 뱃전을 따라
     else if (k === 'ram') s = z * 2 - Math.abs(x) - y * 3;
     else {
       if (y === 0) s -= 2.5;

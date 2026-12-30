@@ -1,4 +1,4 @@
-// VERSION: v8.1.0 — 2026-12-30 — 바다 3D판 블록 모델(신규): 배, 바다 괴물, 보물섬, 부표, 항구
+// VERSION: v8.2.0 — 2026-12-30 — 바다 부품·괴물·보물섬·부표·항구 모델. 배 선체와 깃발은 ship3d.js 로 옮김
 // 상자: [x, y, z, 너비, 높이, 깊이, 색, (Y축 회전)]. 앞은 +z, y = 0 은 물 높이.
 import { PART_MODEL, MOB_MODEL, OBJ_MODEL, ITEM_MODEL } from '../js/models.js';
 import { PLAYER_COLORS, LOUNGE } from '../shared/data.js';
@@ -59,22 +59,6 @@ const OBJ = {
   safe: buoy('#2f9a8a', '#6fffb0'),
   turret: [[0, 0.1, 0, 1.8, 0.5, 1.8, W2], [0, 0.4, 0, 1.6, 0.14, 1.6, W], [0, 0.9, 0, 0.9, 0.8, 1, '#59636e'], [0.2, 1.05, 0.9, 0.2, 0.2, 1.1, DK], [-0.2, 1.05, 0.9, 0.2, 0.2, 1.1, DK]],
 };
-
-// ── 선체: 갑판 칸마다 널빤지, 둘레에 뱃전, 물 밑에 용골. 앞에는 뱃머리, 뒤에는 키
-export function shipBoxes(cells, color) {
-  const has = new Set(cells.map((c) => c.join())), L = [], Z = cells.map((c) => c[1]), z1 = Math.max(...Z), z0 = Math.min(...Z);
-  for (const [i, j] of cells) {
-    L.push([i, 0.12, j, 1, 0.4, 1, W3], [i, -0.72, j, 0.84, 1.3, 0.84, '#4a2c16']);
-    for (const d of [-0.33, 0, 0.33]) L.push([i + d, 0.37, j, 0.31, 0.12, 0.99, (Math.round(d * 3) + i + j) & 1 ? '#c99c62' : '#d8ae74']);
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has.has(`${i + a},${j + b}`)) L.push([i + a * 0.5, -0.1, j + b * 0.5, a ? 0.1 : 1.08, 0.72, b ? 0.1 : 1.08, '#8a5a30'], [i + a * 0.5, 0.32, j + b * 0.5, a ? 0.12 : 1.1, 0.16, b ? 0.12 : 1.1, color]);
-  }
-  const row = (z) => { const X = cells.filter((c) => c[1] === z).map((c) => c[0]); return [Math.min(...X), Math.max(...X)]; };
-  const [a, b] = row(z1), w = b - a + 1, cx = (a + b) / 2, n = 5;             // 뱃머리: 앞면 부품(충각)과 겹치지 않게 갑판보다 낮게
-  for (let k = 0; k < n; k++) L.push([cx, -0.72 + k * 0.05, z1 + 0.66 + k * 0.3, w * (1 - (k + 0.4) / n), 0.72, 0.32, k & 1 ? '#8a5a30' : '#7a4a26'], [cx, -0.34 + k * 0.05, z1 + 0.66 + k * 0.3, w * (1 - (k + 0.4) / n) + 0.08, 0.1, 0.33, color]);
-  const [c, d] = row(z0), v = (c + d) / 2; L.push([v, -0.66, z0 - 0.62, (d - c + 1) * 0.8, 0.7, 0.24, '#7a4a26'], [v, -1.0, z0 - 0.86, 0.14, 1, 0.5, W3]);
-  return L;
-}
-export const flagBoxes = (color) => [[0, 0.9, 0, 0.09, 2, 0.09, W3], [0, 1.92, 0, 0.16, 0.12, 0.16, BR], [0.46, 1.5, 0, 0.86, 0.6, 0.05, color], [0.46, 1.56, 0, 0.26, 0.24, 0.07, CR], [0.46, 1.4, 0, 0.36, 0.08, 0.07, CR]];
 
 // ── 항구: 걷는 범위와 시설 자리는 3D판 안전구역과 같다(LOUNGE)
 export function harborBoxes() {

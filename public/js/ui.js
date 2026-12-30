@@ -1,5 +1,5 @@
-// VERSION: v8.1.0 — 2026-12-30 — 순위표의 내 줄 표시(좁은 화면에서 줄여 보이기)
-import { SAFE, ITEMS, ITEM_KEYS, BOXES, BUNDLE, OBJS, MOBS, MOB_KEYS, LOUNGE, partCost, PARTS, PART_KEYS, RELICS, CLASSES, RULES, LV_COLORS, PLAYER_COLORS, need, upgradeAt, lvMul, fmtTime } from '../shared/data.js';
+// VERSION: v8.2.0 — 2026-12-30 — 바다판 정비 창에 배 단계 이름 표시
+import { SAFE, SHIP_NAMES, shipStage, ITEMS, ITEM_KEYS, BOXES, BUNDLE, OBJS, MOBS, MOB_KEYS, LOUNGE, partCost, PARTS, PART_KEYS, RELICS, CLASSES, RULES, LV_COLORS, PLAYER_COLORS, need, upgradeAt, lvMul, fmtTime } from '../shared/data.js';
 import { bodyName } from '../shared/build.js';
 import { sfx } from './audio.js';
 import { tx } from './text.js';
@@ -24,7 +24,7 @@ export class UI {
   items() { const L = ITEM_KEYS.filter((k) => this.me.items[k]), h = JSON.stringify(this.me.items); if (h === this.ik) return; this.ik = h; this.itemList = L; $('items').innerHTML = L.map((k, i) => `<button data-k="${k}" title="${tx(`${ITEMS[k].name}: ${ITEMS[k].d}`)}"><img src="${this.th[`i_${k}`]}" alt="${ITEMS[k].name}"><sup>${this.me.items[k]}</sup><kbd>${i + 1}</kbd></button>`).join(''); }
   useItem(i) { const k = this.itemList?.[i]; if (k) this.cmd({ c: 'item', k }); }
   update(s) {
-    const m = s.my, me = this.me; if (!me) return; const set = (id, v) => { v = tx(v); const e = $(id); if (e.textContent !== v) e.textContent = v; }, bar = (q, v, t) => { const b = document.querySelector(q); b.firstElementChild.style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; b.lastElementChild.textContent = tx(t); };
+    if (s.names) this.ship = !!s.ship; const m = s.my, me = this.me; if (!me) return; const set = (id, v) => { v = tx(v); const e = $(id); if (e.textContent !== v) e.textContent = v; }, bar = (q, v, t) => { const b = document.querySelector(q); b.firstElementChild.style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; b.lastElementChild.textContent = tx(t); };
     bar('#xp', m.xp, `레벨 ${me.n + 1}, 경험치 ${Math.floor(m.xp * need(me.n))} / ${need(me.n)}, 다음 강화: ${RELICS[upgradeAt(me.n + 1, me.relics)].name}`); bar('.bar.hp', m.cr / m.cm, `코어 ${Math.max(0, m.cr)} / ${m.cm}`); bar('.bar.wr', m.wr, `기지 파괴율 ${Math.round(m.wr * 100)}%`); document.querySelector('.bar.sh').hidden = !m.sm; if (m.sm) bar('.bar.sh', m.sh / m.sm, `보호막 ${m.sh}`);
     set('who', `${this.names[this.you]?.name || ''} (${CLASSES[me.cls].name})`); const pw = `전투력 <b>${me.power}</b>, 돈 ${m.gold}`; if (this.pw !== pw) $('pow').innerHTML = this.pw = pw;
     const st = me.st; set('load', st.over > 0 ? '무게 초과! 바퀴를 늘리세요' : `무게 ${Math.floor(st.mass)}/${st.load}, 돌진 피해 ${st.mass >= RULES.ramMass ? '가능' : `${RULES.ramMass}부터`}`); $('load').className = st.over > 0 ? 'warn' : '';
@@ -64,7 +64,7 @@ ${Object.keys(me.inv).length ? `<h3>보관함 팔기</h3><div>${Object.entries(m
   // ── 조립 화면
   build(B) {
     const me = this.me, st = me.st; if (!me) return;
-    $('bstat').innerHTML = tx(`<h2>기지 정비</h2><p>전투력<b>${me.power}</b></p><p>본체<b>${bodyName(me.body)}</b></p><p>무게<b>${st.mass} / ${st.load}</b></p><p>최고 속도<b>${st.top}</b></p><p>무기 피해<b>×${st.dmg}</b></p><p>발사 속도<b>×${st.rate}</b></p><p>사거리<b>×${st.range}</b></p><p>치명타 / 방어<b>${Math.round(st.crit * 100)}% / ${Math.round(st.armor * 100)}%</b></p><p>기지 파괴율<b>${Math.round((B.wr || 0) * 100)}%</b></p><p>발사탄수<b>+${st.proj}</b></p><p>돌진 피해<b>${st.mass >= RULES.ramMass ? '가능' : `무게 ${RULES.ramMass}부터`}</b></p><p>돈<b>${B.gold}</b></p>${st.over > 0 ? '<p class="w">바퀴가 버티는 무게를 넘어 느려집니다. 더 달아 주세요.</p>' : ''}`);
+    $('bstat').innerHTML = tx(`<h2>기지 정비</h2><p>전투력<b>${me.power}</b></p>${this.ship ? `<p>배<b>${SHIP_NAMES[shipStage(me.n + 1)]}</b></p>` : ''}<p>본체<b>${bodyName(me.body)}</b></p><p>무게<b>${st.mass} / ${st.load}</b></p><p>최고 속도<b>${st.top}</b></p><p>무기 피해<b>×${st.dmg}</b></p><p>발사 속도<b>×${st.rate}</b></p><p>사거리<b>×${st.range}</b></p><p>치명타 / 방어<b>${Math.round(st.crit * 100)}% / ${Math.round(st.armor * 100)}%</b></p><p>기지 파괴율<b>${Math.round((B.wr || 0) * 100)}%</b></p><p>발사탄수<b>+${st.proj}</b></p><p>돌진 피해<b>${st.mass >= RULES.ramMass ? '가능' : `무게 ${RULES.ramMass}부터`}</b></p><p>돈<b>${B.gold}</b></p>${st.over > 0 ? '<p class="w">바퀴가 버티는 무게를 넘어 느려집니다. 더 달아 주세요.</p>' : ''}`);
     $('btools').innerHTML = tx(`<button data-b="close" class="big">완료</button><button data-b="remove" aria-pressed="${B.tool === 'remove'}">부품 떼기</button><button data-b="mountAll">모두 자동 장착</button><button data-b="rebuild">기본 블록 복구</button><button data-b="auto" aria-pressed="${me.auto}">자동 장착 ${me.auto ? '켬' : '끔'}</button>`);
     const L = Object.entries(me.inv).map(([h, n]) => { const [k, lv] = h.split(':'); return { k, lv: +lv, n }; }).sort((a, b) => b.lv - a.lv || PART_KEYS.indexOf(a.k) - PART_KEYS.indexOf(b.k)); for (const k of BUY) if (!me.inv[`${k}:1`]) L.push({ k, lv: 1, n: 0, cost: PARTS[k].cost }); L.push({ k: 'core', lv: 1, n: 0, core: 1 });
     if (!B.sel || !L.some((q) => q.k === B.sel.k && q.lv === B.sel.lv)) B.sel = L[0]; const s = B.sel, sc = $('bparts').scrollLeft;

@@ -1,4 +1,4 @@
-// VERSION: v8.0.0 — 2026-12-29 — 폴더 주소(/sea/)의 index.html 제공
+// VERSION: v8.2.0 — 2026-12-30 — 방을 만들 때 본체 모양 전달
 // 정적 파일 + WebSocket 게임 서버.  PORT(기본 3000), LOG_LEVEL(DEBUG|INFO|WARN|ERROR|SILENT)
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -47,7 +47,7 @@ export function createServer() {
       if (ws.room) return ws.room.handle(ws, m);
       if (m.t === 'create') {
         if (rooms.size >= MAX_ROOMS) return err('서버에 방이 가득합니다. 잠시 후 다시 시도하세요');
-        const code = newCode(), room = new Room(code, m.diff, (c) => rooms.delete(c));
+        const code = newCode(), room = new Room(code, m.diff, (c) => rooms.delete(c), m.hull);
         rooms.set(code, room); err(room.join(ws, m.name, m.cls));
       } else if (m.t === 'join' || m.t === 'resume') {
         const room = rooms.get(String(m.code));

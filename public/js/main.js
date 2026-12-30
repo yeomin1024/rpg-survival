@@ -1,4 +1,4 @@
-// VERSION: v8.1.0 — 2026-12-30 — 설정 창 연결, 첫 화면 멈춤 제거, 휴대폰은 스냅샷 절반
+// VERSION: v8.2.0 — 2026-12-30 — 판이 고른 본체 모양을 엔진과 서버에 전달
 import { tx } from './text.js';
 import { UI, $, esc } from './ui.js';
 import { LocalConn, WsConn, hasServer } from './net.js';
@@ -31,14 +31,14 @@ $('nick').value = store.get('nick') || ''; $('nick').oninput = () => store.set('
 const nick = () => $('nick').value.trim() || tx('모험가');
 function show(m) { mode = m; $('title').hidden = m !== 'title'; $('lobby').hidden = m !== 'lobby'; $('hud').hidden = m !== 'game'; if (m !== 'game') { $('build').hidden = true; $('shop').hidden = true; B = null; view.build = null; } }
 function drop() { conn?.close(); conn = null; snap = null; ended = false; menu = false; ui.reset(); view.reset(); $('modal').hidden = true; setOn = false; }
-function demo() { drop(); show('title'); audio.setMode('calm'); conn = new LocalConn(onMsg, { name: 'A', cls: CLASS_KEYS[(Math.random() * 3) | 0], difficulty: 'easy', allBots: true, every: 2 }); const g = conn.game, t = performance.now(); for (let i = 0; i < 900 && performance.now() - t < 220; i++) { g.step(); g.flushEvents(); } view.zoom = 1.5; }   // 미리 돌리는 시간을 0.22초로 제한
-function solo() { drop(); ui.solo = true; cfg.god = false; cfg.say = ''; show('game'); audio.unlock(); audio.setMode('fight'); view.zoom = 1; view.behind = true; conn = new LocalConn(onMsg, { name: nick(), cls, difficulty: $('diff').value, test: cfg.test, every }); }
+function demo() { drop(); show('title'); audio.setMode('calm'); conn = new LocalConn(onMsg, { name: 'A', cls: CLASS_KEYS[(Math.random() * 3) | 0], difficulty: 'easy', allBots: true, every: 2, hull: ed.hull }); const g = conn.game, t = performance.now(); for (let i = 0; i < 900 && performance.now() - t < 220; i++) { g.step(); g.flushEvents(); } view.zoom = 1.5; }   // 미리 돌리는 시간을 0.22초로 제한
+function solo() { drop(); ui.solo = true; cfg.god = false; cfg.say = ''; show('game'); audio.unlock(); audio.setMode('fight'); view.zoom = 1; view.behind = true; conn = new LocalConn(onMsg, { name: nick(), cls, difficulty: $('diff').value, test: cfg.test, every, hull: ed.hull }); }
 $('solo').onclick = solo;
 function online(first) {
   drop(); audio.unlock(); ui.solo = false; $('err').textContent = '';
   conn = new WsConn(onMsg, (s) => { if (s === 'lost') { demo(); $('err').textContent = tx('서버와 연결이 끊겼습니다. 다시 시도해 주세요.'); } else if (s === 'retry') ui.event({ e: 'msg', m: '연결이 끊겨 다시 접속하는 중입니다', k: 'warn' }); }); conn.send(first);
 }
-$('create').onclick = () => online({ t: 'create', name: nick(), cls, diff: $('diff').value });
+$('create').onclick = () => online({ t: 'create', name: nick(), cls, diff: $('diff').value, hull: ed.hull });
 $('join').onclick = () => { if (!/^\d{4}$/.test($('code').value)) { $('err').textContent = tx('방 번호 4자리를 입력해 주세요.'); return; } online({ t: 'join', code: $('code').value, name: nick(), cls }); };
 $('lstart').onclick = () => conn.send({ t: 'start' }); $('lleave').onclick = () => demo();
 $('lclass').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) { cls = b.dataset.c; conn.send({ t: 'cls', cls }); } };
