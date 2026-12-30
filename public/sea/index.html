@@ -1,11 +1,13 @@
 <!DOCTYPE html>
-<!-- VERSION: v8.3.0 — 2026-12-30 — 앱의 상단 줄 밑에 깔리지 않게 화면 맞춤 설정 변경 -->
+<!-- VERSION: v8.4.0 — 2026-12-30 — 전체 화면 버튼, 홈 화면 앱 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <title>심해의 왕관</title>
 <meta name="description" content="배를 조립해 보물섬을 털고 싸우는 3D 해전 서바이벌.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<!-- 홈 화면 앱: 아이콘으로 열면 주소줄 없이 뜬다 -->
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="심해의 왕관"><meta name="theme-color" content="#0d2f47">
 <link rel="stylesheet" href="../style.css">
 <link rel="stylesheet" href="sea.css">
 </head>
@@ -27,7 +29,7 @@
       <button id="join">참가</button>
     </div>
     <p id="err" class="bad" role="alert"></p>
-    <p class="note"><button id="help1" class="link">조작법과 규칙</button> <button id="set1" class="link">설정, 테스트</button> <a id="alt" href="index.html?view=2d">2D 화면으로</a> <a href="../index.html">육지판(폐허의 왕관)으로</a> <span id="offline" hidden>친구와 하는 20인 온라인은 게임 서버를 켰을 때 열립니다.</span></p>
+    <p class="note"><button id="help1" class="link">조작법과 규칙</button> <button id="set1" class="link">설정, 테스트</button> <button id="full1" class="link">전체 화면</button> <a id="alt" href="index.html?view=2d">2D 화면으로</a> <a href="../index.html">육지판(폐허의 왕관)으로</a> <span id="offline" hidden>친구와 하는 20인 온라인은 게임 서버를 켰을 때 열립니다.</span></p>
   </section>
 </main>
 

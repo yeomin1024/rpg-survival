@@ -1,11 +1,13 @@
 <!DOCTYPE html>
-<!-- VERSION: v8.3.0 — 2026-12-30 — 앱의 상단 줄 밑에 깔리지 않게 화면 맞춤 설정 변경 -->
+<!-- VERSION: v8.4.0 — 2026-12-30 — 전체 화면 버튼, 홈 화면 앱 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <title>폐허의 왕관</title>
 <meta name="claude:search" content="사방으로 구르는 이동 기지를 몰고 싸우는 3D 로그라이크 서바이벌 웹 게임. 본체 위에 블록, 무기, 유틸 부품을 비시즈처럼 붙여 조립하고, 몬스터 꾸러미를 풀어 싸운다. 키 하나로 이동하는 안전구역에서는 블록 아바타로 걸어 다니며 기지를 정비하고 상점을 쓴다. 다른 기지 열아홉과 끝없이 겨룬다. 복셀 그래픽, 키보드·마우스·터치 지원.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<!-- 홈 화면 앱: 아이콘으로 열면 주소줄 없이 뜬다 -->
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="폐허의 왕관"><meta name="theme-color" content="#23142a">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,7 +28,7 @@
       <button id="join">참가</button>
     </div>
     <p id="err" class="bad" role="alert"></p>
-    <p class="note"><button id="help1" class="link">조작법과 규칙</button> <button id="set1" class="link">설정, 테스트</button> <a href="sea/index.html">바다판(심해의 왕관)</a> <span id="offline" hidden>친구와 하는 20인 온라인은 게임 서버를 켰을 때 열립니다.</span></p>
+    <p class="note"><button id="help1" class="link">조작법과 규칙</button> <button id="set1" class="link">설정, 테스트</button> <button id="full1" class="link">전체 화면</button> <a href="sea/index.html">바다판(심해의 왕관)</a> <span id="offline" hidden>친구와 하는 20인 온라인은 게임 서버를 켰을 때 열립니다.</span></p>
   </section>
 </main>
 

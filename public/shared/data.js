@@ -1,6 +1,6 @@
-// VERSION: v8.3.0 — 2026-12-30 — 버전 표기만 변경(규칙과 수치 그대로)
+// VERSION: v8.4.0 — 2026-12-30 — 버전 표기만 변경(규칙과 수치 그대로)
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v8.3.0';
+export const VERSION = 'v8.4.0';
 export const TICK = 1 / 30;
 
 export const RULES = {

@@ -1,4 +1,4 @@
-// VERSION: v8.2.0 — 2026-12-30 — 방을 만들 때 본체 모양 전달
+// VERSION: v8.4.0 — 2026-12-30 — 아이콘과 홈 화면 앱 파일 형식
 // 정적 파일 + WebSocket 게임 서버.  PORT(기본 3000), LOG_LEVEL(DEBUG|INFO|WARN|ERROR|SILENT)
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -10,7 +10,7 @@ import { VERSION } from '../public/shared/data.js';
 import { log, setLogLevel } from '../public/shared/log.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 const MAX_ROOMS = 50;
 
 export function createServer() {

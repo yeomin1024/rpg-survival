@@ -1,10 +1,11 @@
-// VERSION: v8.3.0 — 2026-12-30 — 터치 입력을 touch.js 로 분리, 이동하면서 눌리는 버튼, 위쪽 여백
+// VERSION: v8.4.0 — 2026-12-30 — 전체 화면 버튼과 시작할 때 자동 전체 화면
 import { tx } from './text.js';
 import { UI, $, esc } from './ui.js';
 import { LocalConn, WsConn, hasServer } from './net.js';
 import * as audio from './audio.js';
 import { Settings } from './settings.js';
 import { Touch, press, watchEdges } from './touch.js';
+import { canFull, isFull, isApp, setFull, howTo, here, onFull } from './full.js';
 import { BOXES, CLASSES, CLASS_KEYS, PARTS, PART_KEYS, ITEM_KEYS, SAFE, RULES, VERSION, fmtTime } from '../shared/data.js';
 import { log, setLogLevel } from '../shared/log.js';
 
@@ -37,13 +38,13 @@ function show(m) { mode = m; $('title').hidden = m !== 'title'; $('lobby').hidde
 function drop() { conn?.close(); conn = null; snap = null; ended = false; menu = false; ui.reset(); view.reset(); tc.reset(); $('modal').hidden = true; setOn = false; }
 function demo() { drop(); show('title'); audio.setMode('calm'); conn = new LocalConn(onMsg, { name: 'A', cls: CLASS_KEYS[(Math.random() * 3) | 0], difficulty: 'easy', allBots: true, every: 2, hull: ed.hull }); const g = conn.game, t = performance.now(); for (let i = 0; i < 900 && performance.now() - t < 220; i++) { g.step(); g.flushEvents(); } view.zoom = 1.5; }   // 미리 돌리는 시간을 0.22초로 제한
 function solo() { drop(); ui.solo = true; cfg.god = false; cfg.say = ''; show('game'); audio.unlock(); audio.setMode('fight'); view.zoom = 1; view.behind = true; conn = new LocalConn(onMsg, { name: nick(), cls, difficulty: $('diff').value, test: cfg.test, every, hull: ed.hull }); }
-$('solo').onclick = solo;
+$('solo').onclick = () => { autoFull(); solo(); };
 function online(first) {
   drop(); audio.unlock(); ui.solo = false; $('err').textContent = '';
   conn = new WsConn(onMsg, (s) => { if (s === 'lost') { demo(); $('err').textContent = tx('서버와 연결이 끊겼습니다. 다시 시도해 주세요.'); } else if (s === 'retry') ui.event({ e: 'msg', m: '연결이 끊겨 다시 접속하는 중입니다', k: 'warn' }); }); conn.send(first);
 }
-$('create').onclick = () => online({ t: 'create', name: nick(), cls, diff: $('diff').value, hull: ed.hull });
-$('join').onclick = () => { if (!/^\d{4}$/.test($('code').value)) { $('err').textContent = tx('방 번호 4자리를 입력해 주세요.'); return; } online({ t: 'join', code: $('code').value, name: nick(), cls }); };
+$('create').onclick = () => { autoFull(); online({ t: 'create', name: nick(), cls, diff: $('diff').value, hull: ed.hull }); };
+$('join').onclick = () => { if (!/^\d{4}$/.test($('code').value)) { $('err').textContent = tx('방 번호 4자리를 입력해 주세요.'); return; } autoFull(); online({ t: 'join', code: $('code').value, name: nick(), cls }); };
 $('lstart').onclick = () => conn.send({ t: 'start' }); $('lleave').onclick = () => demo();
 $('lclass').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) { cls = b.dataset.c; conn.send({ t: 'cls', cls }); } };
 
@@ -81,11 +82,11 @@ ${ed.help?.view ?? `<tr><th>시점</th><td>${touch ? '화면 오른쪽을 좌우
 <tr><th>무한 모드</th><td>맵의 양쪽 끝은 이어져 있어 한 방향으로 계속 갈 수 있습니다. 끝이 없습니다. 오래 살아남을수록 주위 몬스터가 강해집니다. 코어가 부서지면 모든 부품과 아이템을 떨어뜨리고 레벨 1부터 다시 시작합니다. ${RULES.kingAt / 60}분에 폐허의 왕이 깨어나고, 가장 큰 피해를 준 사람이 왕관과 보물을 얻습니다. 다른 유저는 시작부터 언제든 공격할 수 있지만, 나보다 레벨이 낮은 상대에게는 피해가 줄어듭니다. 안전구역 안에서만 서로 공격하지 못합니다.</td></tr>
 </table><div class="row"><button data-m="close" class="big">닫기</button></div>`);
 }
-function openMenu() { if (mode !== 'game' || ended) return; menu = true; modal(`<h2>${ui.solo ? '일시 정지' : '메뉴'}</h2><p class="note">폐허의 왕관 ${VERSION}${snap?.my && conn?.game?.tested ? ', 테스트 중' : ''}</p><div class="row"><button data-m="close" class="big">계속하기</button><button data-m="set">설정${ui.solo ? ', 테스트' : ''}</button><button data-m="help">조작법과 규칙</button><button data-m="sound">소리 ${audio.isOn() ? '끄기' : '켜기'}</button><button data-m="quit">처음 화면으로</button></div>`); }
+function openMenu() { if (mode !== 'game' || ended) return; menu = true; modal(`<h2>${ui.solo ? '일시 정지' : '메뉴'}</h2><p class="note">폐허의 왕관 ${VERSION}${snap?.my && conn?.game?.tested ? ', 테스트 중' : ''}</p><div class="row"><button data-m="close" class="big">계속하기</button><button data-m="set">설정${ui.solo ? ', 테스트' : ''}</button><button data-m="help">조작법과 규칙</button>${isApp() ? '' : `<button data-m="full">전체 화면${isFull() ? ' 끄기' : ''}</button>`}<button data-m="sound">소리 ${audio.isOn() ? '끄기' : '켜기'}</button><button data-m="quit">처음 화면으로</button></div>`); }
 // 설정: 첫 화면과 게임 중 메뉴(O 키)에서 연다. 누를 때마다 다시 그리되 보던 자리는 지킨다
 function openSet() {
   const y = setOn ? $('modal').scrollTop : 0; if (mode === 'game') menu = true;
-  modal(cfg.html({ game: mode === 'game', solo: mode === 'title' || ui.solo, touch, flat: view.top, th: ui.th, me: ui.me })); setOn = true; $('modal').firstElementChild.className = 'frame set'; $('modal').scrollTop = y;
+  modal(cfg.html({ game: mode === 'game', solo: mode === 'title' || ui.solo, touch, full: canFull() && !isApp(), flat: view.top, th: ui.th, me: ui.me })); setOn = true; $('modal').firstElementChild.className = 'frame set'; $('modal').scrollTop = y;
 }
 function setClick(e) {
   const b = e.target.closest('button'); if (!b || !setOn) return false; const q = b.dataset, test = (o) => { if (mode === 'game') cmd({ c: 'test', ...o }); };
@@ -108,9 +109,18 @@ function result() {
 $('modal').onclick = (e) => {
   if (setClick(e)) return;
   const a = e.target.closest('[data-m]')?.dataset.m; if (!a) return; audio.sfx('ui');
-  if (a === 'close') { $('modal').hidden = true; menu = setOn = false; } else if (a === 'set') openSet(); else if (a === 'help') help(); else if (a === 'sound') { audio.toggle(); openMenu(); } else if (a === 'quit') demo(); else if (a === 'retry') solo(); else if (a === 'respawn') cmd({ c: 'respawn' });
+  if (a === 'close') { $('modal').hidden = true; menu = setOn = false; if (mode === 'game') autoFull(); } else if (a === 'set') openSet(); else if (a === 'help') help(); else if (a === 'sound') { audio.toggle(); openMenu(); } else if (a === 'full') fullClick(); else if (a === 'quit') demo(); else if (a === 'retry') solo(); else if (a === 'respawn') cmd({ c: 'respawn' });
 };
 $('help1').onclick = help; $('set1').onclick = openSet; $('menu').onclick = () => { if (ended) { $('modal').hidden = false; result(); } else openMenu(); };
+
+// ── 전체 화면: 휴대폰은 시작할 때 저절로 켠다(설정에서 끔). 앱이나 몸짓으로 풀리면 잠시 멈추고, 계속하기를 누르면 다시 켠다
+function autoFull() { if (touch && cfg.v.full === 'on' && canFull() && !isFull() && !isApp()) setFull(true); }
+async function fullClick() {
+  const on = !isFull(), ok = await setFull(on); if (touch && ok) cfg.set('full', on ? 'on' : 'off'); if (ok) { if (menu && mode === 'game') openMenu(); return; }
+  if (mode === 'game') menu = true; modal(`<h2>전체 화면</h2>${howTo(here())}<div class="row"><button data-m="close" class="big">${mode === 'game' ? '계속하기' : '닫기'}</button></div>`);
+}
+$('full1').onclick = fullClick; $('full1').hidden = isApp();
+onFull((on) => { if (!on && touch && cfg.v.full === 'on' && ui.solo && mode === 'game' && looking()) openMenu(); });
 
 // ── 조립
 function openShop() { $('shop').hidden = false; ui.lg = ui.gold; ui.shop(); audio.sfx('open'); }
