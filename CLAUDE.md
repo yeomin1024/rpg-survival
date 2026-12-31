@@ -5,7 +5,8 @@
 
 ## 1. 지금 상태
 - 게임 버전 **v9.0.0**. 바퀴 달린 이동 기지를 조립해 싸우는 3D 로그라이크 무한 서바이벌 웹 게임. 같은 엔진의 바다판(`/sea/`, 3D 가 기본, `?view=2d` 는 2D)이 함께 있다. 유저 + AI 합쳐 20명.
-- 브랜치 `claude/busy-johnson-nx4tmb` (저장소 기본 브랜치). PR 은 사용자가 요청할 때만 만든다.
+- **최신 작업은 브랜치 `claude/festive-shannon-e6uglp` 에 있다**(v8.1.0~v9.0.0). 저장소 기본 브랜치 `claude/busy-johnson-nx4tmb` 는 2026-12-31 기준 v8.0.0 이고 아직 합치지 않았다. 기본 브랜치에만 있는 커밋은 없어 그대로 앞으로 옮기면 된다.
+- 작업을 시작할 때 `git fetch origin claude/festive-shannon-e6uglp` 뒤 `data.js` 의 `VERSION` 을 비교해, 지금 폴더가 더 낮으면 그 브랜치에서 이어 간다. 기본 브랜치에 합치기와 PR 은 사용자가 요청할 때만 한다.
 - 저장소는 **공개**다. 이메일·개인정보·토큰을 커밋하지 않는다.
 - 무기·강화 정리표는 `docs/WEAPONS.md`. 부품 수치나 강화 규칙을 바꾸면 함께 고친다.
 - 규칙 설명은 `README.md`, 버전별 변경과 수치는 `CHANGELOG.md`, 조정 가능한 수치는 `public/shared/data.js`.
@@ -34,6 +35,7 @@
 | `server/index.js`, `server/room.js` | 온라인 방 (WebSocket). 2틱마다 스냅샷 |
 | `test/sim.test.js`, `test/server.test.js` | 규칙·서버 테스트 71개 (`test/rules90.test.js`, `test/rules85.test.js`, `test/sea.test.js`, `test/sandbox.test.js`, `test/ship.test.js`, `test/touch.test.js`, `test/full.test.js` 포함) |
 | `test/simulate.js` | AI 20명 대전 요약 |
+| `tools/` | 화면 확인·버전 비교·페이지 폴더 만들기 도구 (3장) |
 
 ## 3. 실행과 확인
 ```bash
@@ -53,6 +55,11 @@ npm run simulate -- 4 normal 1
 - 테스트는 1~2분 걸린다. 두 테스트 파일을 병렬로 돌리면 빠르다.
 - 시뮬레이션은 인자가 `[분] [난이도] [시드]`. 긴 시간은 1분 안에 끝나지 않으니 시드를 나눠 병렬로 돌린다. 직업 균형은 몇 판으로 단정하지 않는다.
 - `node --check` 는 브라우저 오류를 못 잡는다. 화면을 바꾸면 Playwright(설치돼 있음, Chromium 은 `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`)로 PC 크기와 `devices['iPhone 13']` 에서 `pageerror` 를 확인하고 스크린샷을 본다. 페이지에서 `window.__game()` 으로 `conn.game`, `view`, `snap` 에 접근한다.
+- 확인 도구: 먼저 서버를 켜고 `URL=http://localhost:3000 OUT=<그림 폴더>` 를 준다. 그림은 직접 열어 보고 다듬는다(사용자가 화면 품질을 중요하게 본다).
+  - `tools/screens.mjs pt,ls,pc,d2,ld`: 휴대폰 세로·가로, PC, 2D, 육지판의 전투·아이템·정비·강화·스킬 화면과 오류
+  - `tools/touch.mjs`: 아이템 창, 방향패드, 돌진, 강화를 실제 터치로 누르기
+  - `tools/fight.mjs`: 전투·필살기 효과. `tools/arms.mjs`: 무기·등급·조합 모델 표
+  - `tools/compare.mjs <폴더 절대 경로> <분> <시드>`: 밸런스 전후 비교(서버 필요 없음). 이전 버전은 `git worktree add <폴더> <커밋>` 으로 꺼낸다
 - GPU 가 없는 컨테이너의 프레임 수치는 실제 성능이 아니다.
 
 ## 4. 사용자가 정한 게임 요구사항 (바꾸라고 하기 전까지 유지)
@@ -76,6 +83,8 @@ npm run simulate -- 4 normal 1
 - 부품은 다양하게.
 - 휴대폰: 앱의 상단 줄에 화면이 잘리지 않게, 이동과 시점 전환이 불편하지 않게.
 - 휴대폰에서 메뉴줄 없이 화면을 꽉 채워 할 수 있게(전체 화면 버튼, 홈 화면 앱).
+- 사용자는 **안드로이드** 휴대폰의 Chrome 에서 바다 3D판 페이지로 해 본다.
+- 테스트용 설정(혼자 하기): 무기·아이템 자유롭게 얻기, 상대 수와 움직임(정지·행동) 고르기.
 - 배마다 사거리를 진한 실선 테두리와 연한 색칠로 표시하고, 사거리는 너무 길지 않게.
 - 배끼리 겹치지 않게. 레벨이 하나 오를 때마다 배 전체가 조금씩 커지게.
 - 낮은 단계 던전(꾸러미)은 전투력이 높은 사람이 풀지 못하게.
@@ -114,11 +123,15 @@ npm run simulate -- 4 normal 1
 - 주소 https://claude.ai/artifact/7oMPvNzAvQLGyAda74pUzz (slug `370f9d46-5e96-4f48-9e5a-ef516e0ccb77`, 소유자만 볼 수 있음). 솔로 모드만 동작한다.
 - 아티팩트 도구가 있으면: `list_files` → `get_artifact` 로 live version 확인 → `publish_files` 에 `base_version`, label `vX.Y.Z`, 바뀐 `public/` 파일만 넘긴다(`as` 는 `public/` 기준 상대 경로, 예 `js/main.js`). 사용자에게는 "게시"가 아니라 "업데이트"라고 말한다.
 - 도구가 없거나 권한이 없으면 사용자에게 알리고, 새 페이지를 만들지는 먼저 묻는다.
-- 바다 3D판은 별도 페이지다: https://claude.ai/artifact/9xRxwoWWEdJVqGAUbLe1FZ (slug `488666ce-a58b-4c47-b5c2-5959f90d30c4`, v9.0.0). 첫 파일 `index.html` 은 `public/sea/index.html` 에서 경로만 바꾼 것이다: `../style.css` → `style.css`, `sea.css` → `sea/sea.css`, `boot.js` → `sea/boot.js`, 2D·육지판 링크 제거, `홈 화면 앱` 주석과 그 다음 줄(manifest·아이콘·메타) 제거, `<title>` 뒤에 `claude:search` 메타 추가. `sea/index.html`·`sea/view2d.js`·`sea/art.js` 는 넣지 않는다. 나머지는 `public/` 그대로.
+- 바다 3D판은 별도 페이지다: https://claude.ai/artifact/9xRxwoWWEdJVqGAUbLe1FZ (slug `488666ce-a58b-4c47-b5c2-5959f90d30c4`, v9.0.0). 첫 파일 `index.html` 은 `public/sea/index.html` 에서 경로만 바꾼 것이다: `../style.css` → `style.css`, `sea.css` → `sea/sea.css`, `boot.js` → `sea/boot.js`, 2D·육지판 링크 제거, `홈 화면 앱` 주석과 그 다음 줄(manifest·아이콘·메타) 제거, `<title>` 뒤에 `claude:search` 메타 추가. `sea/index.html`·`sea/view2d.js`·`sea/art.js` 는 넣지 않는다. 나머지는 `public/` 그대로. `node tools/page.mjs <새 폴더>` 가 이 폴더를 만든다. 올리기 전 그 폴더를 정적 서버로 열어 오류를 확인하고, 바뀐 파일만 넘긴다. 마지막으로 올린 버전 id 는 `1798692834-ecfd`.
 - 페이지는 외부 호스트를 못 부르므로 자원은 모두 상대 경로. `alert`/`confirm` 금지.
 
 ## 8. 남은 일과 알려진 점
-- 직업 균형: v7.1.0 AI 2판(약 12분)에서 사망이 마법사 9, 전사 4, 궁수 4. 마법사가 약해 보이나 표본이 적어 미조정.
-- 실제 PC·휴대폰 성능 미확인. 20명·몬스터 약 2500~3000마리, 엔진 약 2.9ms/틱(개발 컨테이너, v8.1.0).
-- 위 게임 페이지에는 2026-12-30 기준 다른 브랜치(`claude/confident-hypatia-m3psjh`)의 v8.0.0 이 올라가 있고 `sea/` 가 없다. 이 브랜치로 덮어쓰면 그 결과가 사라지므로 먼저 사용자에게 묻는다.
+- 2026-12-31 까지 받은 요청은 모두 구현했다. 진행 중이던 작업은 없다.
+- **실제 휴대폰에서 확인하지 못한 것**: 상단 줄 잘림, 전체 화면, 오른쪽 고정 패드와 왼쪽 버튼 배치, 프레임. 사용자의 반응을 듣고 고친다.
+- v9.0.0 밸런스는 AI 3분 × 시드 2개로만 봤다. 무기·강화 확률·필살기를 새로 정했으므로 긴 판에서 다시 재야 한다. 특히 볼 것: 레벨이 높을 때 10등급 무기의 세기, 전투력 격차, 직업 균형.
+- 엔진 시간: v9.0.0 약 5.3ms/틱(4개를 함께 돌린 3분 측정, 같은 조건의 v8.5.0 은 약 5.2ms). 따로 돌린 1분 측정은 2.9ms.
+- 육지판에는 근거리 삭제, 속성 무기, 새 화면 배치가 똑같이 적용되지만 확인은 PC 화면 위주로 했다.
+- GitHub Pages(홈 화면 앱용)는 사용자가 저장소 설정에서 켜야 한다. 켰는지는 확인하지 못했다. 방법은 README 의 "화면 꽉 채우기"와 v8.4.0 기록을 본다. 켜면 주소를 아는 누구나 할 수 있다.
+- 육지판 게임 페이지(slug `370f9d46…`)에는 2026-12-30 기준 다른 브랜치(`claude/confident-hypatia-m3psjh`)의 v8.0.0 이 올라가 있고 `sea/` 가 없다. 이 브랜치로 덮어쓰면 그 결과가 사라지므로 먼저 사용자에게 묻는다.
 - v4.0.0 때 받은 요구 목록이 2번부터 시작해 **1번 항목은 받은 적이 없다**.
