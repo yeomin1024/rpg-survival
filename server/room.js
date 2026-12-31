@@ -1,12 +1,11 @@
-// VERSION: v8.2.0 — 2026-12-30 — 방마다 본체 모양(네모·배)
+// VERSION: v9.1.0 — 2026-12-31 — 직업 고르기 삭제(엔진이 무작위로 정한다)
 // 방 하나 = 로비 + 끝나지 않는 세계 하나. 진행 중에도 AI 자리로 참가할 수 있다. 빈자리는 AI가 채우고, 끊긴 유저는 토큰으로 복귀할 수 있다.
 import { randomBytes } from 'node:crypto';
 import { Game } from '../public/shared/sim.js';
-import { BOT_NAMES, CLASSES, RULES, TICK } from '../public/shared/data.js';
+import { BOT_NAMES, RULES, TICK } from '../public/shared/data.js';
 import { log } from '../public/shared/log.js';
 
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10) || '모험가';
-const cleanCls = (c) => (Object.hasOwn(CLASSES, c) ? c : 'warrior');
 
 export class Room {
   constructor(code, diff, onClose, hull) {
@@ -17,17 +16,17 @@ export class Room {
   send(seat, m) { if (seat.ws?.readyState === 1) seat.ws.send(JSON.stringify(m)); }
   online() { return this.seats.filter((s) => s.ws); }
 
-  join(ws, name, cls) {
+  join(ws, name) {
     if (!this.game && this.seats.length >= RULES.maxPlayers) return '방이 가득 찼습니다';
-    const seat = { ws, name: cleanName(name), cls: cleanCls(cls), token: randomBytes(12).toString('hex') };
+    const seat = { ws, name: cleanName(name), token: randomBytes(12).toString('hex') };
     if (this.game) {                                                     // AI가 맡은 자리를 레벨 1부터 이어받는다
       const p = this.game.players.find((q) => q.bot && !this.seats.some((s) => s.pid === q.id && s.token)); if (!p) return '방이 가득 찼습니다';
       this.seats = this.seats.filter((s) => s.pid !== p.id); seat.pid = p.id; this.seats.push(seat); this.bind(ws, seat);
-      this.game.respawn(p.id, { name: seat.name, cls: seat.cls, bot: false, force: true }); this.game.msg(null, `${seat.name} 참가`, 'info');
-      log.info('ROOM', { room: this.code, event: 'join_running', player: seat.name, cls: seat.cls, slot: p.id }); this.sendStart(seat); return null;
+      this.game.respawn(p.id, { name: seat.name, bot: false, force: true }); this.game.msg(null, `${seat.name} 참가`, 'info');
+      log.info('ROOM', { room: this.code, event: 'join_running', player: seat.name, slot: p.id }); this.sendStart(seat); return null;
     }
     this.seats.push(seat); this.bind(ws, seat);
-    log.info('ROOM', { room: this.code, event: 'join', player: seat.name, cls: seat.cls, seats: this.seats.length });
+    log.info('ROOM', { room: this.code, event: 'join', player: seat.name, seats: this.seats.length });
     this.lobby();
     return null;
   }
@@ -57,14 +56,13 @@ export class Room {
   lobby() {
     this.seats.forEach((s, i) => this.send(s, {
       t: 'lobby', code: this.code, diff: this.diff, you: i, token: s.token,
-      slots: this.seats.map((q) => ({ name: q.name, cls: q.cls })),
+      slots: this.seats.map((q) => ({ name: q.name })),
     }));
   }
 
   handle(ws, m) {
     const seat = ws.seat, host = this.seats[0] === seat || !this.seats[0].ws;
     switch (m.t) {
-      case 'cls': if (!this.game) { seat.cls = cleanCls(m.cls); this.lobby(); } break;
       case 'start': if (!this.game && host) this.start(); break;
       case 'in': this.game?.setInput(seat.pid, m); break;
       case 'cmd': if (m.c === 'watch') this.game?.watch(seat.pid, m.id); else if (m.c === 'respawn') this.game?.respawn(seat.pid); else this.game?.cmd(seat.pid, m); break;
@@ -74,9 +72,8 @@ export class Room {
 
   start() {
     this.seats.forEach((s, i) => { s.pid = i; });
-    const slots = this.seats.map((s) => ({ name: s.name, cls: s.cls, bot: !s.ws }));
-    const cs = Object.keys(CLASSES);
-    while (slots.length < RULES.maxPlayers) slots.push({ name: BOT_NAMES[slots.length], cls: cs[slots.length % 3], bot: true });
+    const slots = this.seats.map((s) => ({ name: s.name, bot: !s.ws }));
+    while (slots.length < RULES.maxPlayers) slots.push({ name: BOT_NAMES[slots.length], bot: true });
     this.game = new Game(slots, { difficulty: this.diff, hull: this.hull });
     log.info('ROOM', { room: this.code, event: 'start', humans: this.online().length, bots: slots.filter((s) => s.bot).length, seed: this.game.seed });
     for (const s of this.seats) this.sendStart(s);

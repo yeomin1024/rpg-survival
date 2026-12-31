@@ -1,4 +1,4 @@
-// VERSION: v9.0.0 — 2026-12-31 — 사거리: 진한 실선과 연한 색칠
+// VERSION: v9.1.0 — 2026-12-31 — 사거리 원 테두리 삭제
 // 화면 전용이며 규칙에는 영향이 없다. 입자는 모두 한 번에 그린다(그리기 1회). 무늬는 코드로 만들어 그림 파일이 없다.
 import * as THREE from '../vendor/three.module.min.js';
 
@@ -118,13 +118,12 @@ export class Fx {
     else if (q.tr === 'gull' && n && R() < 0.3) this.add({ x: q.x, y: q.y, z: q.z, vy: -0.4, s: [0.16, 0.12], c: ['#ffffff'], life: 0.5, a: 0.7, er: 0.2 });
   }
 
-  // ── 사거리: 배마다 진한 실선 테두리와 연하게 칠한 안쪽. 물결을 따라 눕도록 원판을 고리로 나눈다
+  // ── 사거리: 배마다 안쪽만 옅게 칠한다(테두리 없음). 물결을 따라 눕도록 원판을 고리로 나눈다
   reach() {
     const N = 96, M = 7, P = [], I = []; for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) P.push((i / N) * TAU, j / M, 0);
-    for (let i = 0; i <= N; i++) P.push((i / N) * TAU, 0, 1); for (let i = 0; i <= N; i++) P.push((i / N) * TAU, 1, 1);      // 테두리 띠
-    const row = (a, b) => { for (let i = 0; i < N; i++) I.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); }; for (let j = 0; j < M; j++) row(j * (N + 1), (j + 1) * (N + 1)); row((M + 1) * (N + 1), (M + 2) * (N + 1));
+    const row = (a, b) => { for (let i = 0; i < N; i++) I.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); }; for (let j = 0; j < M; j++) row(j * (N + 1), (j + 1) * (N + 1));
     const g = (this.rg = new THREE.InstancedBufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); this.rA = [4, 4].map((k, i) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(8 * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(i ? 'iC' : 'iP', a); return a; });
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { w: { value: 0 } }, vertexShader: `uniform float w; attribute vec4 iP, iC; varying vec4 c; void main(){ float a = position.x, r = position.z > 0.5 ? iP.w + (position.y - 1.0) * 0.42 : iP.w * position.y; c = position.z > 0.5 ? iC : vec4(mix(iC.rgb, vec3(1.0), 0.3), iC.a * 0.17); vec2 p = iP.xz + vec2(sin(a), cos(a)) * r; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, iP.y + position.z * 0.03 + (${this.v.waveGLSL()}), p.y, 1.0); }`, fragmentShader: 'varying vec4 c; void main(){ gl_FragColor = c;\n#include <colorspace_fragment>\n}' }));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { w: { value: 0 } }, vertexShader: `uniform float w; attribute vec4 iP, iC; varying vec4 c; void main(){ float a = position.x, r = iP.w * position.y; c = iC; vec2 p = iP.xz + vec2(sin(a), cos(a)) * r; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, iP.y + (${this.v.waveGLSL()}), p.y, 1.0); }`, fragmentShader: 'varying vec4 c; void main(){ gl_FragColor = c;\n#include <colorspace_fragment>\n}' }));
     m.frustumCulled = false; m.renderOrder = 3; g.instanceCount = 0; this.rm = m; this.v.s.add(m);
   }
   // L: [[x, z, 반지름, 색, 진하기]]

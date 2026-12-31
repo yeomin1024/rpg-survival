@@ -1,4 +1,4 @@
-// VERSION: v9.0.0 — 2026-12-31 — 근거리 무기 모델 삭제, 등급·조합에 따라 바뀌는 장식(KIT)과 크기
+// VERSION: v9.1.0 — 2026-12-31 — 모델이 차지한 칸 밖으로 나가지 않게 맞춤(fit)
 // 좌표는 부품 칸과 같다(칸 가운데 0, 앞이 +z). base 고정, top 조준, spin 계속 회전, tip 포구 자리.
 import * as THREE from '../vendor/three.module.min.js';
 import { PARTS, EL, subOf, footStep } from '../shared/data.js';
@@ -113,11 +113,11 @@ const KIT = {
   },
 };
 export const kitTier = (lv) => (lv < 2 ? 0 : lv < 4 ? 1 : lv < 7 ? 2 : 3);
-const SIZE = [1, 1.06, 1.12, 1.32, 1.4, 1.48, 1.82, 1.92, 2.02, 2.15];                                    // 등급별 크기. 차지하는 칸과 함께 커진다
-export const armScale = (k, lv) => (PARTS[k]?.type === 'weapon' ? SIZE[lv - 1] || 1 : 1 + (lv - 1) * 0.07);
+// 등급별 반지름(칸). 조준하며 한 바퀴 돌아도 차지한 칸(1칸 = 0.5, 2×2 칸 = 1) 밖으로 나가지 않는다
+export const ROOM = [0.44, 0.46, 0.48, 0.76, 0.81, 0.86, 0.9, 0.93, 0.96, 0.98];
 const TOP = (k) => (ARMS[k].top ? 'top' : 'base');                                                       // 장식을 다는 부분
-export const armGeo = (k, slot, lv = 1, mx = '') => {
-  const f = ARMS[k]?.[slot]; if (!f) return null; const a = new Arm(), t = kitTier(lv), e = subOf(mx || ''), own = PARTS[k].el; f(a);
+const raw = (k, slot, lv, mx) => {
+  const f = ARMS[k][slot], a = new Arm(), t = kitTier(lv), e = subOf(mx || ''), own = PARTS[k].el; f(a); a.n0 = a.P.length;                // n0 뒤는 장식
   if (t && e) {
     // 등급이 오를수록 쇠붙이에 재료 속성의 빛깔이 밴다
     const m = [0, 0.1, 0.17, 0.24][t]; col.set(EL[e].c); for (let i = 0; i < a.C.length; i += 3) { a.C[i] += (col.r * 0.8 - a.C[i]) * m; a.C[i + 1] += (col.g * 0.8 - a.C[i + 1]) * m; a.C[i + 2] += (col.b * 0.8 - a.C[i + 2]) * m; }
@@ -125,8 +125,26 @@ export const armGeo = (k, slot, lv = 1, mx = '') => {
     // 받침: 무기 자신의 속성 빛깔 고리. 같은 속성으로만 강화했으면 네 귀퉁이에 큰 수정이 솟는다
     if (slot === 'base') { a.ring(0, -0.4, 0, 0.5, 0.045, EL[own].c, 'y', 1.6, 20); if (e === own) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) a.crystal(x * 0.42, -0.42, z * 0.42, 0.06 + t * 0.015, 0.22 + t * 0.12, EL[own].c, 1.5, [x * 0.35, z * 0.35]); }
   }
-  const S = armScale(k, lv); if (slot === 'base' && S !== 1) for (let i = 0; i < a.P.length; i += 3) { a.P[i] *= S; a.P[i + 1] = (a.P[i + 1] + 0.5) * S - 0.5; a.P[i + 2] *= S; }
-  // 여러 칸짜리 무기는 차지한 칸을 덮는 받침판을 깐다
-  if (slot === 'base') { const q = footStep(k, lv); if (q) { const w = q > 1 ? 1.94 : 0.96, c = EL[e || own].c; a.box(0, -0.42, 0, w, 0.16, 1.94, '#3a4250', 0.05); for (const u of [-1, 1]) { a.box(u * w * 0.49, -0.4, 0, 0.05, 0.08, 1.8, c, 0.01, 0, 0, 1.5); a.box(0, -0.4, u * 0.955, w * 0.9, 0.08, 0.05, c, 0.01, 0, 0, 1.5); for (const v of [-1, 1]) a.ball(u * (w / 2 - 0.09), -0.33, v * 0.87, 0.06, BRASS, 1, 1, 6); } } }
+  return a;
+};
+// 칸에 맞추기: 앞뒤로 긴 포신은 가운데가 회전축에 오게 뒤로 당기고(oz), 원 안에 들 때까지 앞뒤를 먼저 줄인 뒤 전체를 줄인다
+const fits = new Map();
+export function fit(k, lv = 1, mx = '') {
+  const h = `${k}/${lv}/${mx}`; if (fits.has(h)) return fits.get(h);
+  const R = ROOM[lv - 1], S = R * 2.15, o = { sy: S, h: 0 };
+  for (const slot of ['top', 'spin', 'base']) {
+    if (!ARMS[k][slot]) continue; const { P, n0 } = raw(k, slot, lv, mx), turns = slot !== 'base'; let z0 = 0, z1 = 0, y1 = 0; for (let i = 0; i < P.length; i += 3) { if (i < n0) { z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); } y1 = Math.max(y1, P[i + 1]); }
+    const oz = slot === 'top' ? -(z0 + z1) / 2 : 0, size = (x, z, i0 = 0, i1 = n0) => { let m = 0; for (let i = i0; i < i1; i += 3) { const a = Math.abs(P[i]) * x, b = Math.abs(P[i + 2] + oz) * z, d = turns ? Math.sqrt(a * a + b * b) : Math.max(a, b); if (d > m) m = d; } return m; };
+    let x = S, z = S; for (let n = 0; n < 120 && size(x, z) > R; n++) if (turns && z > x * 0.62) z *= 0.96; else { x *= 0.97; z *= 0.97; }
+    const deco = size(x, z, n0, P.length); o[slot] = { x, z, oz, e: deco > R ? R / deco : 1 };   // 장식은 따로 줄여 무기 본체가 작아지지 않게 한다
+    if (slot === 'top') o.sy = Math.min(S, x * 1.15); o.h = Math.max(o.h, (y1 + 0.5) * o.sy - 0.5);
+  }
+  const T = o.top || { x: o.base.x, z: o.base.z, oz: 0 }, [a, b, c] = ARMS[k].tip; o.tip = [a * T.x, (b + 0.5) * o.sy - 0.5, (c + T.oz) * T.z]; fits.set(h, o); if (fits.size > 900) fits.delete(fits.keys().next().value); return o;
+}
+export const armGeo = (k, slot, lv = 1, mx = '') => {
+  if (!ARMS[k]?.[slot]) return null; const a = raw(k, slot, lv, mx), F = fit(k, lv, mx), q = F[slot], P = a.P, N = a.N;
+  for (let i = 0; i < P.length; i += 3) { const e = i < a.n0 ? 1 : q.e, X = q.x * e, Z = q.z * e; P[i] *= X; P[i + 1] = (P[i + 1] + 0.5) * F.sy - 0.5; P[i + 2] = (P[i + 2] + q.oz) * Z; const x = N[i] / X, y = N[i + 1] / F.sy, z = N[i + 2] / Z, L = Math.hypot(x, y, z) || 1; N[i] = x / L; N[i + 1] = y / L; N[i + 2] = z / L; }
+  // 2×2 칸 무기는 차지한 칸을 덮는 받침판을 깐다
+  if (slot === 'base' && footStep(k, lv)) { const c = EL[subOf(mx || '') || PARTS[k].el].c; a.box(0, -0.42, 0, 1.94, 0.16, 1.94, '#3a4250', 0.05); for (const u of [-1, 1]) { a.box(u * 0.95, -0.4, 0, 0.05, 0.08, 1.8, c, 0.01, 0, 0, 1.5); a.box(0, -0.4, u * 0.95, 1.75, 0.08, 0.05, c, 0.01, 0, 0, 1.5); for (const v of [-1, 1]) a.ball(u * 0.88, -0.33, v * 0.87, 0.06, BRASS, 1, 1, 6); } }
   return a.geo();
 };

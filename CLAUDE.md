@@ -4,7 +4,7 @@
 새 세션은 이 문서를 먼저 읽고 이어서 작업한다. 사용자는 한국어로 요청하므로 **답변은 한국어**로 한다.
 
 ## 1. 지금 상태
-- 게임 버전 **v9.0.0**. 바퀴 달린 이동 기지를 조립해 싸우는 3D 로그라이크 무한 서바이벌 웹 게임. 같은 엔진의 바다판(`/sea/`, 3D 가 기본, `?view=2d` 는 2D)이 함께 있다. 유저 + AI 합쳐 20명.
+- 게임 버전 **v9.1.0**(브랜치 `claude/nifty-maxwell-kvbpz5`, 기본 브랜치에는 아직 합치지 않음. 기본 브랜치는 v9.0.0). 바퀴 달린 이동 기지를 조립해 싸우는 3D 로그라이크 무한 서바이벌 웹 게임. 같은 엔진의 바다판(`/sea/`, 3D 가 기본, `?view=2d` 는 2D)이 함께 있다. 유저 + AI 합쳐 20명.
 - 저장소 기본 브랜치는 `claude/busy-johnson-nx4tmb` 다. 2026-12-31 에 `claude/festive-shannon-e6uglp` 의 작업(v8.1.0~v9.0.0)을 여기에 합쳤다.
 - 새 작업은 기본 브랜치의 최신 상태에서 시작한다. 기본 브랜치에 합치기와 PR 은 사용자가 요청할 때만 한다. 합치지 않고 끝낸 작업이 있으면 그 브랜치 이름과 버전을 여기에 적는다.
 - 저장소는 **공개**다. 이메일·개인정보·토큰을 커밋하지 않는다.
@@ -17,23 +17,23 @@
 |---|---|
 | `public/shared/data.js` | `VERSION`, `RULES`, 부품·직업·몬스터·아이템·상자 수치, 좌표 보정 `wd` |
 | `public/shared/sim.js` | 권위 게임 엔진 `Game` (30Hz). 이동·전투·꾸러미·전리품·안전구역·`snapshot`. 유저 명령은 `COMMANDS` |
-| `public/shared/build.js` | 본체 칸, 부품 부착 규칙 `whyNot`, 자동 장착 `autoSpot` |
+| `public/shared/build.js` | 본체 칸, 배치 규칙 `whyNot`, 자동 장착 `autoSpot`, 자리 만들기 `roomFor`, 벽 이음새 `wallMask` |
 | `public/shared/bot.js` | AI `think` (0.12초마다) |
 | `public/shared/log.js` | 구조화 로그 |
 | `public/js/main.js` | 입력, 화면 전환, 도움말 표 |
 | `public/js/touch.js` | 터치 조작 `Touch`(스틱·시점·확대), 버튼 `press`, 잘린 가장자리 `watchEdges` |
 | `public/js/full.js` | 전체 화면 켜고 끄기, 켤 수 없을 때 안내 |
-| `public/js/render.js` | 3D 화면 `View`: 카메라, 이어진 맵 보정 `unwrap`, 효과, 클릭 대상 `pick` |
-| `public/js/models.js` | 블록 모델 (코드로 생성) |
-| `public/js/arms.js` | 무기 모델 `ARMS`, 포구 위치 `tip`, 바다 전용 `seaArms`, 조합·등급별 장식 `KIT`, 등급별 크기 `armScale` |
+| `public/js/render.js` | 3D 화면 `View`: 카메라, 이어진 맵 보정 `unwrap`, 효과, 클릭 대상 `pick`, 사거리 `reach`, 가까울 때만 쓰는 글씨 `overlay` |
+| `public/js/models.js` | 부품 모델 (코드로 생성), 벽 `wall`, 칸 맞춤 `clampBox` |
+| `public/js/arms.js` | 무기 모델 `ARMS`, 포구 위치 `tip`, 바다 전용 `seaArms`, 조합·등급별 장식 `KIT`, 차지한 칸에 맞추기 `fit`·`ROOM` |
 | `public/js/fx.js` | 효과 `Fx`: 발사·탄·폭발·광선·베기·사거리 원·전리품 강조. 입자는 인스턴스로 한 번에 그린다 |
-| `public/js/ui.js` | HUD, 상점, 정비 화면, 상자 결과 |
+| `public/js/ui.js` | HUD, 상점, 배치도 정비(`map`·`partInfo`·`fuseInfo`·`cellInfo`·`homeInfo`), 상자 결과 |
 | `public/js/net.js` | 솔로 `LocalConn` (브라우저에서 엔진 실행), 온라인 `WsConn` |
 | `public/js/settings.js` | 설정 창: 화면 품질, 혼자 하기 테스트 설정. 실제 처리는 `sim.js` 의 `COMMANDS.test` (`sandbox` 판에서만) |
 | `public/sea/` | 바다판. 공통 `theme.js`(이름·용어)·`boot.js`(화면 고르기). 3D: `view3d.js`(`render.js` 의 `View` 상속)·`water.js`(물 셰이더, 물 높이 `heightAt`)·`ship3d.js`(단계별 선체)·`models3d.js`. 2D: `view2d.js`·`art.js`. `main.js`·`ui.js`·엔진은 공용 |
 | `public/js/text.js` | 화면 문구 통로 `tx()`. 새 화면 문장은 여기를 거치고, 새 용어는 `sea/theme.js` 에도 넣는다 |
 | `server/index.js`, `server/room.js` | 온라인 방 (WebSocket). 2틱마다 스냅샷 |
-| `test/sim.test.js`, `test/server.test.js` | 규칙·서버 테스트 71개 (`test/rules90.test.js`, `test/rules85.test.js`, `test/sea.test.js`, `test/sandbox.test.js`, `test/ship.test.js`, `test/touch.test.js`, `test/full.test.js` 포함) |
+| `test/sim.test.js`, `test/server.test.js` | 규칙·서버 테스트 76개 (`test/rules91.test.js`, `test/rules90.test.js`, `test/rules85.test.js`, `test/sea.test.js`, `test/sandbox.test.js`, `test/ship.test.js`, `test/touch.test.js`, `test/full.test.js` 포함) |
 | `test/simulate.js` | AI 20명 대전 요약 |
 | `tools/` | 화면 확인·버전 비교·페이지 폴더 만들기 도구 (3장) |
 
@@ -56,22 +56,25 @@ npm run simulate -- 4 normal 1
 - 시뮬레이션은 인자가 `[분] [난이도] [시드]`. 긴 시간은 1분 안에 끝나지 않으니 시드를 나눠 병렬로 돌린다. 직업 균형은 몇 판으로 단정하지 않는다.
 - `node --check` 는 브라우저 오류를 못 잡는다. 화면을 바꾸면 Playwright(설치돼 있음, Chromium 은 `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`)로 PC 크기와 `devices['iPhone 13']` 에서 `pageerror` 를 확인하고 스크린샷을 본다. 페이지에서 `window.__game()` 으로 `conn.game`, `view`, `snap` 에 접근한다.
 - 확인 도구: 먼저 서버를 켜고 `URL=http://localhost:3000 OUT=<그림 폴더>` 를 준다. 그림은 직접 열어 보고 다듬는다(사용자가 화면 품질을 중요하게 본다).
-  - `tools/screens.mjs pt,ls,pc,d2,ld`: 휴대폰 세로·가로, PC, 2D, 육지판의 전투·아이템·정비·강화·스킬 화면과 오류
-  - `tools/touch.mjs`: 아이템 창, 방향패드, 돌진, 강화를 실제 터치로 누르기
+  - `tools/screens.mjs pt,ls,pc,d2,ld`: 휴대폰 세로·가로, PC, 2D, 육지판의 전투·아이템·배치도·부품·강화·빈칸 화면과 오류
+  - `tools/touch.mjs`: 아이템 창, 방향패드, 돌진, 배치도의 강화·옮기기·놓기를 실제 터치로 누르기
   - `tools/fight.mjs`: 전투·필살기 효과. `tools/arms.mjs`: 무기·등급·조합 모델 표
   - `tools/compare.mjs <폴더 절대 경로> <분> <시드>`: 밸런스 전후 비교(서버 필요 없음). 이전 버전은 `git worktree add <폴더> <커밋>` 으로 꺼낸다
 - GPU 가 없는 컨테이너의 프레임 수치는 실제 성능이 아니다.
 
 ## 4. 사용자가 정한 게임 요구사항 (바꾸라고 하기 전까지 유지)
-- 직업 3종(전사·마법사·궁수), 유저끼리 서바이벌, 기지 파괴 시 재료·아이템·돈을 떨어뜨림.
-- 기지는 코어 + 본체(부서지지 않음) + 전방향 바퀴(부서지지 않음, 최소 4개). 블록·무기·유틸을 붙여 조립. 코어와 끊긴 부분은 무너지고, 본인은 일정 시간 뒤에만 다시 줍는다.
+- 시작할 때 아무것도 고르지 않는다. 무기 3개를 무작위로 받는다(직업 3종도 무작위). 유저끼리 서바이벌, 기지 파괴 시 재료·아이템·돈을 떨어뜨림.
+- 기지는 선원실(옛 코어, 크게 3×2칸) + 본체(부서지지 않음) + 전방향 바퀴(부서지지 않음, 최소 4개). 부품끼리 칸을 침범하지 않게, 모습도 칸 안에. 블록은 없고 벽으로.
+- 정비는 클래시 오브 클랜 같은 배치도(5×5 정도에서 시작)에서 칸을 골라 능력치를 보고 강화한다. 최대한 간단하고 편하게.
+- 부스터는 강화되지 않는다.
+- 글씨는 가까이 갔을 때만 최소한으로.
 - 무한 모드. 죽으면 처음부터 다시 시작.
 - 레벨업 선택창 없음(강화는 자동). 보호 시간 없음(상시 공격 가능). 레벨업은 빠르지 않게.
 - 돌진 피해는 무게 기준 이상일 때만. 그 기준은 높게.
 - 몬스터는 유저를 따라다니지 않는다. 일반몹 + 중간몹·보스 꾸러미. 던전 없음.
 - 정비는 어디서나. 안전구역은 포탈 없이 키(T)로 이동: 일정 시간 유저와 공격을 주고받지 않았을 때만, 이동 동작 3초.
 - 안전구역은 별도 공간이고 블록 아바타로 걷는다. 상점 이용.
-- 체력 낮은 블록은 빨갛게 깜박임. 기지 전체 파괴율 표시. 코어는 안 맞으면 서서히 회복.
+- 체력 낮은 부품은 빨갛게 깜박임. 기지 전체 파괴율은 막대로만. 선원실은 안 맞으면 서서히 회복.
 - 본체 증가 칸은 레벨이 오를수록 줄어 최소 1칸. 이동 속도·사거리는 저레벨이 좋고 고레벨이 나쁘게. 저레벨이 살 만해야 한다.
 - 로블록스식 3인칭 시점, 앞뒤가 함께 보이게, 멀리까지 보이게. 커서는 회전만, 거리·높이는 스크롤.
 - 클릭한 대상만 공격. 맵은 양쪽 끝이 이어짐. AI 19명, 수준 높게.
@@ -85,7 +88,7 @@ npm run simulate -- 4 normal 1
 - 휴대폰에서 메뉴줄 없이 화면을 꽉 채워 할 수 있게(전체 화면 버튼, 홈 화면 앱).
 - 사용자는 **안드로이드** 휴대폰의 Chrome 에서 바다 3D판 페이지로 해 본다.
 - 테스트용 설정(혼자 하기): 무기·아이템 자유롭게 얻기, 상대 수와 움직임(정지·행동) 고르기.
-- 배마다 사거리를 진한 실선 테두리와 연한 색칠로 표시하고, 사거리는 너무 길지 않게.
+- 사거리는 테두리 없이 나는 옅은 하얀색, 적은 모두 옅은 빨간색으로 칠하고, 사거리는 너무 길지 않게.
 - 배끼리 겹치지 않게. 레벨이 하나 오를 때마다 배 전체가 조금씩 커지게.
 - 낮은 단계 던전(꾸러미)은 전투력이 높은 사람이 풀지 못하게.
 - 무기·발사·폭발 연출은 최대한 고품질로. 떨어진 아이템은 눈에 잘 띄게.
@@ -110,8 +113,9 @@ npm run simulate -- 4 normal 1
 - 부품 수치를 바꾸면 `bot.js`(무기 선택), `ui.js`(설명), `models.js`(모델), `build.js`(자동 장착), `sea/theme.js`(바다 이름)·`sea/models3d.js`(바다 3D 모델)·`sea/art.js`(2D 그림)도 확인한다. 새 무기는 `PARTS` + `fireOne` + `PART_MODEL` + `shot` 효과(3D `render.js`, 2D `view2d.js`)가 필요하다.
 - 테스트에서는 몬스터를 고정(`spd: 0` 등)하고 다른 유저를 멀리 둔다. 무작위 배회 때문에 흔들린 적이 있다.
 
-- 무기는 여러 칸을 차지할 수 있다. 칸으로 부품을 찾을 때는 `parts.get(key())` 대신 `partAt`, 차지한 칸은 `footOf`, 가운데는 `midOf`. 부품을 놓거나 옮길 때는 등급(`lv`)을 `whyNot`·`autoSpot`·`target` 에 넘긴다. 재료 속성 `mx` 는 `mixOf` 를 거친다.
-- 화면 품질 단계는 `render.js` 의 `QUALITY`. 바다 3D판은 `hull`·`flag`·`fit`·`spot`·`trim`·`bob`·`stage`·`target`·`setLevel`·`floatAt`·`sway`·`wake`·`env`·`world`·`lounge` 만 덮어쓰므로, `render.js` 에서 이 이름이나 인자를 바꾸면 `view3d.js` 도 고친다.
+- 부품은 y=1 한 층, 바퀴는 y=-1 에만 있다. 선원실과 4등급부터의 무기는 여러 칸을 차지한다. 칸으로 부품을 찾을 때는 `parts.get(key())` 대신 `partAt`, 차지한 칸은 `footOf`, 가운데는 `midOf`. 부품을 놓거나 옮길 때는 등급(`lv`)과 자기 자신(`skip`)을 `whyNot`·`autoSpot` 에 넘긴다. 재료 속성 `mx` 는 `mixOf` 를 거친다.
+- 새 모델은 차지한 칸 안에 들어가야 한다(`test/rules91.test.js` 가 확인). 싸우는 화면에 새 글씨를 더하지 않는다. 필요하면 `NEAR_TXT` 거리 안에서만.
+- 화면 품질 단계는 `render.js` 의 `QUALITY`. 바다 3D판은 `hull`·`flag`·`fit`·`spot`·`trim`·`bob`·`waveGLSL`·`floatAt`·`sway`·`wake`·`env`·`world`·`lounge` 만 덮어쓰므로, `render.js` 에서 이 이름이나 인자를 바꾸면 `view3d.js` 도 고친다.
 - 본체 모양은 두 가지다: 네모(`hull='land'`, 육지판·바다 2D판)와 배(`hull='ship'`, 바다 3D판, `parts.ship`). 칸은 `cellsOf`, 충돌 상자는 `boxOf`, 배치 규칙은 `whyNot` 을 거친다. 배 부품은 규칙의 칸과 보이는 자리가 다를 수 있다(`spot`).
 - `water.js` 의 파도 식은 셰이더와 `heightAt` 이 같아야 배가 물에 뜬다. 상수 `W` 만 고친다.
 - 선체 외곽선은 `build.js` 의 `hullLines` 하나다. 충돌(`sim.js` `overlap`)과 화면(`ship3d.js`)이 같이 쓴다. 배 좌표 ↔ 맵 좌표는 크기 배율 `p.sz` 가 들어가므로 `world`·`local`·`edge` 를 거친다.
@@ -129,8 +133,8 @@ npm run simulate -- 4 normal 1
 ## 8. 남은 일과 알려진 점
 - 2026-12-31 까지 받은 요청은 모두 구현했다. 진행 중이던 작업은 없다.
 - **실제 휴대폰에서 확인하지 못한 것**: 상단 줄 잘림, 전체 화면, 오른쪽 고정 패드와 왼쪽 버튼 배치, 프레임. 사용자의 반응을 듣고 고친다.
-- v9.0.0 밸런스는 AI 3분 × 시드 2개로만 봤다. 무기·강화 확률·필살기를 새로 정했으므로 긴 판에서 다시 재야 한다. 특히 볼 것: 레벨이 높을 때 10등급 무기의 세기, 전투력 격차, 직업 균형.
-- 엔진 시간: v9.0.0 약 5.3ms/틱(4개를 함께 돌린 3분 측정, 같은 조건의 v8.5.0 은 약 5.2ms). 따로 돌린 1분 측정은 2.9ms.
+- v9.1.0 밸런스는 AI 3분 × 시드 3개로 봤다(CHANGELOG). 긴 판에서 다시 재야 한다. 특히 볼 것: 무작위 무기 3개의 운 차이, 시작 전투력 약 75 와 1단계 제한(중간몹 300), 10등급 무기의 세기, 전투력 격차.
+- 엔진 시간: v9.1.0 약 5.2~5.5ms/틱(4개를 함께 돌린 3분 측정, 같은 조건의 v9.0.0 은 약 4.9ms).
 - 육지판에는 근거리 삭제, 속성 무기, 새 화면 배치가 똑같이 적용되지만 확인은 PC 화면 위주로 했다.
 - GitHub Pages(홈 화면 앱용)는 사용자가 저장소 설정에서 켜야 한다. 켰는지는 확인하지 못했다. 방법은 README 의 "화면 꽉 채우기"와 v8.4.0 기록을 본다. 켜면 주소를 아는 누구나 할 수 있다.
 - 육지판 게임 페이지(slug `370f9d46…`)에는 2026-12-30 기준 다른 브랜치(`claude/confident-hypatia-m3psjh`)의 v8.0.0 이 올라가 있고 `sea/` 가 없다. 이 브랜치로 덮어쓰면 그 결과가 사라지므로 먼저 사용자에게 묻는다.

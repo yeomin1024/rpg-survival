@@ -1,10 +1,10 @@
-// VERSION: v9.0.0 — 2026-12-31 — 충각과 해도 색 삭제
+// VERSION: v9.1.0 — 2026-12-31 — 갑판 격자 표시 삭제(배치도로 대신)
 // 조작·카메라·효과·조립 규칙은 js/render.js 와 같다. 물결은 화면 효과일 뿐이며 이동·충돌·사거리에는 영향이 없다.
 import * as THREE from '../vendor/three.module.min.js';
 import { View as Base, QUALITY, Y0 } from '../js/render.js';
 import { mesh, partMat } from '../js/models.js';
-import { LOUNGE, OBJS, PARTS, SHIP_NAMES } from '../shared/data.js';
-import { cellsOf } from '../shared/build.js';
+import { LOUNGE, PARTS, SHIP_NAMES } from '../shared/data.js';
+
 import { harborBoxes } from './models3d.js';
 import { ship, spot } from './ship3d.js';
 import { waterMaterial, setWater, disk, heightAt, waveGLSL, NS, NO } from './water.js';
@@ -16,7 +16,7 @@ const SHORE = { mid: 2.75, boss: 3.5, tower: 0.85, safe: 0.85, mine: 0.6, turret
 
 export class View extends Base {
   constructor(canvas, over, touch) {
-    super(canvas, over, touch); this.gy = 0.3; this.fx.sea = true; this.still = true; this.orbit.pitch = 0.7; this.orbit.d = 15;
+    super(canvas, over, touch); this.gy = 0.3; this.fx.sea = true; this.still = true;
     log.info('RENDER', { event: 'sea3d_ready', w: this.W, h: this.H, quality: this.Q.name, dpr: this.r.getPixelRatio() });
   }
   // ── 배
@@ -31,10 +31,10 @@ export class View extends Base {
   bob(g) { return g.k === 'mine' || g.k === 'tower' || g.k === 'safe' || g.k === 'turret' ? this.floatAt(g.position.x, g.position.z) : 0; }
   waveGLSL() { return waveGLSL('p', 'w'); }                               // 사거리 원이 물결을 따라 눕게 한다
   floatAt(x, z) { return heightAt(x, z, this.wt || 0); }
-  // 선체 밑 다섯 곳의 물 높이로 떠 있는 높이와 앞뒤·좌우 기울기를 정한다. 달리면 뱃머리가 들린다. 조립 중인 내 배는 누르기 쉽게 거의 멈춘다
-  sway(x, z, a, c, mine) {
-    const L = c.L, r = L.hl * 0.62 * c.sz, b = L.B * 0.9 * c.sz, s = Math.sin(a), k = Math.cos(a), t = this.wt || 0, f = mine && this.build ? 0.12 : 1, H = (u, v) => heightAt(x + s * v + k * u, z + k * v - s * u, t), F = H(0, r), K = H(0, -r), R = H(b, 0), P = H(-b, 0), i = c.g.id;
-    const y = ((F + K + R + P + H(0, 0) * 2) / 6) * f, pitch = Math.atan2(K - F, r * 2) * 1.15 * f + Math.sin(t * 0.9 + i) * 0.012 * f, roll = Math.atan2(R - P, b * 2) * 0.8 * f + Math.sin(t * 1.15 + i * 2) * 0.03 * f;
+  // 선체 밑 다섯 곳의 물 높이로 떠 있는 높이와 앞뒤·좌우 기울기를 정한다. 달리면 뱃머리가 들린다.
+  sway(x, z, a, c) {
+    const L = c.L, r = L.hl * 0.62 * c.sz, b = L.B * 0.9 * c.sz, s = Math.sin(a), k = Math.cos(a), t = this.wt || 0, H = (u, v) => heightAt(x + s * v + k * u, z + k * v - s * u, t), F = H(0, r), K = H(0, -r), R = H(b, 0), P = H(-b, 0), i = c.g.id;
+    const y = ((F + K + R + P + H(0, 0) * 2) / 6), pitch = Math.atan2(K - F, r * 2) * 1.15 + Math.sin(t * 0.9 + i) * 0.012, roll = Math.atan2(R - P, b * 2) * 0.8 + Math.sin(t * 1.15 + i * 2) * 0.03;
     return [y - (Y0 + L.wl) * c.sz, pitch - c.tilt * 1.55, roll];
   }
   // 물살과 항적은 셰이더가 그린다. 여기서는 속도를 부드럽게 넘기고, 빠를 때 뱃머리에서 튀는 물방울만 만든다
@@ -72,14 +72,6 @@ export class View extends Base {
     const C = hall ? [] : near([...this.cars.values()].filter((c) => c.g.visible && c.L).map((c) => ({ c, d: D(c.g.position) }))), G = hall ? [] : near([...this.objs.values()].filter((g) => SHORE[g.k]).map((g) => ({ g, d: D(g.position) }))), { NS: ns, NO: no } = this.water.defines;
     for (let i = 0; i < NS; i++) { const c = i < ns && C[i]?.c; if (!c) { B[i].x = 0; continue; } const L = c.L, a = c.g.rotation.y, s = Math.sin(a), k = Math.cos(a), m = (L.mid - L.zb * 0.04) * c.sz, hl = L.hl * c.sz, bm = L.B * c.sz, v = Math.hypot(c.wx || 0, c.wz || 0), ux = v > 0.1 ? c.wx / v : s, uz = v > 0.1 ? c.wz / v : k; A[i].set(c.g.position.x + s * m, c.g.position.z + k * m, s, k); B[i].set(hl * 0.9, bm * 0.98, 0, Math.abs(ux * s + uz * k) * hl * 0.86 + Math.abs(ux * k - uz * s) * bm); V[i].set(ux, uz, v, 0); }
     for (let i = 0; i < NO; i++) { const g = i < no && G[i]?.g; if (!g) { O[i].z = 0; continue; } O[i].set(g.position.x, g.position.z, SHORE[g.k], g.k === 'mid' || g.k === 'boss' ? 1 : 0.6); }
-    this.deckGrid();
-  }
-  // 정비 중: 돛을 내리고 부품을 놓을 수 있는 갑판 칸을 금빛 칸으로 보여 준다
-  deckGrid() {
-    const c = this.cars.get(this.camId), on = !!(this.build && c); for (const q of this.cars.values()) if (q.rig) q.rig.visible = !(on && q === c);
-    const h = on ? `${c.map.body}/${this.camId}` : ''; if (h === this.gridK && (!on || this.gridL?.parent === c.g)) return; this.gridK = h; if (this.gridL) { this.gridL.removeFromParent(); this.gridL.geometry.dispose(); this.gridL = null; } if (!on) return;
-    const P = [], y = Y0 + 0.53, e = 0.46; for (const [x, z] of cellsOf(c.map)) for (const [a, b, i, j] of [[-e, -e, e, -e], [e, -e, e, e], [e, e, -e, e], [-e, e, -e, -e]]) P.push(x + a, y, z + b, x + i, y, z + j);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); this.gridL = new THREE.LineSegments(g, (this.gridM ??= new THREE.LineBasicMaterial({ color: '#ffe89a', transparent: true, opacity: 0.8, fog: false }))); c.g.add(this.gridL);
   }
 }
 export { QUALITY };

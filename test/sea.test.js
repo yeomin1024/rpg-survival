@@ -1,4 +1,4 @@
-// VERSION: v8.0.0 — 2026-12-29 — 바다 2D판 용어 바꿈, 연사 속도 검증(신규)
+// VERSION: v9.1.0 — 2026-12-31 — 한 층 배치·선원실·무작위 시작 무기에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PARTS, MOBS, WEAPONS } from '../public/shared/data.js';
@@ -23,7 +23,7 @@ test('바다 테마: 이름과 문장 속 용어가 바뀌고 조사가 맞으�
   const sea = applyTheme();
   assert.equal(PARTS.hover.name, '부력통'); assert.equal(MOBS.king.name, '크라켄');
   for (const [a, b] of [
-    ['코어가 파괴되었습니다', '조타대가 파괴되었습니다'], ['가까운 꾸러미가 없습니다', '가까운 보물섬이 없습니다'], ['꾸러미를 풀었습니다', '보물섬을 풀었습니다'],
+    ['기지의 선원실이 파괴되었습니다', '배의 선원실이 파괴되었습니다'], ['나무 벽을 달았습니다', '널빤지 벽을 달았습니다'], ['가까운 꾸러미가 없습니다', '가까운 보물섬이 없습니다'], ['꾸러미를 풀었습니다', '보물섬을 풀었습니다'],
     ['바퀴를 늘리세요', '부력통을 늘리세요'], ['지뢰, 용암, 감전탑은 범위 피해', '기뢰, 불기름, 번개 부표는 범위 피해'], [`${old.king}까지 1:00`, '크라켄까지 1:00'], ['엔진 옆에', '증기 기관 옆에'], ['몬스터나 상대', '바다 괴물이나 상대'],
   ]) { assert.equal(sea(a), b); assert.equal(sea(sea(a)), b); }
   // 엔진이 실제로 내보내는 알림에 옛 용어가 남지 않는다
@@ -31,6 +31,6 @@ test('바다 테마: 이름과 문장 속 용어가 바뀌고 조사가 맞으�
   g.time = 700; g.kingT = 705;
   for (let i = 0; i < 1800; i++) { g.step(); for (const e of g.events) if (e.e === 'msg') L.add(sea(e.m)); g.flushEvents(); }
   g.killCar(g.players[0], null); for (const e of g.events) if (e.e === 'msg') L.add(sea(e.m));
-  assert.ok(L.size > 3); for (const m of L) assert.doesNotMatch(m, /코어|꾸러미|바퀴|기지|안전구역|폐허|본체/, m);
+  assert.ok(L.size > 3); for (const m of L) assert.doesNotMatch(m, /코어|블록|조타대|꾸러미|바퀴|기지|안전구역|폐허|본체/, m);
   assert.ok(WEAPONS.length > 0);
 });

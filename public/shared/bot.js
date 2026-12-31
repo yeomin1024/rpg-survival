@@ -1,4 +1,4 @@
-// VERSION: v9.0.0 — 2026-12-31 — 남는 무기로 조합 강화, 근거리 판단 삭제
+// VERSION: v9.1.0 — 2026-12-31 — 부스터 강화 제외, 벽 이름, 무너진 부품 규칙 삭제
 import { PARTS, RULES, BUNDLE, bundleRec, bundleCap, LOUNGE, partCost, wd, isGun, enhRate, maxLvOf, gunMul } from './data.js';
 
 // 안전구역: 상점까지 걸어가 사고, 수리가 끝나면 나온다
@@ -84,7 +84,7 @@ export function think(g, p, dt) {
     if (t && !foe) { const d = far(t, p); if (d > reach * 0.7) go(t, 1.6); face ||= t; if (t.d.boss && d < reach + t.r) p.focus = t; }
   }
   // ⑥ 전리품: 상자와 부품을 먼저
-  let loot = null, ld = 25; for (const d of g.drops) { if (d.own === p.id && g.time < d.lock) continue; const q = far(d, p) - (d.t === 'coin' ? 0 : 12); if (q < ld) { ld = q; loot = d; } }
+  let loot = null, ld = 25; for (const d of g.drops) { const q = far(d, p) - (d.t === 'coin' ? 0 : 12); if (q < ld) { ld = q; loot = d; } }
   if (loot) go(loot, hurt || foe ? 0.5 : 1.8);
 
   A.w = (A.w || g.R() * 6) + 0.03; x += Math.sin(A.w) * 0.4; z += Math.cos(A.w) * 0.4;

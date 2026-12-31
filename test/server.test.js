@@ -1,4 +1,4 @@
-// VERSION: v9.0.0 — 2026-12-31 — 빈 자리에 블록 놓기
+// VERSION: v9.1.0 — 2026-12-31 — 한 층 배치·선원실·무작위 시작 무기에 맞춤
 import test from 'node:test';
 import { autoSpot } from '../public/shared/build.js';
 import assert from 'node:assert/strict';
@@ -20,9 +20,9 @@ test('20명이 한 방에서 만나 이동이 서로에게 전달되고, 끊겼�
   const { port } = server.address();
   try {
     const cs = await Promise.all(Array.from({ length: 21 }, () => client(port)));
-    cs[0].send({ t: 'create', name: '<b>하나</b>', cls: 'warrior' });
+    cs[0].send({ t: 'create', name: '<b>하나</b>' });
     const { code } = await cs[0].next((m) => m.t === 'lobby');
-    for (let i = 1; i < 20; i++) { cs[i].send({ t: 'join', code, name: `P${i}`, cls: 'mage' }); await cs[i].next((m) => m.t === 'lobby'); }
+    for (let i = 1; i < 20; i++) { cs[i].send({ t: 'join', code, name: `P${i}` }); await cs[i].next((m) => m.t === 'lobby'); }
     cs[20].send({ t: 'join', code, name: 'late' }); assert.match((await cs[20].next((m) => m.t === 'err')).m, /가득/);
     cs[1].send({ t: 'start' }); await new Promise((r) => setTimeout(r, 100)); assert.equal(rooms.get(code).game, null, '방장만 시작 가능');
     cs[0].send({ t: 'start' });
@@ -37,8 +37,8 @@ test('20명이 한 방에서 만나 이동이 서로에게 전달되고, 끊겼�
     const back = await client(port); back.send({ t: 'resume', code, token: starts[2].token });
     assert.equal((await back.next((m) => m.t === 'start')).you, 2); assert.equal(g.players[2].bot, false);
     assert.ok((await back.next((m) => m.t === 'snap')).me, '복귀 직후 전체 상태 수신');
-    cs[3].send({ t: 'leave' }); await new Promise((r) => setTimeout(r, 100)); const late = await client(port); late.send({ t: 'join', code, name: '늦은이', cls: 'archer' });
-    assert.equal((await late.next((m) => m.t === 'start')).you, 3); assert.deepEqual([g.players[3].name, g.players[3].cls, g.players[3].bot, g.players[3].n], ['늦은이', 'archer', false, 0]);
+    cs[3].send({ t: 'leave' }); await new Promise((r) => setTimeout(r, 100)); const late = await client(port); late.send({ t: 'join', code, name: '늦은이' });
+    assert.equal((await late.next((m) => m.t === 'start')).you, 3); assert.deepEqual([g.players[3].name, g.players[3].bot, g.players[3].n], ['늦은이', false, 0]);
     g.killCar(g.players[3], null); late.send({ t: 'cmd', c: 'respawn' }); await new Promise((r) => setTimeout(r, 150)); assert.equal(g.players[3].state, 'alive'); late.ws.terminate();
     for (const c of [...cs, back]) c.ws.terminate();
   } finally { for (const c of wss.clients) c.terminate(); server.close(); }

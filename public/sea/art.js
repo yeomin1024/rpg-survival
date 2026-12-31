@@ -1,4 +1,4 @@
-// VERSION: v9.0.0 — 2026-12-31 — 근거리 무기 그림 삭제, 속성·조합 고리
+// VERSION: v9.1.0 — 2026-12-31 — 이어지는 벽, 3×2칸 선원실 그림
 // 부품·바다 생물·보물섬을 모두 캔버스 도형으로 그린다. 길이 단위는 '칸'이며 부르는 쪽에서 크기를 맞춘다.
 import { EL, subOf, PARTS, PART_KEYS, ITEM_KEYS, BOXES, LV_COLORS } from '../shared/data.js';
 
@@ -40,15 +40,20 @@ function utilIcon(g, k) {
 // 부품 한 칸. aim = 무기가 향하는 각도(배 기준, 0 = 뱃머리), kick = 발사 반동 0~1
 export function drawPart(g, k, lv = 1, o = {}) {
   const t = PARTS[k].type;
-  if (t === 'block') { const [a, b] = BLOCK[k]; box(g, 0, 0, 0.96, 0.96, b); box(g, -0.02, -0.04, 0.8, 0.76, a, null);
-    if (k === 'frame' || k === 'alloy') for (const y of [-0.2, 0.08]) line(g, [-0.38, y, 0.36, y], b, 0.05); else if (k === 'spike') for (const [x, y] of [[-0.22, -0.22], [0.22, -0.2], [0, 0.04], [-0.2, 0.22], [0.22, 0.22]]) disc(g, x, y, 0.09, '#e0b0f0');
-    else if (k === 'boom') { oval(g, 0, 0, 0.3, 0.34, '#a85a30'); line(g, [-0.28, -0.12, 0.28, -0.12], '#2a2a30', 0.08); line(g, [-0.28, 0.14, 0.28, 0.14], '#2a2a30', 0.08); } else if (k === 'regrow') { line(g, [0, 0.3, 0, -0.26], '#ffd0c0', 0.09); line(g, [-0.24, -0.16, 0, 0.08, 0.24, -0.2], '#ffd0c0', 0.08); }
-    else for (const x of [-0.26, 0.26]) for (const y of [-0.26, 0.22]) disc(g, x, y, 0.05, k === 'obsid' ? '#b8a8ff' : '#e8eef4', null); }
+  if (t === 'block') {   // 벽: 기둥에서 이웃한 벽 쪽(o.m)으로 뻗는다
+    const [a, b] = BLOCK[k], M = o.m || 'rl', D = { r: [1, 0], l: [-1, 0], f: [0, 1], b: [0, -1] };
+    for (const q of M) { const [x, y] = D[q]; box(g, x * 0.31, y * 0.31, x ? 0.38 : 0.3, y ? 0.38 : 0.3, a, INK, 0.05); if (k === 'spike') disc(g, x * 0.35, y * 0.35, 0.08, '#e4e9f0'); else if (k === 'boom') disc(g, x * 0.35, y * 0.35, 0.1, '#ff6a30'); else line(g, x ? [x * 0.36, -0.1, x * 0.36, 0.1] : [-0.1, y * 0.36, 0.1, y * 0.36], b, 0.06); }
+    box(g, 0, 0, 0.42, 0.42, b); box(g, 0, 0, 0.2, 0.2, a, null);
+  }
   else if (t === 'lift') { const big = k === 'grav'; oval(g, 0, 0, big ? 0.46 : 0.36, big ? 0.56 : 0.46, big ? '#d8663a' : '#c8945a'); for (const y of [-0.22, 0.22]) line(g, [big ? -0.4 : -0.31, y, big ? 0.4 : 0.31, y], '#4a3a30', 0.08); }
-  else if (k === 'core') { box(g, 0, 0, 0.96, 0.96, '#7a4a28'); disc(g, 0, 0, 0.3, null, '#ffd860', 0.11); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; line(g, [0, 0, Math.cos(a) * 0.43, Math.sin(a) * 0.43], '#ffd860', 0.07); } disc(g, 0, 0, 0.11, '#e0483c'); }
+  else if (k === 'core') {   // 선원실: 가로 3칸 × 앞뒤 2칸
+    box(g, 0, 0, 2.86, 1.86, '#5a3520'); box(g, 0, 0, 2.6, 1.6, '#c89a62', null); for (const y of [-0.5, -0.2, 0.1, 0.4]) line(g, [-1.25, y, 1.25, y], '#a87844', 0.04);
+    box(g, -0.5, -0.18, 1.5, 1.04, '#8a2f2a'); box(g, -0.5, -0.18, 1.0, 0.6, '#b84a42', null); box(g, 0.85, -0.45, 0.36, 0.36, '#3a3f48'); disc(g, 0.85, -0.45, 0.09, '#15181c', null); box(g, 0, 0.84, 0.5, 0.14, '#ffe08a', INK, 0.04);
+    disc(g, 0.82, 0.32, 0.26, null, '#ffd860', 0.09); for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI; line(g, [0.82 - Math.cos(a) * 0.36, 0.32 - Math.sin(a) * 0.36, 0.82 + Math.cos(a) * 0.36, 0.32 + Math.sin(a) * 0.36], '#ffd860', 0.05); }
+  }
   else if (t === 'weapon') { const e = subOf(o.mx || ''); disc(g, 0, 0, 0.46, '#6e5a48', EL[PARTS[k].el].c, 0.09); if (e) { disc(g, 0, 0, 0.36, null, EL[e].c, 0.07); if (lv > 3) for (let i = 0; i < lv; i++) { const a = (i / lv) * TAU; poly(g, [Math.cos(a - 0.12) * 0.46, Math.sin(a - 0.12) * 0.46, Math.cos(a) * 0.62, Math.sin(a) * 0.62, Math.cos(a + 0.12) * 0.46, Math.sin(a + 0.12) * 0.46], EL[e].c, null); } } g.save(); g.rotate(-(o.aim || 0)); if (o.kick) g.translate(0, -0.4 * o.kick * 0.22); GUN[k](g); g.restore(); }
   else { box(g, 0, 0, 0.86, 0.86, UTIL[k]); utilIcon(g, k); }
-  if (lv > 1 && t !== 'weapon') for (let i = 0; i < lv - 1; i++) disc(g, -0.3 + i * 0.2, 0.36, 0.085, LV_COLORS[lv - 1], INK, 0.04);
+  if (lv > 1 && t === 'util') for (let i = 0; i < lv - 1; i++) disc(g, -0.3 + i * 0.2, 0.36, 0.085, LV_COLORS[lv - 1], INK, 0.04);
   if (o.evo) disc(g, 0, 0, 0.52, null, '#ffe070', 0.07);
 }
 
@@ -85,11 +90,11 @@ export function drawDrop(g, t, d) {
 // 상점·정비 화면에 쓰는 작은 그림(data URL)
 export function thumbs2d() {
   const out = {}, make = (key, f, zoom = 80) => { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.translate(48, 48); g.scale(zoom, zoom); f(g); out[key] = c.toDataURL(); };
-  for (const k of PART_KEYS) make(k, (g) => drawPart(g, k, 1, { aim: Math.PI }));
+  for (const k of PART_KEYS) make(k, (g) => drawPart(g, k, 1, { aim: Math.PI }), k === 'core' ? 31 : undefined);
   const ICON = { safe: (g) => { disc(g, 0, 0, 0.45, 'rgba(120,255,200,.5)', '#2a8a6a'); disc(g, 0, 0, 0.16, '#e0483c'); }, mine: (g) => utilIcon(g, 'layer'), lava: (g) => { box(g, 0, 0, 0.6, 0.72, '#5a3a28'); poly(g, [0, -0.24, 0.2, 0.12, 0, 0.28, -0.2, 0.12], '#ff8a20', null); }, turret: (g) => { disc(g, 0, 0.18, 0.32, '#e0483c'); GUN.mg(g); }, repair: (g) => utilIcon(g, 'repair'), bundle: (g) => { box(g, 0, 0, 0.8, 0.62, '#f0dca8'); line(g, [-0.3, 0.18, -0.08, -0.06, 0.08, 0.08], '#8a5a30', 0.06); line(g, [0.1, -0.2, 0.3, 0], '#c8302a', 0.09); line(g, [0.3, -0.2, 0.1, 0], '#c8302a', 0.09); } };
   for (const k of ITEM_KEYS) make(`i_${k}`, ICON[k]);
   for (const k of [...Object.keys(BOXES), 'coin']) make(k, (g) => drawDrop(g, k, 1), 90);
   return out;
 }
 const pics = new Map();
-export function thumb2d(k, lv, mx = '') { const h = `${k}:${lv}:${mx}`; if (!pics.has(h)) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 96; g.translate(48, 48); g.scale(68, 68); drawPart(g, k, lv, { aim: Math.PI, mx }); pics.set(h, c.toDataURL()); } return pics.get(h); }
+export function thumb2d(k, lv, mx = '') { const h = `${k}:${lv}:${mx}`; if (!pics.has(h)) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 96; g.translate(48, 48); g.scale(...(k === 'core' ? [31, 31] : [68, 68])); drawPart(g, k, lv, { aim: Math.PI, mx }); pics.set(h, c.toDataURL()); } return pics.get(h); }

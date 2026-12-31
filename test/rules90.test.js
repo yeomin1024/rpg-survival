@@ -1,9 +1,9 @@
-// VERSION: v9.0.0 — 2026-12-31 — 속성 무기, 조합 강화, 여러 칸 무기, 고유 스킬(신규)
+// VERSION: v9.1.0 — 2026-12-31 — 한 층 배치·선원실·무작위 시작 무기에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
-import { key, whyNot, autoSpot, partAt, loose } from '../public/shared/build.js';
-import { PARTS, WEAPONS, RULES, EL, COMBO, ULTS, DASHES, enhRate, gunMul, footOf, comboOf, partName, bodyGain, MOB_KEYS } from '../public/shared/data.js';
+import { key, whyNot, autoSpot, partAt } from '../public/shared/build.js';
+import { PARTS, RULES, EL, COMBO, ULTS, DASHES, enhRate, gunMul, footOf, comboOf, partName, MOB_KEYS } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 const GUNS = Object.keys(PARTS).filter((k) => PARTS[k].type === 'weapon');
@@ -29,15 +29,14 @@ test('강화 확률: 처음에는 반드시 성공하고 오를수록 낮아지�
 });
 
 test('조합: 재료 속성마다 이름과 성능이 다르고, 순서와 상관없이 같은 이름이 붙는다', () => {
-  assert.equal(new Set(Object.values(COMBO)).size, 10); assert.equal(comboOf('cannon', 's'), comboOf('mg', 'p')); assert.notEqual(comboOf('cannon', 'p'), comboOf('cannon', 's')); assert.ok(partName('cannon', 2, 'p').includes('파멸'));
+  assert.equal(new Set(Object.values(COMBO)).size, 10); for (const a of GUNS) for (const e of Object.keys(EL)) assert.ok(comboOf(a, e), `${a}+${e} 이름`); assert.equal(comboOf('cannon', 's'), comboOf('mg', 'p')); assert.notEqual(comboOf('cannon', 'p'), comboOf('cannon', 's')); assert.ok(partName('cannon', 2, 'p').includes('파멸'));
   const [g, p] = mk(), stat = (mx) => { const q = put(g, p, 'cannon', 3, mx), o = { pw: q.pw, rate: q.rate, sp: q.sp, ar: q.ar, bar: q.bar }; p.parts.delete(key(q.x, q.y, q.z)); g.recalc(p); return o; }, P = stat('pp'), S = stat('ss'), B = stat('bb'), A = stat('aa'); assert.ok(P.pw > S.pw && S.rate > P.rate && A.ar > P.ar && B.bar > P.bar, JSON.stringify({ P, S, B, A }));
 });
 
-test('등급이 오르면 피해와 차지하는 칸이 늘고, 자리가 없으면 거절하며 재료를 돌려준다', () => {
-  for (let i = 2; i <= 10; i++) assert.ok(gunMul(i) > gunMul(i - 1)); assert.deepEqual([1, 3, 4, 6, 7, 10].map((lv) => footOf({ k: 'cannon', lv }).length), [1, 1, 2, 2, 4, 4]); assert.equal(footOf({ k: 'engine', lv: 5 }).length, 1);
-  const [g, p] = mk(); g.R = () => 0; const q = put(g, p, 'cannon', 6, 'ppppp'); p.inv = { 'mg:1': 1 }; const full = []; for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) if (!partAt(p.parts, x, 1, z)) { const f = { x, y: 1, z, k: 'iron', lv: 1, hp: 1 }; p.parts.set(key(x, 1, z), f); full.push(f); } g.recalc(p);
-  const go = () => g.cmd(0, { c: 'fuse', a: { x: q.x, y: q.y, z: q.z }, b: { k: 'mg', lv: 1, mx: '' } }), r = go(); if (!r) { assert.deepEqual(p.inv, { 'mg:1': 1 }); assert.equal(q.lv, 6); for (const f of full) p.parts.delete(key(f.x, f.y, f.z)); g.recalc(p); assert.ok(go()); } assert.equal(q.lv, 7); assert.equal(q.mx, 'ppppps'); assert.deepEqual(p.inv, {});
-  for (const [i, j] of footOf(q)) { assert.equal(partAt(p.parts, q.x + i, q.y, q.z + j), q); assert.ok(whyNot(p.parts, 'iron', q.x + i, q.y, q.z + j)); } assert.equal(loose(p.parts).length, 0); assert.ok(g.cmd(0, { c: 'remove', x: q.x, y: q.y, z: q.z })); assert.equal(p.inv['cannon:7:ppppps'], 1);
+test('등급이 오르면 피해와 차지하는 칸이 늘고, 재료 속성이 쌓인다', () => {
+  for (let i = 2; i <= 10; i++) assert.ok(gunMul(i) > gunMul(i - 1)); assert.deepEqual([1, 3, 4, 6, 7, 10].map((lv) => footOf({ k: 'cannon', lv }).length), [1, 1, 4, 4, 4, 4]); assert.equal(footOf({ k: 'engine', lv: 5 }).length, 1);
+  const [g, p] = mk(); g.R = () => 0; const q = put(g, p, 'cannon', 6, 'ppppp'); p.inv = { 'mg:1': 1 }; assert.ok(g.cmd(0, { c: 'fuse', a: { x: q.x, y: q.y, z: q.z }, b: { k: 'mg', lv: 1, mx: '' } })); assert.equal(q.lv, 7); assert.equal(q.mx, 'ppppps'); assert.deepEqual(p.inv, {});
+  for (const [i, j] of footOf(q)) { assert.equal(partAt(p.parts, q.x + i, q.y, q.z + j), q); assert.ok(whyNot(p.parts, 'iron', q.x + i, q.y, q.z + j)); } assert.ok(g.cmd(0, { c: 'remove', x: q.x, y: q.y, z: q.z })); assert.equal(p.inv['cannon:7:ppppps'], 1);
 });
 
 test('고유 스킬: 단 부품의 스킬만 고를 수 있고, 무기 11종의 필살기가 모두 피해를 준다', () => {

@@ -1,7 +1,7 @@
-// VERSION: v9.0.0 — 2026-12-31 — 근거리 무기 삭제, 자동 합성 대신 조합 강화(fuse), 여러 칸 무기, 무기별 필살기·유틸별 돌진
+// VERSION: v9.1.0 — 2026-12-31 — 한 층 배치와 자동 배치(arrange), 무작위 무기 3개(addPlayer), 선원실, 무너짐 규칙 삭제
 // 게임 규칙 엔진. 화면·통신을 모르며 서버와 브라우저(혼자 하기)가 같은 코드를 돌린다. 모든 난수는 시드에서 나온다.
-import { TICK, RULES, PARTS, WEAPONS, UTILS, PART_KEYS, RELICS, upgradeAt, ITEMS, ITEM_KEYS, BOXES, OBJS, BUNDLE, TIERS, bundleRec, bundleCap, reachCap, sizeAt, lightLim, lightOf, shopCd, SAFE, LOUNGE, partCost, CLASSES, MOBS, MOB_KEYS, PICKUPS, DIFF, need, mobHpMul, mobAtkMul, mobTotal, speedAt, rangeAt, bodyGain, SHIP_NAMES, shipStage, wd, isFrame, lvMul, partHp, josa, isGun, gunMul, enhRate, maxLvOf, partMass, midOf, footOf, footStep, mixOf, mixN, subOf, partName, invKey, EL, ULTS, DASHES } from './data.js';
-import { key, whyNot, whyNotCore, linked, loose, autoSpot, baseOf, boxOf, bodyN, bodyName, inBody, cellsOf, coreOf, hullLines, partAt, growSpot, touching } from './build.js';
+import { TICK, RULES, PARTS, WEAPONS, UTILS, PART_KEYS, RELICS, upgradeAt, ITEMS, ITEM_KEYS, BOXES, OBJS, BUNDLE, TIERS, bundleRec, bundleCap, reachCap, sizeAt, lightLim, lightOf, shopCd, SAFE, LOUNGE, partCost, CLASSES, CLASS_KEYS, MOBS, MOB_KEYS, PICKUPS, DIFF, need, mobHpMul, mobAtkMul, mobTotal, speedAt, rangeAt, bodyGain, SHIP_NAMES, shipStage, wd, lvMul, partHp, josa, isGun, gunMul, enhRate, maxLvOf, partMass, midOf, footOf, footStep, mixOf, mixN, subOf, partName, invKey, EL, ULTS, DASHES } from './data.js';
+import { key, whyNot, autoSpot, roomFor, baseOf, CORE_AT, boxOf, bodyN, coreOf, hullLines, partAt, touching } from './build.js';
 import { think } from './bot.js';
 import { log } from './log.js';
 
@@ -29,15 +29,15 @@ export class Game {
 
   // ───────────── 유저와 차량
   addPlayer(id, s, [x, z]) {
-    const cls = CLASSES[s.cls] ? s.cls : 'warrior';
+    const cls = CLASSES[s.cls] ? s.cls : CLASS_KEYS[Math.floor(this.R() * CLASS_KEYS.length)];   // 고르지 않으면 무작위
     const p = { id, name: s.name, cls, bot: !!s.bot, state: 'alive', zone: 0, x, z, a: Math.atan2(-x, -z), vx: 0, vz: 0, inp: { mx: 0, mz: 0 },
       parts: new Map(), inv: {}, relics: {}, items: { safe: 1, mine: 1 }, auto: true, build: false, gold: 60, xp: 0, n: 0, ups: 0, foot: false, jy: 0, jv: 0, safe: false, warp: 0, pvpT: -99, boxN: [0, 0], loungeT: 0, stock: [],
       shield: 0, hurtT: -99, boost: 0, fuel: 100, hold: false, burnT: -99, shopT: 0, ult: 0, ultOn: 0, ultN: 0, hits: 0, hitsT: 0, ko: 0, koT: 0, koBest: 0, kills: 0, pk: 0, cleared: 0, dealt: 0, crowns: 0, born: this.time, diedT: 0, lost: 0, layT: 5, last: null, lastT: -99, focus: null, ultK: null, dashK: null, sk: null, dk: 'base', ds: '', dsT: 0,
       ver: 0, dirty: true, seen: {}, ai: {}, watch: id };
-    p.parts.body = 0; p.parts.ship = this.ship; p.parts.set(key(0, 1, 0), { x: 0, y: 1, z: 0, k: 'core', lv: 1, hp: 1 });
-    for (const [k, a, b, c] of baseOf(p.parts)) p.parts.set(key(a, b, c), { x: a, y: b, z: c, k, lv: 1, hp: 1 });
+    p.parts.body = 0; p.parts.ship = this.ship; { const [x, y, z] = CORE_AT; p.parts.set(key(x, y, z), { x, y, z, k: 'core', lv: 1, hp: 1 }); }
+    for (const [k, a, b, c] of baseOf()) p.parts.set(key(a, b, c), { x: a, y: b, z: c, k, lv: 1, hp: 1 });
     this.recalc(p);
-    for (const k of CLASSES[cls].start) this.give(p, k, 1);
+    { const L = [...WEAPONS], got = []; for (let i = 0; i < RULES.startGuns; i++) got.push(L.splice(Math.floor(this.R() * L.length), 1)[0]); for (const k of got) this.give(p, k, 1); log.info('BUILD', { event: 'start_guns', player: p.name, cls, guns: got.join(','), mounted: p.guns.length }); }
     for (const q of p.parts.values()) q.hp = q.mhp;
     p.shield = p.st.shield;
     return p;
@@ -76,18 +76,17 @@ export class Game {
     let x, z, n = 0; const lim = RULES.half, far = (L, r) => L.every((q) => Math.hypot(wd(q.x - x), wd(q.z - z)) > r);
     do { x = r1((this.R() * 2 - 1) * lim); z = r1((this.R() * 2 - 1) * lim); } while (++n < 80 && (Math.hypot(x, z) < 30 || !far(this.objs, 14) || !far(this.players.filter((q) => q !== p && q.state === 'alive' && !q.zone), n < 50 ? 60 : 35) || (this.king && !far([this.king], 60))));
     for (const m of this.mobs) if (!m.zone && m.k !== 'king' && !m.bundle && Math.hypot(wd(m.x - x), wd(m.z - z)) < 40) m.dead = true;     // 이전 세기의 무리를 비워 새 기지에 맞는 무리가 들어오게 한다
-    const lives = (p.lives || 0) + 1, ver = p.ver, f = this.addPlayer(id, { name: o.name || p.name, cls: o.cls || p.cls, bot: o.bot ?? p.bot }, [x, z]);
+    const lives = (p.lives || 0) + 1, ver = p.ver, f = this.addPlayer(id, { name: o.name || p.name, cls: o.cls, bot: o.bot ?? p.bot }, [x, z]);
     Object.assign(p, f, { ver: ver + f.ver + 1, lives, dirty: true }); if (this.king?.dm) this.king.dm[id] = 0;
     for (const q of this.players) q.dirty = true;
     log.info('WORLD', { event: 'respawn', player: p.name, cls: p.cls, bot: p.bot, lives, x, z, time: this.time }); return true;
   }
   rel(p, k) { return (p.relics[k] || 0) * (RELICS[k]?.v || 0) + (CLASSES[p.cls].mod[k] || 0); }
 
-  // 조립이 바뀔 때만 부른다: 떨어진 부품 분리, 무게·출력·무기 목록 재계산
+  // 조립이 바뀔 때만 부른다: 무게·출력·무기 목록 재계산
   recalc(p) {
-    this.collapse(p);
     const [bx0, bx1, bz0, bz1] = boxOf(p.parts);
-    let mass = bodyN(p.parts) * 0.6, load = 0, W = 0, val = 0, heart = 1;
+    let mass = bodyN(p.parts) * RULES.cellMass, load = 0, W = 0, val = 0, heart = 1;
     const st = { range: rangeAt(p.n) * (1 + this.rel(p, 'range')), crit: 0.05 + this.rel(p, 'crit'), armor: this.rel(p, 'armor'), vamp: this.rel(p, 'mend'), coin: 1 + this.rel(p, 'luck'), lay: 0, acc: 1, rate: 1 + this.rel(p, 'rate'), dmg: 1 + this.rel(p, 'dmg'), area: 1 + this.rel(p, 'area'), ram: 1 + this.rel(p, 'ram'), shield: 0, repair: 0, magnet: 3.2, boost: 0, ultGain: 1, proj: Math.min(RULES.maxProj, this.rel(p, 'proj')) };
     const hull = 1 + this.rel(p, 'hull'), b = { x0: bx0, x1: bx1, z0: bz0, z1: bz1, y1: 1 };
     p.guns = []; p.regs = []; const all = [...p.parts.values()]; for (const q of all) if (q.k === 'heart') heart += PARTS.heart.v * (1 + (q.lv - 1) * 0.7);
@@ -118,7 +117,7 @@ export class Game {
       val += 20 * q.pw * q.rate * (1 + q.bar * 0.5) * (1 + q.sp * 0.1) * (evo ? 1.5 : 1);
     }
     // 쓸 스킬: 고른 것이 달려 있으면 그것, 아니면 등급이 가장 높은 것
-    { const top = (L, k) => (L.find((q) => q.k === k) || L.reduce((b, q) => (!b || q.lv > b.lv ? q : b), null))?.k; p.sk = top(p.guns, p.ultK) || CLASSES[p.cls].start[0]; p.dk = top(all.filter((q) => PARTS[q.k].type === 'util'), p.dashK) || 'base'; }
+    { const top = (L, k) => (L.find((q) => q.k === k) || L.reduce((b, q) => (!b || q.lv > b.lv ? q : b), null))?.k; p.sk = top(p.guns, p.ultK) || p.sk || WEAPONS[0]; p.dk = top(all.filter((q) => PARTS[q.k].type === 'util'), p.dashK) || 'base'; }
     const over = W ? Math.max(0, mass / load - 1) : 0, H = this.ship ? hullLines(bodyN(p.parts), p.n + 1) : null;
     st.mass = mass; st.load = load; st.over = over; st.light = W && !over ? lightOf(p.n, mass) : 0;
     st.top = W ? (speedAt(p.n) / (1 + over * 1.5)) * (1 + RULES.lightTop * st.light) : 2.5;   // 속도는 레벨이 정하고, 기준보다 가벼우면 빨라지고 무게 초과면 느려진다
@@ -141,30 +140,18 @@ export class Game {
   gunAt(p, q) { return midOf(q); }
   gunReach(p, q) { return reachCap(PARTS[q.k].range * p.st.range); }
   core(p) { return p.co && p.parts.get(key(p.co.x, p.co.y, p.co.z)) === p.co ? p.co : (p.co = coreOf(p.parts) || p.co); }
-  // 코어와 연결이 끊긴 부분은 무너져 땅에 떨어진다. 상대는 바로, 본인은 dropLock 초 뒤에 주울 수 있다
-  collapse(p) {
-    const L = linked(p.parts); let n = 0;
-    for (const q of L.off) {
-      p.parts.delete(key(q.x, q.y, q.z)); n++; if (!p.foot) p.lost += q.mhp || 0;
-      if (p.foot) { this.stockUp(p, q.k, q.lv, 1, q.mx); continue; }
-      const [wx, wz] = this.world(p, q.x, q.z);
-      this.drop({ t: 'part', k: q.k, lv: q.lv, mx: q.mx, own: p.id, lock: this.time + RULES.dropLock }, wx, wz, 1.4); this.fx('loose', wx, wz, { k: q.k, y: q.y, who: p.id });
-    }
-    if (!L.body) {                                            // 받침이 사라진 코어 덩어리는 본체 위로 내려앉는다
-      const G = [...p.parts.values()].filter((q) => L.ok.has(key(q.x, q.y, q.z))); for (const q of G) p.parts.delete(key(q.x, q.y, q.z));
-      const free = () => G.every((q) => q.y - 1 >= 0 && footOf(q).every(([i, j]) => !partAt(p.parts, q.x + i, q.y - 1, q.z + j) && !inBody(p.parts, q.x + i, q.y - 1, q.z + j)));
-      while (free()) for (const q of G) q.y--;
-      for (const q of G) p.parts.set(key(q.x, q.y, q.z), q);
-      const c = coreOf(p.parts); if (c && p.ver) this.msg(p, '코어를 받치던 블록이 무너져 본체 위로 내려앉았습니다', 'bad');
-    }
-    if (n && p.ver) { if (!p.foot) this.msg(p, `연결이 끊긴 부품 ${n}개가 무너졌습니다. ${RULES.dropLock}초 뒤 다시 주울 수 있습니다`, 'bad'); log.info('COMBAT', { event: 'collapse', player: p.name, parts: n, time: this.time }); }
-  }
-  // 본체를 c 칸 넓힌다. 새 칸에 있던 부품은 알맞은 자리로 옮기고, 자리가 없으면 보관함에 넣는다. 실제로 늘어난 칸 수를 돌려준다
+  // 본체를 c 칸 넓힌다. 실제로 늘어난 칸 수를 돌려준다
   growBody(p, c = 1) {
-    const n0 = bodyN(p.parts), n = Math.min(RULES.maxBody, n0 + c), back = []; p.parts.body = n - 9;
-    for (const [x, z] of cellsOf(p.parts).slice(n0)) { const q = partAt(p.parts, x, 0, z); if (q) { p.parts.delete(key(q.x, q.y, q.z)); back.push(q); } }
-    for (const q of back) { const s = autoSpot(p.parts, q.k, q.lv); if (s) { [q.x, q.y, q.z] = s; p.parts.set(key(...s), q); } else this.stockUp(p, q.k, q.lv, 1, q.mx); }
-    this.recalc(p); if (n > n0) log.info('BUILD', { event: 'body', player: p.name, cells: n, gained: n - n0, moved: back.length }); return n - n0;
+    const n0 = bodyN(p.parts), n = Math.min(RULES.maxBody, n0 + c); p.parts.body = n - RULES.baseBody;
+    this.recalc(p); if (n > n0) log.info('BUILD', { event: 'body', player: p.name, cells: n, gained: n - n0 }); return n - n0;
+  }
+  // 치운 부품을 빈자리로 옮긴다. 자리가 없으면 보관함으로. 보관함에 넣은 수를 돌려준다
+  shift(p, L) { let n = 0; for (const q of L) { const s = autoSpot(p.parts, q.k, q.lv); if (s) { [q.x, q.y, q.z] = s; p.parts.set(key(...s), q); } else { this.stockUp(p, q.k, q.lv, 1, q.mx); n++; } } return n; }
+  // 자동 배치: 큰 무기, 무기, 유틸은 가운데부터, 벽은 가장자리로 다시 놓는다
+  arrange(p) {
+    const L = [...p.parts.values()].filter((q) => q.y === 1 && q.k !== 'core'), c = this.core(p), o = (q) => (isGun(q.k) ? 0 : PARTS[q.k].type === 'util' ? 1 : 2);
+    for (const q of [c, ...L]) p.parts.delete(key(q.x, q.y, q.z)); [c.x, c.y, c.z] = CORE_AT; p.parts.set(key(...CORE_AT), c);
+    const n = this.shift(p, L.sort((a, b) => o(a) - o(b) || b.lv - a.lv)); this.recalc(p); log.info('BUILD', { event: 'arrange', player: p.name, parts: L.length, stored: n, time: this.time });
   }
 
   // 부품 획득: 자동 장착이면 알맞은 자리에 단다. 같은 부품이 있어도 합치지 않는다(강화는 fuse 명령으로만)
@@ -180,8 +167,9 @@ export class Game {
       for (let i = 0; i < 3 && p.st.mass + w > p.st.load * (cap - 0.1) && p.gold >= PARTS.hover.cost; i++) { const w = autoSpot(p.parts, 'hover'); if (!w) break; p.gold -= PARTS.hover.cost; p.parts.set(key(...w), { x: w[0], y: w[1], z: w[2], k: 'hover', lv: 1, hp: 0.8 }); this.recalc(p); }
       if (p.st.mass + w > p.st.load * cap) { if (!p.heavyT || this.time - p.heavyT > 8) { p.heavyT = this.time; this.msg(p, `${josa(d.name, '은', '는')} 무게 초과로 보관함에 넣었습니다. 바퀴를 늘리세요`, 'info'); } return false; }
     }
-    const s = autoSpot(p.parts, k, lv); if (!s) return false;
-    p.parts.set(key(...s), { x: s[0], y: s[1], z: s[2], k, lv, mx: mixOf(k, lv, mx), hp: 0.8 }); this.recalc(p); return true;
+    let s = autoSpot(p.parts, k, lv), moved = []; if (!s && d.type !== 'block' && d.type !== 'lift') { const r = roomFor(p.parts, k, lv); if (r) { s = r[0]; for (const q of r[1]) p.parts.delete(key(q.x, q.y, q.z)); moved = r[1]; } }   // 빈칸이 없으면 벽을 치운다
+    if (!s) return false;
+    p.parts.set(key(...s), { x: s[0], y: s[1], z: s[2], k, lv, mx: mixOf(k, lv, mx), hp: 0.8 }); this.shift(p, moved); this.recalc(p); return true;
   }
   // 강화 대상·재료 찾기: { x, y, z } 는 단 부품, { k, lv, mx } 는 보관함 부품
   part(p, r) {
@@ -193,17 +181,17 @@ export class Game {
     const a = this.part(p, ra), b = this.part(p, rb); if (!a || !b) return '강화할 부품이나 재료가 없습니다';
     if (a.q ? a.q === b.q : !b.q && invKey(a.k, a.lv, a.mx) === invKey(b.k, b.lv, b.mx) && p.inv[invKey(a.k, a.lv, a.mx)] < 2) return '자기 자신은 재료로 쓸 수 없습니다';
     const gun = isGun(a.k); if (!gun && PARTS[a.k].type !== 'util') return '무기와 유틸만 강화할 수 있습니다'; if (gun ? !isGun(b.k) : b.k !== a.k) return gun ? '무기는 무기로만 강화합니다' : '유틸은 같은 유틸로만 강화합니다';
-    if (a.lv >= maxLvOf(a.k)) return '이미 최고 등급입니다';
+    if (a.lv >= maxLvOf(a.k)) return a.lv > 1 ? '이미 최고 등급입니다' : `${josa(PARTS[a.k].name, '은', '는')} 강화되지 않습니다`;
     const lv = a.lv + 1, chance = enhRate(a.lv, b.lv), hb = b.q && key(b.q.x, b.q.y, b.q.z); if (hb) p.parts.delete(hb);
-    const at = a.q && growSpot(p.parts, a.q, lv); if (a.q && !at) { if (hb) p.parts.set(hb, b.q); return `${lv}등급은 ${footOf({ k: a.k, lv }).length}칸을 차지합니다. 빈 칸을 만들거나 본체를 넓히세요`; }
+    const grow = a.q && footStep(a.k, lv) !== footStep(a.k, a.lv), room = grow ? roomFor(p.parts, a.k, lv, a.q, true) : a.q && [[a.q.x, a.q.y, a.q.z], []]; if (a.q && !room) { if (hb) p.parts.set(hb, b.q); return `${lv}등급은 ${footOf({ k: a.k, lv }).length}칸을 차지합니다. 본체를 넓히세요`; }
     if (!hb) this.stockUp(p, b.k, b.lv, -1, b.mx);
     const w0 = p.power, ok = this.R() < chance, mx = gun ? a.mx + PARTS[b.k].el : '';
     if (ok) {
-      if (a.q) { const q = a.q; p.parts.delete(key(q.x, q.y, q.z)); [q.x, q.y, q.z] = at; q.lv = lv; q.mx = mx; q.mhp = 0; q.hp = 1; p.parts.set(key(...at), q); } else { this.stockUp(p, a.k, a.lv, -1, a.mx); this.stockUp(p, a.k, lv, 1, mx); }
+      if (a.q) { const q = a.q, [at, out] = room; for (const o of [q, ...out]) p.parts.delete(key(o.x, o.y, o.z)); [q.x, q.y, q.z] = at; q.lv = lv; q.mx = mx; q.mhp = 0; q.hp = 1; p.parts.set(key(...at), q); const n = this.shift(p, out); if (out.length) this.msg(p, `커진 무기에 밀려 부품 ${out.length}개를 옮겼습니다${n ? ` (${n}개는 보관함)` : ''}`, 'info'); } else { this.stockUp(p, a.k, a.lv, -1, a.mx); this.stockUp(p, a.k, lv, 1, mx); }
       this.fx('level', p.x, p.z);
     }
     this.recalc(p); this.msg(p, ok ? `강화 성공! ${partName(a.k, lv, mx)}` : `강화 실패. 재료만 사라졌습니다(확률 ${Math.round(chance * 100)}%)`, ok ? 'good' : 'bad');
-    this.toMe(p, { e: 'fuse', ok, k: a.k, lv: ok ? lv : a.lv, mx: ok ? mx : a.mx });
+    this.toMe(p, { e: 'fuse', ok, k: a.k, lv: ok ? lv : a.lv, mx: ok ? mx : a.mx, at: a.q ? [a.q.x, a.q.y, a.q.z] : 0 });
     log.info('BUILD', { event: 'fuse', player: p.name, base: invKey(a.k, a.lv, a.mx), mat: invKey(b.k, b.lv, b.mx), chance: r2(chance), ok, after: ok ? invKey(a.k, lv, mx) : 'same', power_before: w0, power_after: p.power, time: this.time }); return true;
   }
 
@@ -356,7 +344,7 @@ export class Game {
     p.hurtT = this.time; p.ult = p.ultOn > 0 ? p.ult : Math.min(100, p.ult + dmg * 0.04);
     if (p.shield > 0) { const a = Math.min(p.shield, dmg); p.shield -= a; dmg -= a; this.fx('shield', p.x, p.z, { who: p.id }); if (dmg <= 0) return; }
     const [lx, lz] = this.local(p, x, z); let w = null, bd = 1e9;
-    for (const q of p.parts.values()) { if (PARTS[q.k].type === 'lift') continue; const [qx, qz] = midOf(q), d = Math.max(0, Math.hypot(qx - lx, qz - lz) - footStep(q.k, q.lv) * 0.4) + this.R() * 0.8 + (q.k === 'core' ? 1.2 : 0) + q.y * 0.15; if (d < bd) { bd = d; w = q; } }
+    for (const q of p.parts.values()) { if (PARTS[q.k].type === 'lift') continue; const [qx, qz] = midOf(q), d = Math.max(0, Math.hypot(qx - lx, qz - lz) - footStep(q.k, q.lv) * 0.5) + this.R() * 0.8 + (q.k === 'core' ? 1.6 : 0); if (d < bd) { bd = d; w = q; } }
     if (!w) return;
     w.hp -= dmg; w.hitT = this.time; const [wx, wz] = this.world(p, w.x, w.z);
     if (w.k === 'spike' && o.m && !o.m.dead) this.hitMob(o.m, dmg * 1.5 + 12 * mobHpMul(this.age(p)), p, { kb: 5, dx: o.m.x - p.x > 0 ? 0.7 : -0.7, dz: o.m.z - p.z > 0 ? 0.7 : -0.7 });
@@ -379,7 +367,7 @@ export class Game {
     p.inv = {}; p.items = {}; p.gold = 0; for (const [h, q] of [...p.parts]) if (q.k !== 'core') p.parts.delete(h); p.ver++;
     this.fx('meteor', p.x, p.z, { r: 8 });
     if (by && by !== p) { by.pk++; by.dirty = true; }
-    this.msg(null, by && by !== p ? `${by.name}, ${josa(p.name, '을', '를')} 격파! 모든 부품과 아이템이 쏟아졌습니다` : `${p.name}의 코어가 파괴되었습니다`, 'warn');
+    this.msg(null, by && by !== p ? `${by.name}, ${josa(p.name, '을', '를')} 격파! 모든 부품과 아이템이 쏟아졌습니다` : `${p.name}의 선원실이 파괴되었습니다`, 'warn');
     p.watch = this.players.find((q) => q.state === 'alive')?.id ?? p.id; p.dirty = true;
     log.info('COMBAT', { event: 'vehicle_destroyed', player: p.name, by: by?.name || 'monster', time: this.time, power: p.power, kills: p.kills, dropped: n });
     this.recalcWatch(p);
@@ -424,8 +412,8 @@ export class Game {
     const lk = (p ? this.rel(p, 'luck') * 0.3 : 0) + Math.min(0.6, (p ? this.age(p) : 0) * 0.035), q = this.R(), t = type || (q < 0.36 ? 'block' : q < 0.44 ? 'lift' : q < 0.76 ? 'weapon' : 'util'), any = (L) => L[Math.floor(this.R() * L.length)];
     if (t === 'block') { const L = this.R() < 0.3 + lk ? (this.R() < lk ? ['steel', 'alloy', 'obsid', 'regrow'] : ['iron', 'spike', 'boom', 'alloy', 'regrow']) : ['frame', 'stone'], k = any(L); return { k, lv: 1, n: k === 'frame' || k === 'stone' ? 4 : 2 }; }
     if (t === 'lift') return { k: this.R() < 0.3 + lk ? 'grav' : 'hover', lv: 1, n: 2 };
-    const L = t === 'weapon' ? WEAPONS : UTILS, own = p ? [...p.parts.values()].map((o) => o.k).filter((k) => L.includes(k)) : []; let lv = 1 + up; if (this.R() < 0.06 + lk) lv++; if (this.R() < lk * 0.5) lv++;
-    return { k: own.length && this.R() < 0.4 ? any(own) : any(L), lv: Math.min(lv, 4), n: 1 };
+    const L = t === 'weapon' ? WEAPONS : UTILS, top = (k) => Math.min(4, maxLvOf(k)), own = p ? [...p.parts.values()].map((o) => o.k).filter((k) => L.includes(k)) : []; let lv = 1 + up; if (this.R() < 0.06 + lk) lv++; if (this.R() < lk * 0.5) lv++;
+    const k = own.length && this.R() < 0.4 ? any(own) : any(L); return { k, lv: Math.min(lv, top(k)), n: 1 };
   }
   rollItem() { return ITEM_KEYS[Math.floor(this.R() * ITEM_KEYS.length)]; }
   // 유저마다 지금까지 덜 나온 종류의 상자를 준다 → 기지 강화와 1회용이 늘 비슷한 수로 나온다
@@ -436,7 +424,7 @@ export class Game {
   // 랜덤상자: 줍는 즉시 열리고 결과만 화면에 알린다
   openBox(p, t) {
     const hi = BOXES[t].hi, n = hi ? 3 : 1, L = [];
-    if (t === 'box' || t === 'hbox') {                                   // 기지 강화: 차체(블록·바퀴), 무기, 유틸이 같은 확률. 고급은 하나씩 모두
+    if (t === 'box' || t === 'hbox') {                                   // 기지 강화: 차체(벽·바퀴), 무기, 유틸이 같은 확률. 고급은 하나씩 모두
       const K = ['body', 'weapon', 'util'], a = Math.floor(this.R() * 3);
       for (let i = 0; i < n; i++) { const c = K[(a + i) % 3], o = this.rollPart(p, c === 'body' ? (this.R() < 0.25 ? 'lift' : 'block') : c, hi ? 1 : 0); this.give(p, o.k, o.lv, o.n); L.push({ t: 'part', ...o }); }
     } else {                                                             // 1회용: 모든 아이템이 같은 확률. 고급은 서로 다른 3개
@@ -560,7 +548,7 @@ export class Game {
     if (p.foot) return this.stepFoot(p, dt);
     if (p.warp > 0 && (p.warp -= dt) <= 0) return this.enterLounge(p);
     if (this.time - p.hurtT > RULES.regenWait) { for (const q of p.parts.values()) if (q.hp < q.mhp) q.hp = Math.min(q.mhp, q.hp + q.mhp * RULES.regen * dt); p.shield = Math.min(st.shield, p.shield + st.shield * 0.25 * dt); }
-    { const c = this.core(p); if (c.hp < c.mhp && this.time - (c.hitT ?? -99) > RULES.coreWait) c.hp = Math.min(c.mhp, c.hp + c.mhp * RULES.coreRegen * dt); }     // 코어는 직접 맞지 않으면 서서히 회복
+    { const c = this.core(p); if (c.hp < c.mhp && this.time - (c.hitT ?? -99) > RULES.coreWait) c.hp = Math.min(c.mhp, c.hp + c.mhp * RULES.coreRegen * dt); }     // 선원실은 직접 맞지 않으면 서서히 회복
     for (const q of p.regs) if (q.hp < q.mhp) q.hp = Math.min(q.mhp, q.hp + q.mhp * 0.04 * dt);
     if (st.lay && !p.zone && !still && (p.layT -= dt * st.lay) <= 0) { p.layT = 9; if (this.objs.reduce((a, o) => a + (o.t === 'mine' && o.own === p.id ? 1 : 0), 0) < 8) this.addObj('mine', { x: p.x - Math.sin(p.a) * (p.rad + 2.5), z: p.z - Math.cos(p.a) * (p.rad + 2.5), own: p.id, ttl: 60 }); }
     if (st.repair) this.mend(p, st.repair * dt);
@@ -687,7 +675,7 @@ export class Game {
     for (const d of this.drops) {
       d.ttl -= dt; d.wait -= dt; if (d.wait > 0) continue;
       if (d.to && d.to.state !== 'alive') d.to = null;
-      if (!d.to) for (const p of this.players) if (p.state === 'alive' && !p.foot && Math.abs(wd(p.x - d.x)) < 30 && !(d.own === p.id && this.time < d.lock)) { const q = Math.hypot(wd(p.x - d.x), wd(p.z - d.z)); if (q < p.st.magnet + 1.5 + (p.ds === 'magnet' ? 18 : 0) || (q < p.br + 2 && this.edge(p, d.x, d.z) < 1.5)) { d.to = p; d.v0 = 8; break; } }
+      if (!d.to) for (const p of this.players) if (p.state === 'alive' && !p.foot && Math.abs(wd(p.x - d.x)) < 30) { const q = Math.hypot(wd(p.x - d.x), wd(p.z - d.z)); if (q < p.st.magnet + 1.5 + (p.ds === 'magnet' ? 18 : 0) || (q < p.br + 2 && this.edge(p, d.x, d.z) < 1.5)) { d.to = p; d.v0 = 8; break; } }
       if (d.to) { const p = d.to, a = wd(p.x - d.x), b = wd(p.z - d.z), q = Math.hypot(a, b); d.v0 = (d.v0 || 10) + 60 * dt; if (q < 1.6 || q < d.v0 * dt) { d.ttl = 0; this.collect(p, d); } else { d.x += (a / q) * d.v0 * dt; d.z += (b / q) * d.v0 * dt; } }
     }
     this.drops = this.drops.filter((d) => d.ttl > 0);
@@ -734,7 +722,7 @@ export class Game {
       if (near && me.seen[p.id] !== p.ver) { me.seen[p.id] = p.ver; s.B.push([p.id, p.ver, [...p.parts.values()].map((q) => [q.x, q.y, q.z, PART_KEYS.indexOf(q.k), q.lv, q.evo ? 1 : 0, q.mx || '']), p.parts.body]); }
     }
     for (const m of this.mobs) if (m.zone === v.zone && inR(m, 56)) s.M.push([m.id, MOB_KEYS.indexOf(m.k), r1(m.x), r1(m.z), r2(m.hp / m.mhp), (m.elite ? 1 : 0) | (m.slow > 0 ? 2 : 0) | (m.stun > 0 ? 4 : 0), r2(m.air)]);
-    for (const d of this.drops) if (inR(d, 60)) s.D.push([d.id, PICKUPS.indexOf(d.t), r1(d.x), r1(d.z), d.t === 'part' ? PART_KEYS.indexOf(d.k) : d.t === 'item' ? ITEM_KEYS.indexOf(d.k) : d.v > 3 ? 1 : 0, d.own === id && this.time < d.lock ? 1 : 0, d.lv || 1, d.mx || '']);
+    for (const d of this.drops) if (inR(d, 60)) s.D.push([d.id, PICKUPS.indexOf(d.t), r1(d.x), r1(d.z), d.t === 'part' ? PART_KEYS.indexOf(d.k) : d.t === 'item' ? ITEM_KEYS.indexOf(d.k) : d.v > 3 ? 1 : 0, 0, d.lv || 1, d.mx || '']);
     s.O = v.zone ? [] : this.objs.filter((o) => inR(o, 58)).map((o) => [o.id, OBJS.indexOf(o.t), o.x, o.z, o.r, o.own, o.k ? MOB_KEYS.indexOf(o.k) : -1, o.ttl < 1e6 ? Math.ceil(o.ttl) : 0, o.g ?? 0]);
     let n = 0; for (const e of this.events) if (e.to === undefined ? (!e.zone && e.zone !== 0 ? true : e.zone === v.zone) && inR(e, 60) && (e.e !== 'hit' || n++ < 50) : e.to === id || e.to < 0) s.ev.push(e);
     const fo = this.focusOf(me), near = me.state === 'alive' && !me.zone && this.nearBundle(me); s.my = { tg: fo ? [fo.parts ? 1 : 0, fo.id] : 0, wr: r2(this.wreck(me)), life: r1(this.age(me) * 60), cr: Math.round(this.core(me).hp), cm: Math.round(this.core(me).mhp), sh: Math.round(me.shield), sm: Math.round(me.st.shield), xp: r2(me.xp / need(me.n)), gold: Math.floor(me.gold), lt: Math.ceil(me.loungeT), wp: r1(me.warp), cw: r1(Math.max(0, RULES.calm - (this.time - me.pvpT))), safe: me.safe, ult: Math.floor(me.ult), bg: Math.round(me.fuel), sc: r1(Math.max(0, me.shopT - this.time)), bu: near ? [near.id, me.power > bundleCap(near.t, near.g) ? 1 : 0] : 0, hits: this.time < me.hitsT ? me.hits : 0, ko: this.time < me.koT ? me.ko : 0, hp: [...me.parts.values()].map((q) => Math.round((q.hp / q.mhp) * 100)) };
@@ -820,32 +808,37 @@ const COMMANDS = {
   },
   build(g, p, m) { p.build = !!m.on; p.hold = false; p.vx *= 0.3; p.vz *= 0.3; },
   auto(g, p, m) { p.auto = !!m.on; },
-  // 코어 옮기기: 본체 크기의 정육면체 안에서만
+  // 보관함 부품을 놓는다. 벽과 바퀴는 돈으로 바로 산다
   place(g, p, m) {
-    if (m.k === 'core') { const c = g.core(p), why = whyNotCore(p.parts, m.x, m.y, m.z); if (why) return why; p.parts.delete(key(c.x, c.y, c.z)); c.x = m.x; c.y = m.y; c.z = m.z; p.parts.set(key(c.x, c.y, c.z), c); for (const o of loose(p.parts)) { p.parts.delete(key(o.x, o.y, o.z)); g.stockUp(p, o.k, o.lv, 1, o.mx); } g.recalc(p); g.fx('place', p.x, p.z); return true; }
-    const { k, x, y, z } = m, lv = Number(m.lv) || 1; if (!Object.hasOwn(PARTS, String(k)) || !Number.isInteger(lv) || lv < 1 || lv > maxLvOf(k)) return '알 수 없는 부품입니다';
+    const { k, x, y, z } = m, lv = Number(m.lv) || 1; if (k === 'core' || !Object.hasOwn(PARTS, String(k)) || !Number.isInteger(lv) || lv < 1 || lv > maxLvOf(k)) return '알 수 없는 부품입니다';
     const mx = mixOf(k, lv, String(m.mx || '')), why = whyNot(p.parts, k, x, y, z, lv); if (why) return why;
     if (!take(g, p, k, lv, mx)) return PARTS[k].cost ? '돈이 부족합니다' : '보관함에 없는 부품입니다';
     p.parts.set(key(x, y, z), { x, y, z, k, lv, mx, hp: RULES.placeHp }); g.recalc(p); g.fx('place', p.x, p.z);
   },
+  // 단 부품(선원실 포함)을 다른 칸으로 옮긴다. 체력은 그대로다. 같은 크기의 부품이 있으면 서로 자리를 바꾼다
+  move(g, p, m) {
+    const q = partAt(p.parts, m.x, m.y, m.z), { tx: x, tz: z } = m; if (!q || q.y !== 1) return '옮길 부품이 없습니다'; if (![x, z].every(Number.isInteger)) return '본체를 벗어났습니다';
+    const o = partAt(p.parts, x, 1, z), swap = o && o !== q && footStep(o.k, o.lv) === footStep(q.k, q.lv), to = swap ? [o.x, 1, o.z] : [x, 1, z];
+    if (!swap) { const why = whyNot(p.parts, q.k, ...to, q.lv, q); if (why) return why; }
+    const a = [q.x, 1, q.z]; p.parts.delete(key(...a)); if (swap) { p.parts.delete(key(...to)); [o.x, o.y, o.z] = a; p.parts.set(key(...a), o); }
+    [q.x, q.y, q.z] = to; p.parts.set(key(...to), q); g.recalc(p); g.fx('place', p.x, p.z); return true;
+  },
   remove(g, p, m) {
     const q = partAt(p.parts, m.x, m.y, m.z); if (PARTS[q?.k]?.type === 'lift' && [...p.parts.values()].filter((q) => PARTS[q.k].type === 'lift').length <= 4) return '바퀴는 최소 4개가 있어야 합니다. 새 장치를 먼저 다세요';
-    if (!q || q.k === 'core') return q ? '코어는 뗄 수 없습니다' : false;
+    if (!q || q.k === 'core') return q ? '선원실은 뗄 수 없습니다' : false;
     if (q.hp < q.mhp * 0.35) return '많이 부서진 부품은 수리된 뒤에 뗄 수 있습니다';
-    p.parts.delete(key(q.x, q.y, q.z)); const off = loose(p.parts); g.stockUp(p, q.k, q.lv, 1, q.mx);
-    for (const o of off) { p.parts.delete(key(o.x, o.y, o.z)); g.stockUp(p, o.k, o.lv, 1, o.mx); }
-    g.recalc(p); if (off.length) g.msg(p, `이어진 부품 ${off.length}개도 보관함으로 옮겼습니다`, 'info');
+    p.parts.delete(key(q.x, q.y, q.z)); g.stockUp(p, q.k, q.lv, 1, q.mx); g.recalc(p);
   },
+  arrange(g, p) { g.arrange(p); g.msg(p, '부품을 다시 배치했습니다', 'good'); return true; },
   // 보관함 부품을 모두 알맞은 자리에
   mountAll(g, p) {
     let n = 0; const ord = { block: 0, lift: 1, weapon: 2, util: 3 };
     for (const h of Object.keys(p.inv).sort((a, b) => ord[PARTS[a.split(':')[0]].type] - ord[PARTS[b.split(':')[0]].type] || b.split(':')[1] - a.split(':')[1])) { const [k, lv, mx] = h.split(':'); while ((p.inv[h] || 0) > 0 && g.mount(p, k, +lv, mx)) { g.stockUp(p, k, +lv, -1, mx); n++; } }
     g.msg(p, n ? `부품 ${n}개를 달았습니다` : '달 수 있는 자리가 없습니다', n ? 'good' : 'bad');
   },
-  // 부서진 기본 블록·바퀴를 돈으로 복구
+  // 부서진 기본 벽·바퀴를 돈으로 복구
   rebuild(g, p, m) {
-    let n = 0; for (let r = 0; r < 3; r++) for (const [k, x, y, z] of baseOf(p.parts)) if (!whyNot(p.parts, k, x, y, z) && take(g, p, k, 1)) { p.parts.set(key(x, y, z), { x, y, z, k, lv: 1, hp: RULES.placeHp }); n++; }
-    if (n) g.recalc(p); if (!m.quiet) g.msg(p, n ? `차체 ${n}칸을 복구했습니다` : '복구할 곳이 없거나 돈이 부족합니다', n ? 'good' : 'info'); return n > 0;
+    let n = 0; for (const [k, x, y, z] of baseOf()) if (!whyNot(p.parts, k, x, y, z) && take(g, p, k, 1)) { p.parts.set(key(x, y, z), { x, y, z, k, lv: 1, hp: RULES.placeHp }); n++; }
+    if (n) g.recalc(p); if (!m.quiet) g.msg(p, n ? `벽과 바퀴 ${n}개를 복구했습니다` : '복구할 곳이 없거나 돈이 부족합니다', n ? 'good' : 'info'); return n > 0;
   },
 };
-export { isFrame };

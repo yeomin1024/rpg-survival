@@ -1,10 +1,10 @@
-// VERSION: v9.0.0 — 2026-12-31 — 무기 10등급과 재료 속성 고르기
+// VERSION: v9.1.0 — 2026-12-31 — 부스터는 1등급만
 // 저장 값은 브라우저에만 남는다. 실제 처리는 엔진의 COMMANDS.test 가 하며, 온라인에서는 화면 품질만 보인다.
-import { BOXES, ITEMS, ITEM_KEYS, PARTS, PART_KEYS, RULES, LV_COLORS, EL, EL_KEYS, isGun } from '../shared/data.js';
+import { BOXES, ITEMS, ITEM_KEYS, PARTS, PART_KEYS, RULES, LV_COLORS, EL, EL_KEYS, isGun, maxLvOf } from '../shared/data.js';
 import { log } from '../shared/log.js';
 
 const MAX = RULES.maxPlayers - 1, OPT = { q: ['auto', 'low', 'mid', 'high'], foeMove: ['act', 'stop'], mobs: ['act', 'stop', 'none'], sens: ['mid', 'slow', 'fast'], follow: ['on', 'off'], top: ['0', '40', '80'], full: ['on', 'off'] };
-const KIND = { weapon: '무기', util: '유틸', body: '블록과 바퀴', item: '아이템과 상자' }, kindOf = (k) => (['weapon', 'util'].includes(PARTS[k].type) ? PARTS[k].type : 'body');
+const KIND = { weapon: '무기', util: '유틸', body: '벽과 바퀴', item: '아이템과 상자' }, kindOf = (k) => (['weapon', 'util'].includes(PARTS[k].type) ? PARTS[k].type : 'body');
 
 export class Settings {
   constructor(store) {
@@ -32,7 +32,7 @@ export class Settings {
 <div class="seg">${Object.entries(KIND).map(([a, t]) => `<button data-kind="${a}" aria-pressed="${k === a}">${t}</button>`).join('')}</div>
 ${k === 'weapon' || k === 'util' ? `<div class="seg lv">${LV_COLORS.slice(0, k === 'util' ? RULES.maxLv : RULES.gunLv).map((c, i) => `<button data-lv="${i + 1}" aria-pressed="${lv === i + 1}" style="--c:${c}">${i + 1}등급</button>`).join('')}</div>` : ''}
 ${k === 'weapon' && lv > 1 ? `<h4>강화에 쓴 속성</h4><div class="seg lv">${[['', '무기와 같게'], ...EL_KEYS.map((e) => [e, EL[e].name])].map(([e, t]) => `<button data-mx="${e}" aria-pressed="${this.mx === e}" ${e ? `style="--c:${EL[e].c}"` : ''}>${t}</button>`).join('')}</div>` : ''}
-<div class="grid">${k === 'item' ? ITEM_KEYS.map((i) => cell(`item:${i}`, o.th[`i_${i}`], ITEMS[i].name, '#7fd0c0', o.me?.items[i] || '')).join('') + Object.keys(BOXES).map((i) => cell(`box:${i}`, o.th[i], BOXES[i].name, '#ffd860')).join('') : PART_KEYS.filter((i) => i !== 'core' && kindOf(i) === k).map((i) => cell(`part:${i}`, o.th[i], PARTS[i].name, isGun(i) ? EL[PARTS[i].el].c : LV_COLORS[lv - 1], own(i))).join('')}</div>`;
+<div class="grid">${k === 'item' ? ITEM_KEYS.map((i) => cell(`item:${i}`, o.th[`i_${i}`], ITEMS[i].name, '#7fd0c0', o.me?.items[i] || '')).join('') + Object.keys(BOXES).map((i) => cell(`box:${i}`, o.th[i], BOXES[i].name, '#ffd860')).join('') : PART_KEYS.filter((i) => i !== 'core' && kindOf(i) === k && lv <= maxLvOf(i)).map((i) => cell(`part:${i}`, o.th[i], PARTS[i].name, isGun(i) ? EL[PARTS[i].el].c : LV_COLORS[lv - 1], own(i))).join('')}</div>`;
     return h;
   }
 }

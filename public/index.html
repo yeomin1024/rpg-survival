@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- VERSION: v9.0.0 — 2026-12-31 — 화면 간소화: 해도·정비 버튼·시계 삭제, 왼쪽 스킬·아이템, 오른쪽 고정 패드 -->
+<!-- VERSION: v9.1.0 — 2026-12-31 — 직업 선택 삭제, 배치도 정비 화면 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <title>폐허의 왕관</title>
-<meta name="claude:search" content="사방으로 구르는 이동 기지를 몰고 싸우는 3D 로그라이크 서바이벌 웹 게임. 본체 위에 블록, 무기, 유틸 부품을 비시즈처럼 붙여 조립하고, 몬스터 꾸러미를 풀어 싸운다. 키 하나로 이동하는 안전구역에서는 블록 아바타로 걸어 다니며 기지를 정비하고 상점을 쓴다. 다른 기지 열아홉과 끝없이 겨룬다. 복셀 그래픽, 키보드·마우스·터치 지원.">
+<meta name="claude:search" content="사방으로 구르는 이동 기지를 몰고 싸우는 3D 로그라이크 서바이벌 웹 게임. 본체 위에 벽, 무기, 유틸 부품을 배치도에서 놓아 조립하고, 몬스터 꾸러미를 풀어 싸운다. 키 하나로 이동하는 안전구역에서는 블록 아바타로 걸어 다니며 기지를 정비하고 상점을 쓴다. 다른 기지 열아홉과 끝없이 겨룬다. 복셀 그래픽, 키보드·마우스·터치 지원.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <!-- 홈 화면 앱: 아이콘으로 열면 주소줄 없이 뜬다 -->
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="폐허의 왕관"><meta name="theme-color" content="#23142a">
@@ -16,7 +16,6 @@
 <main id="title">
   <header><h1>폐허의 왕관</h1><p>바퀴 달린 기지를 조립해 몰고 나가라. 꾸러미를 풀어 보스를 잡고, 열아홉 대의 적 기지를 무너뜨리며 끝없이 살아남아라.</p></header>
   <section class="frame" id="setup">
-    <div id="classes" role="radiogroup" aria-label="직업 선택"></div>
     <div class="row">
       <label class="field">이름<input id="nick" maxlength="10" autocomplete="off" placeholder="모험가"></label>
       <label class="field">난이도<select id="diff"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
@@ -37,7 +36,6 @@
     <h2>방 번호 <b id="lcode"></b></h2>
     <p class="note">친구에게 이 번호를 알려 주세요. 빈자리는 AI가 채웁니다.</p>
     <ol id="slots"></ol>
-    <div id="lclass" class="row"></div>
     <div class="row"><button id="lstart" class="big">게임 시작</button><button id="lleave">나가기</button></div>
     <p id="lwait" class="note">방장이 시작하기를 기다리는 중…</p>
   </section>
@@ -51,7 +49,6 @@
   <button id="qwarp" title="안전구역 (T)"><i></i><b>안전구역</b></button>
   <ul id="feed" aria-live="polite"></ul>
   <div id="banner"></div>
-  <div id="hits" hidden></div>
   <button id="gate" hidden></button>
   <div id="items" hidden></div>
   <div id="quick">
@@ -63,9 +60,10 @@
 </div>
 
 <div id="build" hidden>
-  <aside id="bstat"></aside>
-  <div id="btools"></div>
-  <div id="btray"><p id="binfo"></p><div id="bfuse" hidden></div><div id="bparts"></div></div>
+  <header id="bhead"></header>
+  <div id="bmap"></div>
+  <section id="bpanel"></section>
+  <p id="bmsg" role="status"></p>
 </div>
 <div id="loot" aria-live="polite"></div>
 <div id="shop" hidden></div>

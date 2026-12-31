@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- VERSION: v9.0.0 — 2026-12-31 — 화면 간소화: 해도·정비 버튼·시계 삭제, 왼쪽 스킬·아이템, 오른쪽 고정 패드 -->
+<!-- VERSION: v9.1.0 — 2026-12-31 — 직업 선택 삭제, 배치도 정비 화면 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -17,7 +17,6 @@
 <main id="title">
   <header><h1>심해의 왕관</h1><p>배를 조립해 바다로 나가라. 보물섬을 털어 괴물을 잡고, 열아홉 척의 적선을 가라앉히며 끝없이 살아남아라.</p></header>
   <section class="frame" id="setup">
-    <div id="classes" role="radiogroup" aria-label="직업 선택"></div>
     <div class="row">
       <label class="field">이름<input id="nick" maxlength="10" autocomplete="off" placeholder="모험가"></label>
       <label class="field">난이도<select id="diff"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
@@ -38,7 +37,6 @@
     <h2>방 번호 <b id="lcode"></b></h2>
     <p class="note">친구에게 이 번호를 알려 주세요. 빈자리는 AI가 채웁니다.</p>
     <ol id="slots"></ol>
-    <div id="lclass" class="row"></div>
     <div class="row"><button id="lstart" class="big">게임 시작</button><button id="lleave">나가기</button></div>
     <p id="lwait" class="note">방장이 시작하기를 기다리는 중…</p>
   </section>
@@ -52,7 +50,6 @@
   <button id="qwarp" title="항구 (T)"><i></i><b>항구</b></button>
   <ul id="feed" aria-live="polite"></ul>
   <div id="banner"></div>
-  <div id="hits" hidden></div>
   <button id="gate" hidden></button>
   <div id="items" hidden></div>
   <div id="quick">
@@ -64,9 +61,10 @@
 </div>
 
 <div id="build" hidden>
-  <aside id="bstat"></aside>
-  <div id="btools"></div>
-  <div id="btray"><p id="binfo"></p><div id="bfuse" hidden></div><div id="bparts"></div></div>
+  <header id="bhead"></header>
+  <div id="bmap"></div>
+  <section id="bpanel"></section>
+  <p id="bmsg" role="status"></p>
 </div>
 <div id="loot" aria-live="polite"></div>
 <div id="shop" hidden></div>
