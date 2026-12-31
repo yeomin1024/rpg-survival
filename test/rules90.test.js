@@ -1,4 +1,4 @@
-// VERSION: v10.0.0 — 2026-12-31 — 강화·조합 규칙을 rules100 으로 옮기고 필살기·돌진·무기 성능만 남김
+// VERSION: v11.0.0 — 2026-12-31 — 보관함 열쇠에 타고난 특성
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -18,7 +18,7 @@ test('근거리 무기가 없고, 모든 무기가 네 속성 가운데 하나�
 });
 
 test('같은 무기를 얻어도 저절로 합쳐지지 않고, 여러 개 달 수 있다', () => {
-  const [g, p] = mk(); g.give(p, 'mg', 1, 4); assert.equal(p.inv['mg:1'], 4); run(g, 8); assert.equal(p.inv['mg:1'], 4); assert.ok(g.cmd(0, { c: 'mountAll' })); const L = [...p.parts.values()].filter((q) => q.k === 'mg'); assert.equal(L.length, 4); assert.ok(L.every((q) => q.lv === 1));
+  const [g, p] = mk(); g.give(p, 'mg', 1, 4); assert.equal(p.inv['mg:1:s'], 4); run(g, 8); assert.equal(p.inv['mg:1:s'], 4); assert.ok(g.cmd(0, { c: 'mountAll' })); const L = [...p.parts.values()].filter((q) => q.k === 'mg'); assert.equal(L.length, 4); assert.ok(L.every((q) => q.lv === 1));
 });
 
 test('고유 스킬: 단 부품의 스킬만 고를 수 있고, 무기 11종과 변형 19가지의 필살기가 모두 피해를 준다', () => {

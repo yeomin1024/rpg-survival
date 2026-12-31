@@ -1,4 +1,4 @@
-// VERSION: v10.0.0 — 2026-12-31 — 경험치로 커지는 무기, 특성 모델
+// VERSION: v11.0.0 — 2026-12-31 — 선원실 2×2칸
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -28,8 +28,8 @@ test('무작위로 놓고 옮기고 떼고 강화해도 부품끼리 칸이 겹�
   }
 });
 
-test('선원실은 6칸이고 체력을 지키며 옮겨진다. 막혔거나 갑판 밖이면 그대로다', () => {
-  const [g, p] = mk(), c = coreOf(p.parts); assert.equal(footOf(c).length, 6); for (const [i, j] of footOf(c)) { assert.equal(partAt(p.parts, c.x + i, 1, c.z + j), c); assert.ok(whyNot(p.parts, 'mg', c.x + i, 1, c.z + j)); }
+test('선원실은 4칸(2×2)이고 체력을 지키며 옮겨진다. 막혔거나 갑판 밖이면 그대로다', () => {
+  const [g, p] = mk(), c = coreOf(p.parts); assert.equal(footOf(c).length, 4); for (const [i, j] of footOf(c)) { assert.equal(partAt(p.parts, c.x + i, 1, c.z + j), c); assert.ok(whyNot(p.parts, 'mg', c.x + i, 1, c.z + j)); }
   for (const [h, q] of p.parts) if (q.y === 1 && q !== c) p.parts.delete(h); g.recalc(p); c.hp = c.mhp * 0.4; const hp = c.hp, from = { x: 1, y: 1, z: 0 };                // 어느 칸을 짚어도 된다
   assert.ok(g.cmd(0, { c: 'move', ...from, tx: 0, tz: 1 }) === true || c.z === 1); assert.equal(c.z, 1); assert.equal(c.hp, hp); assert.equal(p.parts.get('0,1,1'), c); assert.ok(!p.parts.has('0,1,-1')); assert.equal(g.cmd(0, { c: 'move', x: 0, y: 1, z: 1, tx: 2, tz: 0 }), false); assert.equal(c.x, 0);
   for (const m of [{ tx: 'a' }, { x: 9, y: 9, z: 9, tx: 0, tz: 0 }, { x: 0, y: -1, z: 1 }]) assert.equal(g.cmd(0, { c: 'move', ...m }), false);
@@ -56,5 +56,5 @@ test('모델: 무기는 모든 레벨과 변형에서, 나머지 부품은 돌�
   const { armGeo, ARMS } = await import('../public/js/arms.js'), M = await import('../public/js/models.js'), { applyModels } = await import('../public/sea/models3d.js');
   const size = (geo, turn) => { const P = geo.attributes.position.array; let m = 0; for (let i = 0; i < P.length; i += 3) m = Math.max(m, turn ? Math.hypot(P[i], P[i + 2]) : Math.max(Math.abs(P[i]), Math.abs(P[i + 2]))); return m; };
   for (const k of WEAPONS) for (const lv of [1, 6, 9, 10, 15, 20]) for (const e of lv < 2 ? [''] : lv < 10 ? Object.keys(EL) : ['', ...Object.keys(FORMS)]) for (const slot of ['base', 'top', 'spin']) if (ARMS[k][slot]) { const s = size(armGeo(k, slot, lv, [...e].map((c) => c.repeat(5)).join('')), slot !== 'base'); assert.ok(s <= (lv >= RULES.wideLv ? 1 : 0.5) + 1e-3, `${k} ${lv}${e} ${slot} ${s.toFixed(3)}`); }
-  for (const sea of [0, 1]) { if (sea) applyModels(); for (const k of Object.keys(PARTS)) { if (WEAPONS.includes(k) || PARTS[k].type === 'lift') continue; for (const slot of ['base', 'top', 'spin']) { if (!M.hasSlot(k, slot)) continue; const P = M.geo(k, slot, 1).attributes.position.array, core = k === 'core'; for (let i = 0; i < P.length; i += 3) { assert.ok(Math.abs(P[i]) <= (core ? 1.5 : 0.5) + 1e-3 && Math.abs(P[i + 2]) <= (core ? 1 : 0.5) + 1e-3, `${k} ${slot} ${P[i]} ${P[i + 2]}`); if (slot !== 'base') assert.ok(Math.hypot(P[i], P[i + 2]) <= 0.5 + 1e-3, `${k} ${slot} 회전`); } } } }
+  for (const sea of [0, 1]) { if (sea) applyModels(); for (const k of Object.keys(PARTS)) { if (WEAPONS.includes(k) || PARTS[k].type === 'lift') continue; for (const slot of ['base', 'top', 'spin']) { if (!M.hasSlot(k, slot)) continue; const P = M.geo(k, slot, 1).attributes.position.array, core = k === 'core'; for (let i = 0; i < P.length; i += 3) { assert.ok(Math.abs(P[i]) <= (core ? 1 : 0.5) + 1e-3 && Math.abs(P[i + 2]) <= (core ? 1 : 0.5) + 1e-3, `${k} ${slot} ${P[i]} ${P[i + 2]}`); if (slot !== 'base') assert.ok(Math.hypot(P[i], P[i + 2]) <= 0.5 + 1e-3, `${k} ${slot} 회전`); } } } }
 });

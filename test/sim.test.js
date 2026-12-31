@@ -1,4 +1,4 @@
-// VERSION: v10.0.0 — 2026-12-31 — 돈으로 올리는 기지 레벨, 변형, 동력원에 맞춤
+// VERSION: v11.0.0 — 2026-12-31 — 보관함 열쇠에 타고난 특성
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -23,7 +23,7 @@ test('기본 기지는 선원실과 바퀴 4개로 시작하고, 몸을 돌리�
 });
 
 test('조립 규칙: 본체 21칸, 한 층에만, 바퀴·무기 자리', () => {
-  const g = quiet(mk()), p = g.players[0]; strip(p, g); for (const [h, q] of p.parts) if (PARTS[q.k].type === 'block') p.parts.delete(h); g.recalc(p); p.inv = { 'mg:1': 2 }; p.gold = 100; const at = { c: 'place', k: 'mg', lv: 1, x: 1, y: 1, z: 1 };
+  const g = quiet(mk()), p = g.players[0]; strip(p, g); for (const [h, q] of p.parts) if (PARTS[q.k].type === 'block') p.parts.delete(h); g.recalc(p); p.inv = { 'mg:1:s': 2 }; p.gold = 100; const at = { c: 'place', k: 'mg', lv: 1, x: 1, y: 1, z: 1 };
   assert.deepEqual(bodyOf(p.parts), [2, 2]); assert.equal(bodyN(p.parts), 21); for (const [k, x, y, z] of [['frame', 0, 0, 0], ['hover', 0, 1, 2], ['frame', 0, -1, 0], ['hover', 3, -1, 0], ['mg', 0.5, 1, 0], ['constructor', 0, 1, 2], ['mg', 0, 2, 2], ['mg', 2, 1, 2], ['frame', 3, 0, 0]]) assert.ok(whyNot(p.parts, k, x, y, z), `${k} ${x},${y},${z}`); assert.equal(whyNot(p.parts, 'hover', 0, -1, 0), null);
   assert.ok(g.cmd(0, at)); assert.equal(g.cmd(0, at), false, '겹쳐 놓을 수 없다'); assert.equal(p.parts.get('1,1,1').lv, 1); assert.ok(g.cmd(0, { ...at, x: -1, z: 1 })); assert.deepEqual(p.inv, {}); assert.equal(g.cmd(0, { ...at, x: 0, z: 2 }), false, '없는 무기');
   assert.ok(g.cmd(0, { c: 'place', k: 'frame', lv: 1, x: 2, y: 1, z: 0 })); assert.equal(p.gold, 100 - PARTS.frame.cost); assert.equal(g.cmd(0, { c: 'place', k: 'core', x: 0, y: 1, z: 1 }), false); assert.equal(g.cmd(0, { c: 'remove', x: 1, y: 1, z: 0 }), false, '선원실은 못 뗀다');

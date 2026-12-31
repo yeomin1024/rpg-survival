@@ -1,4 +1,4 @@
-// VERSION: v10.0.0 — 2026-12-31 — 돈으로 기지 레벨·능력, 무기 경험치와 특성을 올린다(invest)
+// VERSION: v11.0.0 — 2026-12-31 — 타고난 특성에 맞는 변형을 목표로 고른다(traits)
 import { PARTS, RULES, BUNDLE, bundleRec, bundleCap, LOUNGE, partCost, wd, isGun, maxLvOf, gunMul, parseKey, ptsOf, trKeys, trN, canTrait, baseCost, ABIL, abilCost, needXp } from './data.js';
 
 // 안전구역: 상점까지 걸어가 사고, 수리가 끝나면 나온다
@@ -17,10 +17,10 @@ function shop(g, p, A) {
 const far = (a, b) => { const x = wd(a.x - b.x), z = wd(a.z - b.z); return Math.sqrt(x * x + z * z); };
 const HAZ = { mine: 3, lava: 0, tower: 0 };
 
-// 특성을 고르는 차례: 두 글자 변형이나 한 특성 집중을 목표로 정하고, 다 되면 나머지를 채운다
+// 특성을 고르는 차례: 타고난 특성이 들어간 두 글자 변형을 목표로 정하고, 다 되면 나머지를 채운다
 const PLANS = ['prs', 'bsp', 'afp', 'acp', 'dsp', 'hpr', 'brp', 'abf', 'psb', 'pfs', 'sbp', 'fap'];
 function traits(g, p, q) {
-  q.plan ||= PLANS[Math.floor(g.R() * PLANS.length)]; const at = { x: q.x, y: q.y, z: q.z };
+  { const L = PLANS.filter((s) => s.slice(0, 2).includes(PARTS[q.k].el)); q.plan ||= L[Math.floor(g.R() * L.length)]; } const at = { x: q.x, y: q.y, z: q.z };
   while (ptsOf(q.k, q.lv, q.mx) > 0) {
     const mx = q.mx || '', [a, b] = q.plan, open = (e) => canTrait(q.k, q.lv, mx, e), e = [trN(mx, a) <= trN(mx, b) || !open(b) ? a : b, a, b, q.plan[2], ...trKeys(mx), 'h', 's', 'p', 'a'].find(open);
     if (!e || !g.cmd(p.id, { c: 'trait', a: at, e })) return;

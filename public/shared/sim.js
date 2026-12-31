@@ -1,6 +1,6 @@
-// VERSION: v10.0.0 — 2026-12-31 — 돈으로 올리는 레벨·능력(levelUp·stat·abil), 무기 경험치와 특성(feed·trait), 변형 필살기, 동력원, 범위 보호막, 둔화·지속 피해·무력화
+// VERSION: v11.0.0 — 2026-12-31 — 무기마다 타고난 특성을 갖게 함(recalc, trait)
 // 게임 규칙 엔진. 화면·통신을 모르며 서버와 브라우저(혼자 하기)가 같은 코드를 돌린다. 모든 난수는 시드에서 나온다.
-import { TICK, RULES, PARTS, WEAPONS, UTILS, PART_KEYS, STATS, ABIL, abilCost, FORMS, FORM_MUL, FORM_PAIR, formOf, ultOf, baseCost, gensAt, matXp, itemXp, addXp, needXp, canFeed, canTrait, parseKey, trN, ITEMS, ITEM_KEYS, BOXES, OBJS, BUNDLE, TIERS, bundleRec, bundleCap, reachCap, sizeAt, lightLim, lightOf, shopCd, SAFE, LOUNGE, partCost, CLASSES, CLASS_KEYS, MOBS, MOB_KEYS, PICKUPS, DIFF, mobHpMul, mobAtkMul, mobTotal, speedAt, rangeAt, bodyGain, SHIP_NAMES, shipStage, wd, lvMul, partHp, josa, isGun, gunMul, maxLvOf, partMass, midOf, footOf, footStep, mixOf, subOf, partName, invKey, EL, DASHES } from './data.js';
+import { TICK, RULES, PARTS, WEAPONS, UTILS, PART_KEYS, STATS, ABIL, abilCost, FORMS, FORM_MUL, FORM_PAIR, formOf, ultOf, baseCost, gensAt, matXp, itemXp, addXp, needXp, canFeed, canTrait, ptsOf, parseKey, trN, ITEMS, ITEM_KEYS, BOXES, OBJS, BUNDLE, TIERS, bundleRec, bundleCap, reachCap, sizeAt, lightLim, lightOf, shopCd, SAFE, LOUNGE, partCost, CLASSES, CLASS_KEYS, MOBS, MOB_KEYS, PICKUPS, DIFF, mobHpMul, mobAtkMul, mobTotal, speedAt, rangeAt, bodyGain, SHIP_NAMES, shipStage, wd, lvMul, partHp, josa, isGun, gunMul, maxLvOf, partMass, midOf, footOf, footStep, mixOf, subOf, partName, invKey, EL, DASHES } from './data.js';
 import { key, whyNot, autoSpot, roomFor, baseOf, CORE_AT, GEN_AT, inPower, unpowered, boxOf, bodyN, coreOf, hullLines, partAt, touching } from './build.js';
 import { think } from './bot.js';
 import { log } from './log.js';
@@ -108,7 +108,7 @@ export class Game {
       } else val += d.hp / 120;
     }
     for (const q of p.guns) {
-      let crew = 0; const d = PARTS[q.k], mx = q.mx || ''; for (const u of all) if (u.k === 'crew' && touching(u, q)) crew += PARTS.crew.v * (1 + (u.lv - 1) * 0.5);
+      let crew = 0; const d = PARTS[q.k], mx = q.mx = q.mx?.includes(d.el) ? q.mx : d.el + (q.mx || ''); for (const u of all) if (u.k === 'crew' && touching(u, q)) crew += PARTS.crew.v * (1 + (u.lv - 1) * 0.5);
       q.form = formOf(mx); q.cd ??= this.R() * d.cd;
       // 특성: 공속 +8%, 탄 개수 = 반 위력 탄 0.25발, 범위 +8%와 터지는 탄. 공격력 특화는 gunMul 에, 맞은 적에게 걸리는 것은 hex 에 있다. 변형하면 피해 +25%
       q.rate = Math.min(1 + crew, 2) * (1 + 0.08 * trN(mx, 's')); q.pw = gunMul(q.lv, mx) * (q.form ? FORM_MUL : 1); q.bar = 0.25 * trN(mx, 'b'); q.sp = trN(mx, 'a'); q.ar = 1 + 0.08 * q.sp; q.rr = trN(mx, 'r'); q.sub = subOf(mx); q.hex = hexOf(mx, d.cd / (d.n || (q.k === 'poison' ? 8 : 1)));
@@ -204,7 +204,7 @@ export class Game {
   // 특성 올리기: 무기 레벨이 하나 오를 때마다 받은 점수로 고른 특성을 한 단계 올린다. 조건을 채우면 모습과 필살기가 바뀐다
   trait(p, ra, e) {
     const a = this.part(p, ra); if (!a || !isGun(a.k)) return '무기에만 특성이 있습니다'; e = String(e);
-    if (!canTrait(a.k, a.lv, a.mx, e)) return !Object.hasOwn(EL, e) ? '없는 특성입니다' : trN(a.mx, e) >= RULES.traitMax ? '이미 끝까지 올린 특성입니다' : a.lv - 1 <= a.mx.length ? '무기 레벨을 올리면 특성 점수를 얻습니다' : '특성 자리가 없습니다. 무기 레벨을 더 올리세요';
+    if (!canTrait(a.k, a.lv, a.mx, e)) return !Object.hasOwn(EL, e) ? '없는 특성입니다' : trN(a.mx, e) >= RULES.traitMax ? '이미 끝까지 올린 특성입니다' : ptsOf(a.k, a.lv, a.mx) < 1 ? '무기 레벨을 올리면 특성 점수를 얻습니다' : '특성 자리가 없습니다. 무기 레벨을 더 올리세요';
     const mx = a.mx + e, f0 = formOf(a.mx), f1 = formOf(mx), w0 = p.power; this.rewrite(p, a, a.lv, mx, a.xp); this.recalc(p);
     if (f1 !== f0) { this.fx('level', p.x, p.z); this.msg(p, `${josa(PARTS[a.k].name, '이', '가')} ${FORMS[f1].name}의 모습으로 바뀌었습니다! 필살기: ${FORMS[f1].ult}`, 'big'); }
     this.toMe(p, { e: 'trait', form: f1 !== f0, k: a.k, lv: a.lv, mx, xp: a.xp, at: a.q ? [a.q.x, a.q.y, a.q.z] : 0 });

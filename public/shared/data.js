@@ -1,6 +1,6 @@
-// VERSION: v10.0.0 — 2026-12-31 — 돈으로 올리는 기지 레벨·능력, 무기 경험치와 특성 9종, 변형, 동력원, 범위 보호막
+// VERSION: v11.0.0 — 2026-12-31 — 무기마다 타고난 특성 1단계(mixOf), 특성 자리 1·3·8·14레벨, 선원실 2×2칸, 유도탄 6발 → 3발
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 부품 1칸, 시간 단위는 초.
-export const VERSION = 'v10.0.0';
+export const VERSION = 'v11.0.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -65,7 +65,7 @@ export const DIFF = { easy: { mob: 0.75, bot: 0.75 }, normal: { mob: 1, bot: 1 }
 
 // type: core(선원실)·block(벽)·weapon·util 은 본체 위 한 층에 놓고, lift(전방향 바퀴)는 본체 밑면에 단다. 한 칸에는 부품 하나만.
 export const PARTS = {
-  core:     { type: 'core', name: '선원실', hp: 420, m: 4, d: '기지의 중심. 6칸을 차지한다. 체력이 다하면 기지가 부서진다. 본체 위에서 옮길 수 있다' },
+  core:     { type: 'core', name: '선원실', hp: 420, m: 4, d: '기지의 중심. 4칸을 차지한다. 체력이 다하면 기지가 부서진다. 본체 위에서 옮길 수 있다' },
   frame:    { type: 'block', name: '나무 벽', hp: 80, m: 1, cost: 6, d: '가볍고 싸다' },
   iron:     { type: 'block', name: '철벽', hp: 200, m: 2.2, cost: 18, d: '튼튼하지만 무겁다' },
   steel:    { type: 'block', name: '강철 벽', hp: 460, m: 3.4, cost: 48, d: '아주 튼튼하고 아주 무겁다' },
@@ -77,14 +77,14 @@ export const PARTS = {
   boom:     { type: 'block', name: '폭발벽', hp: 110, m: 1.6, cost: 34, d: '부서질 때 크게 터져 주위 적을 날린다' },
   hover:    { type: 'lift', name: '전방향 바퀴', hp: 130, m: 1, load: 9, cost: 14, d: '본체 밑면에 단다. 무게 9를 버티고 부서지지 않는다' },
   grav:     { type: 'lift', name: '대형 전방향 바퀴', hp: 320, m: 2, load: 21, cost: 55, d: '본체 밑면에 단다. 무게 21을 버티고 부서지지 않는다' },
-  // 무기는 속성(el) 하나에 특화된다. p 공격력, s 공격속도, b 탄막, a 범위
+  // 무기는 타고난 특성(el) 하나를 1단계로 갖고 시작한다. p 공격력, s 공격속도, b 탄 개수, a 범위. 탄 수 n 에는 타고난 탄 개수 특성의 한 발이 더해진다
   cannon:   { type: 'weapon', el: 'p', name: '대포', hp: 100, m: 3, dmg: 48, cd: 1.6, range: 20, r: 1.5, d: '묵직한 한 발로 하나를 부순다' },
   ballista: { type: 'weapon', el: 'p', name: '노포', hp: 80, m: 1.8, dmg: 26, cd: 0.95, range: 22, d: '굵은 화살이 여럿을 꿰뚫는다. 뒤로 갈수록 약해진다' },
   rail:     { type: 'weapon', el: 'p', name: '레일건', hp: 80, m: 2.8, dmg: 80, cd: 2.8, range: 30, d: '가장 느리고 가장 센 한 발' },
   mg:       { type: 'weapon', el: 's', name: '기관총', hp: 70, m: 1.2, dmg: 3.5, cd: 0.1, range: 17, d: '약한 탄을 쉬지 않고 쏟아붓는다' },
   laser:    { type: 'weapon', el: 's', name: '레이저', hp: 60, m: 1.5, dmg: 2.1, cd: 0.1, range: 15, d: '끊기지 않는 광선으로 한 줄을 태운다' },
-  missile:  { type: 'weapon', el: 'b', name: '유도탄', hp: 70, m: 1.8, dmg: 6.2, cd: 1, range: 26, n: 6, r: 1.6, d: '작은 탄 여섯 발이 흩어져 터진다' },
-  drone:    { type: 'weapon', el: 'b', name: '드론 격납고', hp: 70, m: 1.7, dmg: 4.2, cd: 0.7, range: 21, n: 5, d: '드론 다섯 대가 저마다 다른 적을 쫀다' },
+  missile:  { type: 'weapon', el: 'b', name: '유도탄', hp: 70, m: 1.8, dmg: 12, cd: 1, range: 26, n: 2, r: 1.8, d: '유도탄 세 발이 흩어져 터진다' },
+  drone:    { type: 'weapon', el: 'b', name: '드론 격납고', hp: 70, m: 1.7, dmg: 4.2, cd: 0.7, range: 21, n: 4, d: '드론 다섯 대가 저마다 다른 적을 쫀다' },
   mortar:   { type: 'weapon', el: 'a', name: '박격포', hp: 100, m: 3.4, dmg: 22, cd: 1.6, range: 28, r: 5.6, d: '멀리, 가장 넓게 터진다' },
   tesla:    { type: 'weapon', el: 'a', name: '번개 코일', hp: 70, m: 1.6, dmg: 11, cd: 0.5, range: 13, n: 6, d: '번개가 적 여섯을 옮겨 다닌다' },
   poison:   { type: 'weapon', el: 'a', name: '독 분사기', hp: 70, m: 1.4, dmg: 3, cd: 1.8, range: 14, r: 4.4, d: '4초간 남는 넓은 독구름을 던진다' },
@@ -124,13 +124,13 @@ export const matXp = (k, lv = 1, xp = 0) => { const d = PARTS[k]; return d.type 
 export const itemXp = (k) => Math.round(ITEMS[k].cost * RULES.matXp);
 // 경험치 v 를 넣은 뒤의 [레벨, 남은 경험치]
 export const addXp = (k, lv, xp, v) => { xp += v; while (lv < maxLvOf(k) && xp >= needXp(k, lv)) xp -= needXp(k, lv++); return [lv, lv >= maxLvOf(k) ? 0 : Math.floor(xp)]; };
-// 차지하는 칸: 무기 1~9레벨 1칸, 10레벨부터 2×2 칸. 선원실은 가로 3 × 앞뒤 2 칸(열쇠 칸은 뒷줄 가운데). 나머지는 1칸
-export const footStep = (k, lv) => (k === 'core' ? 2 : isGun(k) && lv >= RULES.wideLv ? 1 : 0);
-export const FOOT = [[[0, 0]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1]]];
+// 차지하는 칸: 무기 1~9레벨 1칸, 10레벨부터 2×2 칸. 선원실도 2×2 칸. 열쇠 칸은 왼쪽 뒤(x, z 가 가장 작은 칸). 나머지는 1칸
+export const footStep = (k, lv) => (k === 'core' || (isGun(k) && lv >= RULES.wideLv) ? 1 : 0);
+export const FOOT = [[[0, 0]], [[0, 0], [1, 0], [0, 1], [1, 1]]];
 export const footOf = (q) => FOOT[footStep(q.k, q.lv || 1)];
-export const midOf = (q) => { const f = footStep(q.k, q.lv || 1); return [q.x + (f === 1 ? 0.5 : 0), q.z + (f ? 0.5 : 0)]; };   // 차지한 칸의 가운데
+export const midOf = (q) => { const f = footStep(q.k, q.lv || 1); return [q.x + f * 0.5, q.z + f * 0.5]; };   // 차지한 칸의 가운데
 export const partMass = (k, lv) => PARTS[k].m * (!isGun(k) || lv < RULES.wideLv ? 1 : lv < 15 ? 1.5 : 2.2);
-// 특성. mx = 고른 특성을 순서대로 적은 글자열. 글자 하나가 한 단계이고, 무기 레벨이 하나 오를 때마다 한 글자를 더할 수 있다
+// 특성. mx = 특성을 순서대로 적은 글자열. 첫 글자는 타고난 특성(PARTS[k].el)이고, 무기 레벨이 하나 오를 때마다 고른 특성 한 글자를 더한다. 글자 하나가 한 단계
 export const EL = {
   p: { name: '공격력 특화', s: '공격력', c: '#ff5a3c', c2: '#ffb0a0', d: '무기 레벨에 비례해 피해가 더 오른다' },
   h: { name: '내구도 특화', s: '내구도', c: '#a8bccf', c2: '#eaf4ff', d: '무기 레벨에 비례해 체력이 더 오른다' },
@@ -143,19 +143,19 @@ export const EL = {
   d: { name: '무력화', s: '무력화', c: '#5a74ff', c2: '#ccd6ff', d: '맞은 적의 무기 하나를 확률로 3초간 멈춘다' },
 };
 export const EL_KEYS = Object.keys(EL);
-export const SLOT_AT = [2, 6, 11, 16];                                      // 이 무기 레벨에서 특성을 하나씩 더 고를 수 있다
+export const SLOT_AT = [1, 3, 8, 14];                                       // 이 무기 레벨에서 특성 자리가 하나씩 열린다. 첫 자리는 타고난 특성
 export const slotsOf = (lv) => SLOT_AT.filter((v) => lv >= v).length;
 export const trN = (mx, e) => { let n = 0; for (const c of mx || '') if (c === e) n++; return n; };
 export const trKeys = (mx) => [...new Set(mx || '')];
-export const ptsOf = (k, lv, mx) => (isGun(k) ? lv - 1 - (mx || '').length : 0);                                   // 아직 쓰지 않은 특성 점수
+export const ptsOf = (k, lv, mx) => (isGun(k) ? lv - Math.max(1, (mx || '').length) : 0);                              // 아직 쓰지 않은 특성 점수
 // 다음에 올릴 수 있는 특성들: 열린 특성 가운데 끝나지 않은 것, 빈 자리가 있으면 새 특성도
 export const canTrait = (k, lv, mx, e) => ptsOf(k, lv, mx) > 0 && Object.hasOwn(EL, e) && trN(mx, e) < RULES.traitMax && (mx.includes(e) || trKeys(mx).length < slotsOf(lv));
 // 글씨가 보이는 거리(칸): 상대 이름, 몬스터 이름, 꾸러미 단계, 전리품 이름, 시설 이름
 export const NEAR_TXT = { name: 24, mob: 12, bundle: 18, loot: 9, spot: 9 };
 // 믿을 수 없는 특성 글자열을 규칙에 맞는 만큼만 남긴다
-export const mixOf = (k, lv, mx = '') => { if (!isGun(k)) return ''; let o = ''; for (const e of String(mx)) if (canTrait(k, lv, o, e)) o += e; return o; };
-// 가장 많이 올린 특성. 같으면 먼저 고른 것
-export const subOf = (mx) => { let b = '', bn = 0; for (const e of trKeys(mx)) { const n = trN(mx, e); if (n > bn) { bn = n; b = e; } } return b; };
+export const mixOf = (k, lv, mx = '') => { if (!isGun(k)) return ''; const el = PARTS[k].el; let o = el, own = false; for (const e of String(mx)) { if (e === el && !own) own = true; else if (canTrait(k, lv, o, e)) o += e; } return o; };   // 타고난 특성은 늘 맨 앞에 있다
+// 직접 가장 많이 올린 특성(타고난 1단계는 빼고 센다). 같으면 먼저 고른 것. 아직 올리지 않았으면 빈 글자
+export const subOf = (mx) => { let b = '', bn = 0; for (const e of trKeys(mx)) { const n = trN(mx, e) - (e === mx[0] ? 1 : 0); if (n > bn) { bn = n; b = e; } } return b; };
 // ── 변형: 두 특성을 3단계씩 올리거나(두 글자), 한 특성을 끝까지 올리면(한 글자) 모습과 필살기가 바뀌고 피해가 25% 오른다
 // t 필살기 방식: rain 폭격, line 광선·화살, bolt 번개, field 둘레, wave 퍼지는 물결, pool 웅덩이, volley 난사. n 개수, r 반지름·길이, m 위력, g 간격(초), w 효과, tr 함께 거는 특성
 export const FORM_PAIR = 3, FORM_MUL = 1.25;

@@ -1,4 +1,4 @@
-// VERSION: v10.0.0 — 2026-12-31 — 무기 레벨 1~20과 변형 고르기
+// VERSION: v11.0.0 — 2026-12-31 — 특성 고르기 문구
 // 저장 값은 브라우저에만 남는다. 실제 처리는 엔진의 COMMANDS.test 가 하며, 온라인에서는 화면 품질만 보인다.
 import { BOXES, ITEMS, ITEM_KEYS, PARTS, PART_KEYS, RULES, lvColor, FORMS, formNeed, maxLvOf } from '../shared/data.js';
 import { log } from '../shared/log.js';
@@ -32,7 +32,7 @@ export class Settings {
 <h3>얻기</h3><p id="setsay" role="status">${this.say || '누르면 한 개씩 얻습니다. 자동 장착이 켜져 있으면 바로 달립니다.'}</p>
 <div class="seg">${Object.entries(KIND).map(([a, t]) => `<button data-kind="${a}" aria-pressed="${k === a}">${t}</button>`).join('')}</div>
 ${k === 'weapon' || k === 'util' ? `<div class="seg lv">${(k === 'util' ? [1, 2, 3, 4, 5] : GUN_LV).map((v) => `<button data-lv="${v}" aria-pressed="${lv === v}" style="--c:${lvColor(k === 'util' ? 'repair' : 'mg', v)}">${v}레벨</button>`).join('')}</div>` : ''}
-${k === 'weapon' && lv > 5 ? `<h4>특성과 변형</h4><div class="seg lv">${[['', '없음'], ...Object.keys(FORMS).filter((e) => lv > 6 || e.length < 2).map((e) => [e, FORMS[e].name])].map(([e, t]) => `<button data-mx="${e}" aria-pressed="${this.mx === e}" ${e ? `title="${formNeed(e)}"` : ''}>${t}</button>`).join('')}</div>` : ''}
+${k === 'weapon' && lv > 5 ? `<h4>특성과 변형</h4><div class="seg lv">${[['', '기본 특성만'], ...Object.keys(FORMS).filter((e) => lv > 6 || e.length < 2).map((e) => [e, FORMS[e].name])].map(([e, t]) => `<button data-mx="${e}" aria-pressed="${this.mx === e}" ${e ? `title="${formNeed(e)}"` : ''}>${t}</button>`).join('')}</div>` : ''}
 <div class="grid">${k === 'item' ? ITEM_KEYS.map((i) => cell(`item:${i}`, o.th[`i_${i}`], ITEMS[i].name, '#7fd0c0', o.me?.items[i] || '')).join('') + Object.keys(BOXES).map((i) => cell(`box:${i}`, o.th[i], BOXES[i].name, '#ffd860')).join('') : PART_KEYS.filter((i) => i !== 'core' && i !== 'gen' && kindOf(i) === k && lv <= maxLvOf(i)).map((i) => cell(`part:${i}`, o.th[i], PARTS[i].name, lvColor(i, lv), own(i))).join('')}</div>`;
     return h;
   }

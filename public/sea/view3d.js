@@ -1,4 +1,4 @@
-// VERSION: v9.1.0 — 2026-12-31 — 갑판 격자 표시 삭제(배치도로 대신)
+// VERSION: v11.0.0 — 2026-12-31 — 정비 중에는 안개를 밀어냄
 // 조작·카메라·효과·조립 규칙은 js/render.js 와 같다. 물결은 화면 효과일 뿐이며 이동·충돌·사거리에는 영향이 없다.
 import * as THREE from '../vendor/three.module.min.js';
 import { View as Base, QUALITY, Y0 } from '../js/render.js';
@@ -65,7 +65,7 @@ export class View extends Base {
     cA.set(DAY.hor).lerp(cB.set(DUSK.hor), n); this.skyU.a.value.copy(cA); this.s.background.copy(cA); this.s.fog.color.copy(cA); U.uHor.value.copy(cA); this.skyU.b.value.set(DAY.top).lerp(cB.set(DUSK.top), n); U.uTop.value.copy(this.skyU.b.value); U.uDay.value = this.skyU.d.value = day; U.uT.value = this.wt; this.cloudMat.color.setRGB(1 - n * 0.55, 1 - n * 0.6, 1 - n * 0.4);
     this.hemi.color.set('#f2fbff'); this.hemi.groundColor.set('#6f9db0'); this.hemi.intensity = 2 - night * 0.7; this.sun.intensity = 2.5 - night * 0.9;
     const fx = this.look.x - Math.sin(this.yaw) * 14, fz = this.look.z - Math.cos(this.yaw) * 14; this.sun.position.set(fx + 18, 34, fz - 14); this.sun.target.position.set(fx, 0, fz);
-    const Q = this.Q.fog; this.s.fog.near = hall ? 60 : Q[0]; this.s.fog.far = hall ? 190 : Q[1]; U.uFog.value.set(this.s.fog.near, this.s.fog.far); for (const q of this.far) q.visible = !hall && q.count > 0;
+    const Q = this.Q.fog; const deep = this.build ? 300 : 0;   /* 정비에서 사거리를 볼 때는 멀리 물러나므로 안개를 밀어낸다 */ this.s.fog.near = (hall ? 60 : Q[0]) + deep; this.s.fog.far = (hall ? 190 : Q[1]) + deep * 2; U.uFog.value.set(this.s.fog.near, this.s.fog.far); for (const q of this.far) q.visible = !hall && q.count > 0;
     this.ground.position.set(cx, hall ? -1.6 : 0, cz); this.sky.position.copy(this.cam.position); this.clouds.position.set(this.cam.position.x, 0, this.cam.position.z); this.clouds.rotation.y = this.wt * 0.002;
     // 가까운 배와 맵 요소를 물 셰이더에 넘긴다
     const A = U.uA.value, B = U.uB.value, V = U.uV.value, O = U.uO.value, near = (L) => L.filter((q) => q.d < 80).sort((a, b) => a.d - b.d), D = (p) => Math.hypot(p.x - cx, p.z - cz);

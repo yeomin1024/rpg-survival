@@ -1,16 +1,16 @@
-// VERSION: v10.0.0 — 2026-12-31 — 동력원 범위와 무기 개수 제한(inPower, gunCap), 전력이 끊긴 무기(unpowered)
+// VERSION: v11.0.0 — 2026-12-31 — 선원실 2×2칸
 // 부품 지도: Map<"x,y,z", { x, y, z, k, lv, mx, hp }>. 여러 칸짜리 부품은 열쇠 칸 하나에 적고 나머지 칸은 partAt 으로 찾는다.
 // 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
 // 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 부품은 그 위 한 층(y=1)에, 전방향 바퀴는 밑면(y=-1)에 놓는다.
 import { PARTS, RULES, SHIP_AT, shipStage, FOOT, footStep, footOf, midOf, isGun } from './data.js';
 
 export const key = (x, y, z) => `${x},${y},${z}`;
-// 그 칸을 차지한 부품. 여러 칸짜리(4등급부터의 무기, 선원실)의 나머지 칸도 찾는다
+// 그 칸을 차지한 부품. 여러 칸짜리(10레벨부터의 무기, 선원실)의 나머지 칸도 찾는다
 export function partAt(parts, x, y, z) {
   const q = parts.get(key(x, y, z)); if (q || y !== 1) return q;
   for (const [a, b] of NEAR) { const o = parts.get(key(x - a, 1, z - b)); if (!o) continue; const f = footStep(o.k, o.lv || 1); if (f && FOOT[f].some(([i, j]) => i === a && j === b)) return o; }
 }
-const NEAR = [[1, 0], [0, 1], [1, 1], [-1, 0], [-1, 1]];
+const NEAR = [[1, 0], [0, 1], [1, 1]];
 // 본체 칸이 늘어나는 순서: 5×5 에서 귀퉁이를 뺀 21칸에서 시작해 한 겹씩, 겹 안에서는 변의 가운데부터 좌우 짝으로 채운다
 export const CELLS = (() => { const L = []; for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) L.push([x, z]); const r = ([x, z]) => Math.max(2, Math.abs(x), Math.abs(z)), m = ([x, z]) => Math.abs(x) + Math.abs(z); return L.sort((a, b) => r(a) - r(b) || m(a) - m(b) || Math.abs(b[0]) - Math.abs(a[0]) || b[1] - a[1] || a[0] - b[0]); })();
 const index = (L) => new Map(L.map(([x, z], i) => [`${x},${z}`, i])), CI = index(CELLS);
@@ -51,7 +51,7 @@ export const boxOf = (parts) => { if (parts.ship) { const [x, a, b] = SBOX[bodyN
 export const bodyName = (n) => `${RULES.baseBody + n}칸`;
 export const inBody = (parts, x, y, z) => y === 0 && ((parts.ship ? SI : CI).get(`${x},${z}`) ?? 1e9) < bodyN(parts);
 export const coreOf = (parts) => { for (const q of parts.values()) if (q.k === 'core') return q; return null; };
-export const CORE_AT = [0, 1, -1];                                       // 선원실의 처음 자리(가로 3칸 × 앞뒤 2칸의 뒷줄 가운데)
+export const CORE_AT = [0, 1, -1];                                       // 선원실(2×2칸)의 처음 자리. 가운데 칸을 포함한다
 // 기본으로 갖추는 선원실 양옆의 벽 4칸과 전방향 바퀴 4개
 export const baseOf = () => [...[-2, 2].flatMap((x) => [-1, 0].map((z) => ['frame', x, 1, z])), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => ['hover', x, -1, z]))];
 export const GEN_AT = [[0, 1, 1], [0, 1, -2]];                           // 처음 동력원 두 개의 자리: 선원실 앞과 뒤
