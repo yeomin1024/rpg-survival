@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- VERSION: v8.4.0 — 2026-12-30 — 전체 화면 버튼, 홈 화면 앱 -->
+<!-- VERSION: v9.0.0 — 2026-12-31 — 화면 간소화: 해도·정비 버튼·시계 삭제, 왼쪽 스킬·아이템, 오른쪽 고정 패드 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -45,21 +45,19 @@
 
 <div id="hud" hidden>
   <div id="xp"><i></i><span></span></div>
-  <div id="status"><b id="who"></b><div class="bar hp"><i></i><span></span></div><div class="bar wr"><i></i><span></span></div><div class="bar sh"><i></i><span></span></div><div id="pow"></div><div id="load"></div></div>
+  <div id="stat"></div>
   <ul id="score"></ul>
-  <div id="clock"><b></b><span></span></div>
-  <canvas id="mini" width="220" height="220" aria-label="미니맵"></canvas>
-  <button id="menu" title="메뉴 (Esc)">메뉴</button>
+  <button id="menu" title="메뉴 (Esc)">메뉴<sup hidden></sup></button>
+  <button id="qwarp" title="안전구역 (T)"><i></i><b>안전구역</b></button>
   <ul id="feed" aria-live="polite"></ul>
   <div id="banner"></div>
-  <div id="items"></div>
   <div id="hits" hidden></div>
   <button id="gate" hidden></button>
+  <div id="items" hidden></div>
   <div id="quick">
-    <button id="qbuild" title="기지 정비 (B)"><b>정비</b><kbd>B</kbd><sup hidden></sup></button>
-    <button id="qwarp" title="안전구역 (T)"><i></i><b>안전구역</b><kbd>T</kbd></button>
-    <button id="qult" title="필살기 (R)"><i></i><b>필살기</b><kbd>R</kbd></button>
-    <button id="qboost" title="돌진 (Space)"><i></i><b>돌진</b><kbd>Space</kbd></button>
+    <button id="qboost" title="돌진 (Space)"><i></i><img alt=""><b>돌진</b><kbd>Space</kbd></button>
+    <button id="qult" title="필살기 (R)"><i></i><img alt=""><b>필살기</b><kbd>R</kbd></button>
+    <button id="qitem" title="아이템 (1~6)" aria-expanded="false"><img alt=""><b>아이템</b><kbd>1~6</kbd><sup hidden></sup></button>
   </div>
   <div id="stick" class="idle"><i></i></div>
 </div>
@@ -67,7 +65,7 @@
 <div id="build" hidden>
   <aside id="bstat"></aside>
   <div id="btools"></div>
-  <div id="btray"><p id="binfo"></p><div id="bparts"></div></div>
+  <div id="btray"><p id="binfo"></p><div id="bfuse" hidden></div><div id="bparts"></div></div>
 </div>
 <div id="loot" aria-live="polite"></div>
 <div id="shop" hidden></div>

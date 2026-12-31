@@ -1,9 +1,9 @@
-// VERSION: v8.5.0 — 2026-12-30 — 효과를 js/fx.js 로 새로 만듦, 사거리 원, 전리품 강조, 레벨별 배 크기
+// VERSION: v9.0.0 — 2026-12-31 — 등급·조합별 무기 모습과 크기, 여러 칸 무기, 색칠한 사거리, 해도 삭제
 import * as THREE from '../vendor/three.module.min.js';
 import { hasSlot, topMat, mesh, merge, bake, simple, geo, partMat, hotMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, AVATAR, bodyGeo } from './models.js';
 import { Fx, F } from './fx.js';
-import { ARMS } from './arms.js';
-import { OBJS, BUNDLE, TIERS, bundleRec, bundleCap, sizeAt, LV_COLORS, BOXES, ITEMS, ITEM_KEYS, SAFE, LOUNGE, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, fmtTime, wd } from '../shared/data.js';
+import { ARMS, armScale, kitTier } from './arms.js';
+import { EL, FOOT, subOf, partName, footOf, footStep, midOf, OBJS, BUNDLE, TIERS, bundleRec, bundleCap, sizeAt, LV_COLORS, BOXES, ITEMS, ITEM_KEYS, SAFE, LOUNGE, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, fmtTime, wd } from '../shared/data.js';
 import { key, whyNot, cellsOf } from '../shared/build.js';
 import { log } from '../shared/log.js';
 import { tx } from './text.js';
@@ -121,20 +121,21 @@ export class View {
   waveGLSL() { return '0.0'; }
   sway() { return null; }
   wake(c, x, z, vx, vz, f, dt) { if (f > 2 && Math.random() < dt * (4 + f * 2)) { const w = Math.random() * 6.28, r = 1 + (c.hl || 1); this.p(x + Math.sin(w) * r, 0.2, z + Math.cos(w) * r, Math.sin(w) * 4 - vx * 0.2, 0.8, Math.cos(w) * 4 - vz * 0.2, 0.5, 0.32, '#cbb488', { g: 1 }); } }
-  spot(c, k, x, y, z) { return [x, y, z]; }                              // 부품이 보이는 자리(바다판: 부력통은 뱃전, 충각은 뱃머리)
+  spot(c, k, x, y, z) { return [x, y, z]; }                              // 부품이 보이는 자리(바다판: 부력통은 뱃전)
   trim() {}                                                             // 기지를 새로 만든 뒤 덧붙이는 장식(바다판: 돛)
   bob() { return 0; }                                                   // 맵 요소가 물결에 뜨는 높이
   setCar(id, L, body = 0, lv = 1) {
     let c = this.cars.get(id); if (!c) { c = { g: new THREE.Group(), vis: new THREE.Group(), tilt: 0, roll: 0, f: 0, spin: 0 }; c.g.add(c.vis); this.s.add(c.g); this.cars.set(id, c); }
-    c.vis.clear(); c.tops = new Map(); c.spins = []; c.balls = []; c.bq ??= new THREE.Quaternion(); c.map = new Map(); c.map.body = body; c.map.ship = this.ship; c.lv = lv; c.sz = this.ship ? sizeAt(lv - 1) : 1; c.by = []; c.low = ''; const color = PLAYER_COLORS[id]; let top = 1;
+    c.vis.clear(); c.aura = []; c.tops = new Map(); c.spins = []; c.balls = []; c.bq ??= new THREE.Quaternion(); c.map = new Map(); c.map.body = body; c.map.ship = this.ship; c.lv = lv; c.sz = this.ship ? sizeAt(lv - 1) : 1; c.by = []; c.low = ''; const color = PLAYER_COLORS[id]; let top = 1;
     const add = (g, x, y, z, M = partMat) => { const m = new THREE.Mesh(g, M); m.mat0 = M; m.position.set(x, y + Y0, z); m.castShadow = m.receiveShadow = true; c.vis.add(m); return m; };
     const cl = cellsOf(c.map); c.stat?.geometry.dispose(); const fix = [[this.hull(cl, color, lv), 0, Y0, 0]]; c.base = []; c.hots = []; c.hl = Math.max(...cl.map((q) => Math.abs(q[1]))); this.fit?.(c, cl, color, lv); if (c.lod) { c.g.remove(c.lod); c.lod.geometry.dispose(); c.lod = null; }
-    for (const [px, py, pz, ki, lv, evo] of L) {
-      const k = PART_KEYS[ki], M = PART_MODEL[k], [x, y, z] = this.spot(c, k, px, py, pz); const from = c.vis.children.length; top = Math.max(top, py); c.map.set(key(px, py, pz), { x: px, y: py, z: pz, k, lv, evo, at: [x, y, z] });
-      const b0 = hasSlot(k, 'base') ? [geo(k, 'base', lv, evo), x, y + Y0, z] : null; c.base.push(b0); if (b0) fix.push(b0);
+    for (const [px, py, pz, ki, lv, evo, mx = ''] of L) {
+      const k = PART_KEYS[ki], M = PART_MODEL[k], [sx, y, sz] = this.spot(c, k, px, py, pz), mid = midOf({ k, lv, x: px, z: pz }), x = sx + mid[0] - px, z = sz + mid[1] - pz, S = armScale(k, lv), up = (S - 1) * 0.5; const from = c.vis.children.length; top = Math.max(top, py + (ARMS[k] ? S - 1 : 0)); c.map.set(key(px, py, pz), { x: px, y: py, z: pz, k, lv, evo, mx, at: [x, y, z] });
+      const b0 = hasSlot(k, 'base') ? [geo(k, 'base', lv, evo, mx), x, y + Y0, z] : null; c.base.push(b0); if (b0) fix.push(b0);
       if (M.ball) { const m = add(geo(k, 'ball'), x, y - 0.02, z); m.quaternion.copy(c.bq); c.balls.push(m); }
-      if (hasSlot(k, 'top')) { const m = add(geo(k, 'top'), x, y, z, topMat(k)); m.at0 = [x, y + Y0, z]; m.scale.setScalar(1 + (lv - 1) * 0.07); m.rotation.order = 'YXZ'; c.tops.set(key(px, py, pz), { m, a: 0, k }); }
-      if (hasSlot(k, 'spin')) { const m = add(geo(k, 'spin'), x, y, z, topMat(k)); m.scale.setScalar(1 + (lv - 1) * 0.07); c.spins.push([m, k === 'saw' ? 22 : 2]); }
+      if (hasSlot(k, 'top')) { const m = add(geo(k, 'top', lv, 0, mx), x, y + up, z, topMat(k)); m.at0 = [x, y + up + Y0, z]; m.scale.setScalar(S); m.rotation.order = 'YXZ'; c.tops.set(key(px, py, pz), { m, a: 0, k }); }
+      if (hasSlot(k, 'spin')) { const m = add(geo(k, 'spin'), x, y + (ARMS[k] ? up : 0), z, topMat(k)); m.scale.setScalar(S); c.spins.push([m, 2]); }
+      if (ARMS[k] && kitTier(lv) > 2) c.aura.push([x, y + Y0, z, EL[subOf(mx) || PARTS[k].el].c, 3 + (lv - 7) * 3]);
       c.by.push(c.vis.children.slice(from));
     }
     c.top = top; fix.push([((this.flagG ??= {})[color] ??= mesh(this.flag(color))), -0.42, top + 0.4 + Y0, -0.42]);
@@ -159,8 +160,8 @@ export class View {
   // 포구가 지금 화면에서 있는 자리와 겨눈 방향 [자리, 방향, 배율]
   muzzle(e) {
     const c = this.cars.get(e.who), T = c?.tops?.get(e.i), dx = e.tx - e.x, dz = e.tz - e.z, L = Math.hypot(dx, dz) || 1, d = [dx / L, dz / L]; if (T) { T.to = Math.atan2(dx, dz); T.kick = 1; }
-    const q = !T && c?.map.get(e.i), tip = ARMS[T?.k || q?.k]?.tip || [0, 0.2, 0.6], sz = c?.sz || 1, s = (T?.m.scale.x || 1) * sz, o = T ? V(0, 0, 0).applyMatrix4(T.m.matrixWorld) : q ? V(q.at[0], q.at[1] + Y0, q.at[2]).applyMatrix4(c.vis.matrixWorld) : V(e.x, (e.y ?? 0.4) + 1.1, e.z);
-    return [[o.x + d[0] * tip[2] * s, o.y + tip[1] * s, o.z + d[1] * tip[2] * s], d, sz];
+    const q = !T && c?.map.get(e.i), tip = ARMS[T?.k || q?.k]?.tip || [0, 0.2, 0.6], sz = c?.sz || 1, s = (T?.m.scale.x || (q ? armScale(q.k, q.lv) : 1)) * sz, o = T ? V(0, 0, 0).applyMatrix4(T.m.matrixWorld) : q ? V(q.at[0], q.at[1] + Y0 + (armScale(q.k, q.lv) - 1) * 0.5, q.at[2]).applyMatrix4(c.vis.matrixWorld) : V(e.x, (e.y ?? 0.4) + 1.1, e.z);
+    return [[o.x + d[0] * tip[2] * s, o.y + tip[1] * s, o.z + d[1] * tip[2] * s], d, sz * (1 + ((e.l || 1) - 1) * 0.07)];
   }
   // 돌진: 고물에서 뿜는 물보라(육지는 불꽃)와 옆을 스치는 바람 줄기
   jet(c, x, z, vx, vz, dt) {
@@ -171,15 +172,15 @@ export class View {
       if (Math.random() < 0.45) { const w = (Math.random() < 0.5 ? 1 : -1) * W * (1.1 + Math.random() * 0.8); f.add({ x: x + ux * L * Math.random() - uz * w, y: y + 0.6 + Math.random() * 3 * c.sz, z: z + uz * L * Math.random() + ux * w, vx: ux * 0.5, vy: 0, vz: uz * 0.5, s: [0.12, 0.05], len: 3.4 * c.sz, c: ['#ffffff'], life: 0.24, a: 0.6, add: 1, f: F.beam }); }
     }
   }
-  // 배마다 가장 멀리 닿는 무기의 사거리를 점선 하나로 보여 준다
+  // 배마다 가장 멀리 닿는 무기의 사거리를 진한 실선과 연한 색칠로 보여 준다
   reach(B, S, zone, now) {
-    const L = []; if (!zone && !this.build) for (const b of B.P) { const c = this.cars.get(b[0]); if (!b[4] || b[7] || !b[15] || !c?.g.visible) continue; const p = c.g.position, d = Math.hypot(p.x - this.look.x, p.z - this.look.z), me = b[0] === S.cam; if (d < 75) L.push([p.x, p.z, b[15], me ? '#ffffff' : PLAYER_COLORS[b[0]], me ? 0.7 : 0.6 * Math.min(1, (75 - d) / 20), me ? -1 : d]); }
+    const L = []; if (!zone && !this.build) for (const b of B.P) { const c = this.cars.get(b[0]); if (!b[4] || b[7] || !b[15] || !c?.g.visible) continue; const p = c.g.position, d = Math.hypot(p.x - this.look.x, p.z - this.look.z), me = b[0] === S.cam; if (d < 75) L.push([p.x, p.z, b[15], PLAYER_COLORS[b[0]], 0.95 * Math.min(1, (75 - d) / 20), me ? -1 : d]); }
     this.fx.setReach(L.sort((a, b) => a[5] - b[5]), now / 1000);
   }
   // 가까운 전리품의 이름
   dropNames(S, txt) {
     const L = []; for (const d of S.D) { const t = PICKUPS[d[1]]; if (t === 'coin') continue; const r = Math.hypot(d[2] - this.look.x, d[3] - this.look.z); if (r < 30) L.push([r, t, d]); } L.sort((a, b) => a[0] - b[0]);
-    for (const [, t, d] of L.slice(0, this.touch ? 5 : 8)) { const p = this.at(d[2], 2.7, d[3]); if (!p) continue; const n = t === 'part' ? `${PARTS[PART_KEYS[d[4]]]?.name || '부품'}${d[6] > 1 ? ` ${d[6]}등급` : ''}` : t === 'item' ? ITEMS[ITEM_KEYS[d[4]]]?.name || '아이템' : BOXES[t]?.name || { heal: '수리 상자', magnet: '자석', bomb: '폭탄' }[t] || '아이템'; txt(tx(n), p[0], p[1], 13, dropColor(t, d), 3); }
+    for (const [, t, d] of L.slice(0, this.touch ? 5 : 8)) { const p = this.at(d[2], 2.7, d[3]); if (!p) continue; const n = t === 'part' ? partName(PART_KEYS[d[4]], d[6] || 1, d[7] || '') : t === 'item' ? ITEMS[ITEM_KEYS[d[4]]]?.name || '아이템' : BOXES[t]?.name || { heal: '수리 상자', magnet: '자석', bomb: '폭탄' }[t] || '아이템'; txt(tx(n), p[0], p[1], 13, dropColor(t, d), 3); }
   }
   events(L, sfx) {
     const me = this.camId, f = this.fx, W = (x, z) => this.floatAt(x, z) + this.gy;
@@ -189,24 +190,20 @@ export class View {
         case 'hit': if (this.nums.length < 70) this.nums.push({ x: e.x + Math.random() - 0.5, y: e.h + 0.6, z: e.z, v: e.v, t: 0.7, c: e.c ? '#ffd23a' : '#fff', s: e.c ? 21 : 14, dim: e.by !== me }); if (Math.random() < 0.45) { f.glow(e.x, 1, e.z, e.c ? 2.4 : 1.4, e.c ? '#ffd23a' : '#fff0c8', 0.1, 0.8); f.sparks(e.x, 1, e.z, e.c ? 5 : 2, 6, '#ffe0a0', { life: 0.25, len: 0.5 }); } if (e.by === me) sfx('hit'); break;
         case 'hurt': f.sparks(e.x, e.y + 1, e.z, 4, 6, '#ffb060', { life: 0.35, len: 0.6 }); f.smoke(e.x, e.y + 1, e.z, 1, 0.8, ['#c8a888', '#6a5a54'], { life: 0.5 }); if (e.who === me) { this.nums.push({ x: e.x, y: e.y + 2, z: e.z, v: e.v, t: 0.8, c: '#ff6a5a', s: 16 }); this.shake = Math.max(this.shake, 0.12); sfx('hurt'); } break;
         case 'shot': {
-          const [P, d, sz] = this.muzzle(e), k = e.k, D = Math.max(1, Math.hypot(e.tx - P[0], e.tz - P[2])), Y = W(e.tx, e.tz) + 0.6, to = [e.tx, Y, e.tz], hot = e.v ? '#ff8ae8' : null, a = Math.atan2(d[0], d[1]);
+          const [P, d, sz] = this.muzzle(e), k = e.k, D = Math.max(1, Math.hypot(e.tx - P[0], e.tz - P[2])), Y = W(e.tx, e.tz) + 0.6, to = [e.tx, Y, e.tz], hot = e.v ? '#ff8ae8' : e.m && e.l > 2 ? EL[e.m].c : null, a = Math.atan2(d[0], d[1]);
           if (k === 'mg') { f.shot(P, to, D / 78, { c: hot || '#ffe08a', tr: 'tracer', s: 0.85 * sz, end: (q) => { if (Math.random() < 0.5) f.sparks(q.x, q.y, q.z, 2, 4, '#ffd890', { life: 0.2, len: 0.35 }); } }); f.glow(...P, 1.3 * sz, hot || '#ffc060', 0.05); if (Math.random() < 0.5) f.add({ x: P[0], y: P[1], z: P[2], s: [0.9 * sz, 1.2 * sz], c: ['#fff0c0'], life: 0.05, add: 1, f: F.star }); if (Math.random() < 0.2) f.smoke(...P, 1, 0.6, ['#d8d4cc', '#a8a4a0'], { life: 0.45, a: 0.3 }); if (own) sfx('stab'); }
           else if (k === 'ballista') { f.shot(P, to, D / 55, { kind: 'spear', tr: 'spear', c: hot || '#c8fff0', s: 1.05 * sz }); f.glow(...P, 1.6 * sz, hot || '#c8fff0', 0.09, 0.7); f.smoke(...P, 2, 0.7 * sz, ['#f0ece4', '#c8c4bc'], { life: 0.4, a: 0.35, vx: d[0] * 3, vz: d[1] * 3 }); if (own) sfx('fire'); }
           else if (k === 'cannon' || k === 'mortar') { const m = k === 'mortar'; f.muzzle(P, d, (m ? 1.35 : 1.1) * sz, hot || '#ffb040'); f.shot(P, to, e.t, { kind: 'ball', tr: 'shell', arc: 1, c: hot || '#ff9a40', s: (m ? 0.95 : 0.7) * (e.v ? 1.3 : 1) * sz }); if (own) { this.shake = Math.max(this.shake, m ? 0.16 : 0.09); sfx('boom'); } }
           else if (k === 'missile') { f.muzzle(P, [-d[0], -d[1]], 0.5 * sz, '#ffb060', { clean: 1 }); f.shot([P[0] + (Math.random() - 0.5) * 0.7 * sz, P[1], P[2] + (Math.random() - 0.5) * 0.7 * sz], to, e.t, { kind: 'rocket', tr: 'rocket', arc: 1, c: hot || '#ffa040', s: 0.8 * sz }); if (own) sfx('dash'); }
-          else if (k === 'shotgun') { f.muzzle(P, d, 1.35 * sz, hot || '#ffb850'); for (let i = 0; i < 9; i++) { const b = a + (i / 8 - 0.5) * 0.95, r = e.r * (0.75 + Math.random() * 0.25); f.shot(P, [P[0] + Math.sin(b) * r, Y, P[2] + Math.cos(b) * r], r / 52, { tr: 'tracer', c: hot || '#ffd070', s: 0.6 * sz, end: (q) => f.sparks(q.x, q.y, q.z, 1, 3, '#ffd890', { life: 0.2, len: 0.3 }) }); } if (own) { this.shake = Math.max(this.shake, 0.1); sfx('slam'); } }
           else if (k === 'laser') { const c = hot || (f.sea ? '#ffd860' : '#ff4a70'); f.beam(P, to, 0.13 * sz, c, 0.13); f.glow(...P, 1.7 * sz, c, 0.12); f.glow(...to, 1.5, c, 0.12); if (Math.random() < 0.4) f.sparks(...to, 2, 5, c, { life: 0.25, len: 0.4 }); }
           else if (k === 'rail') { const c = hot || '#5fd0ff'; f.beam(P, to, 0.34 * sz, c, 0.42); f.beam(P, to, 0.12 * sz, '#ffffff', 0.55, null); f.glow(...P, 4.4 * sz, c, 0.22); f.glow(...to, 3, c, 0.3); f.add({ x: P[0], y: P[1], z: P[2], s: [2.6 * sz, 3.6 * sz], c: ['#ffffff', c], life: 0.12, add: 1, f: F.star }); f.sparks(...P, 9, 9, c, { life: 0.4 }); const n = Math.min(14, D / 2) | 0; for (let i = 1; i < n; i++) { const u = i / n, w = i * 1.9; f.add({ x: P[0] + d[0] * D * u + d[1] * Math.cos(w) * 0.4, y: P[1] + (Y - P[1]) * u + Math.sin(w) * 0.4, z: P[2] + d[1] * D * u - d[0] * Math.cos(w) * 0.4, vx: d[1] * Math.cos(w) * 1.4, vy: Math.sin(w) * 1.4, vz: -d[0] * Math.cos(w) * 1.4, s: [0.55, 0.1], c: ['#ffffff', c], life: 0.5, add: 1, f: F.glow }); } if (own) { this.shake = Math.max(this.shake, 0.22); sfx('meteor'); } }
           else if (k === 'poison' || k === 'gravity') { const p = k === 'poison', c = p ? '#9af040' : '#a060ff'; f.glow(...P, 2 * sz, c, 0.14); f.smoke(...P, 2, 0.8 * sz, [c, p ? '#4a8a20' : '#4a2a8a'], { life: 0.4, a: 0.5, vx: d[0] * 3, vz: d[1] * 3 }); f.shot(P, to, e.t, { tr: 'orb', arc: 1, c, s: (p ? 0.8 : 1.15) * sz, dim: p }); if (own) sfx('dash'); }
           else if (k === 'drone') { f.shot(P, [e.tx, Y + 0.3, e.tz], Math.max(0.12, e.t), f.sea ? { kind: 'gull', tr: 'gull', c: '#ffffff', s: 0.95 * sz } : { kind: 'ball', tr: 'tracer', c: '#8ae0ff', s: 0.4 * sz }); if (own && Math.random() < 0.4) sfx('stab'); }
-          else if (k === 'lance') { const c = hot || '#dff6ff'; f.beam(P, to, 0.1 * sz, c, 0.16); f.add({ x: P[0] + d[0] * D * 0.5, y: P[1], z: P[2] + d[1] * D * 0.5, vx: d[0] * 14, vy: 0, vz: d[1] * 14, s: [1.1 * sz, 0.4], len: D * 0.9, c: ['#ffffff', c], life: 0.16, add: 1, f: F.streak }); f.sparks(...to, 5, 7, c, { life: 0.3 }); if (own) sfx('slash'); }
-          else if (k === 'blade') { f.slash(P[0] - d[0] * 1.6 * sz, P[1], P[2] - d[1] * 1.6 * sz, a, e.r + 1.4 * sz, 1.35, e.v ? '#ff4a60' : '#7fc8ff', 0.28, { in: 0.62 }); f.sparks(e.tx, Y + 0.4, e.tz, 5, 7, e.v ? '#ff7a80' : '#dff4ff', { life: 0.3 }); if (own) sfx('slash'); }
-          else if (k === 'fist') { const [x, y, z] = to; f.glow(x, y + 0.5, z, 4, '#ffd060', 0.14); f.add({ x, y: y + 0.5, z, s: [2, 4.2], c: ['#ffffff', '#ffd060'], life: 0.16, add: 1, f: F.star }); f.flat(x, z, [0.8, 5.5], '#fff0c0', 0.3); f.sparks(x, y + 0.5, z, 9, 11, '#ffe080'); f.splash(x, z, 0.8); if (own) { this.shake = Math.max(this.shake, 0.18); sfx('slam'); } }
-          else if (k === 'drill') { f.sparks(e.tx, Y + 0.4, e.tz, 4, 8, '#ffc050', { life: 0.35, len: 0.6 }); f.glow(e.tx, Y + 0.4, e.tz, 1.3, '#ffb040', 0.07); if (own && Math.random() < 0.3) sfx('slash'); }
-          else if (k === 'flame') { const c = e.v ? ['#ffffff', '#ff90e8', '#b040ff', '#3a1a4a'] : ['#fff6c0', '#ffb030', '#f0501a', '#48201a']; f.glow(...P, 1.8 * sz, c[1], 0.1, 0.8); for (let i = f.k(4, P[0], P[2]); i > 0; i--) { const b = a + (Math.random() - 0.5) * 0.7, u = e.r * (2.1 + Math.random() * 0.7); f.add({ x: P[0], y: P[1] - 0.05, z: P[2], vx: Math.sin(b) * u, vy: (Math.random() - 0.35) * 2.2, vz: Math.cos(b) * u, drag: 1.7, g: -2, s: [0.45 * sz, (1.9 + Math.random() * 1.1) * sz], c, life: 0.5 + Math.random() * 0.15, a: 0.95, add: 0.85, er: 0.8, vr: (Math.random() - 0.5) * 8 }); } if (Math.random() < 0.3) f.smoke(P[0] + d[0] * e.r * 0.8, P[1] + 0.6, P[2] + d[1] * e.r * 0.8, 1, 1.3, ['#6a5a54', '#3a3436'], { life: 0.8, a: 0.35 }); }
         } break;
-        case 'bolt': { const [P] = this.muzzle({ ...e, tx: e.pts[0], tz: e.pts[1] }); let a = P; f.glow(...P, 2.6, '#7fd8ff', 0.16); for (let i = 0; i < e.pts.length; i += 2) { const b = [e.pts[i], W(e.pts[i], e.pts[i + 1]) + 0.7, e.pts[i + 1]]; f.bolt(a, b); a = b; } if (own) sfx('frost'); } break;
+        case 'bolt': { const [P] = this.muzzle({ ...e, tx: e.pts[0], tz: e.pts[1] }); let a = P; const bc = e.m && e.l > 2 ? EL[e.m].c : '#7ad0ff'; f.glow(...P, 2.6, bc, 0.16); for (let i = 0; i < e.pts.length; i += 2) { const b = [e.pts[i], W(e.pts[i], e.pts[i + 1]) + 0.7, e.pts[i + 1]]; f.bolt(a, b, bc); a = b; } if (own) sfx('frost'); } break;
         case 'boom': f.boom(e.x, W(e.x, e.z), e.z, e.r); { const q = Math.hypot(e.x - this.look.x, e.z - this.look.z); if (q < 14) this.shake = Math.max(this.shake, Math.min(0.3, e.r * 0.05) * (1 - q / 14)); } break;
+        case 'pop': { const y = W(e.x, e.z) + 0.6; f.flat(e.x, e.z, [e.r * 0.6, e.r * 2.1], EL.a.c, 0.26, F.ring, 0.9); f.glow(e.x, y, e.z, e.r * 1.8, EL.a.c, 0.14, 0.8); f.sparks(e.x, y, e.z, 4, 6, EL.a.c2, { life: 0.3, len: 0.5 }); } break;
+        case 'fire': { const y = W(e.x, e.z); for (let i = f.k(16, e.x, e.z); i > 0; i--) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * e.r; f.add({ x: e.x + Math.cos(a) * r, y: y + 0.2, z: e.z + Math.sin(a) * r, vx: 0, vy: 1.6 + Math.random() * 1.8, vz: 0, s: [1.3, 0.5], c: ['#fff0b0', '#ffa030', '#e04818', '#4a2018'], life: 0.7 + Math.random() * 0.7, wait: Math.random() * 0.9, a: 0.9, add: 0.8, er: 0.7, vr: 2 }); } f.flat(e.x, e.z, [e.r * 2, e.r * 2.3], '#ff8a30', 1.4, F.glow, 0.6); } break;
         case 'star': { const y = W(e.x, e.z); f.beam([e.x + 3, y + 15, e.z], [e.x, y, e.z], 0.4, '#b08aff', 0.3); f.glow(e.x, y + 0.6, e.z, e.r * 2.2, '#b08aff', 0.2); f.flat(e.x, e.z, [1, e.r * 2.4], '#c8a8ff', 0.45); f.sparks(e.x, y + 0.4, e.z, 6, 8, '#d8c0ff'); f.splash(e.x, e.z, 0.7); } break;
         case 'quake': f.flat(e.x, e.z, [1, e.r * 2.5], '#ffe8b8', 0.4, F.ring, 1); f.flat(e.x, e.z, [e.r, e.r * 2.2], '#ffb860', 0.25, F.glow, 0.7); f.splash(e.x, e.z, Math.min(2.6, e.r * 0.5)); f.sparks(e.x, W(e.x, e.z) + 0.3, e.z, 9, 10, '#ffd890'); { const q = Math.hypot(e.x - this.look.x, e.z - this.look.z); if (q < 14) this.shake = Math.max(this.shake, 0.22 * (1 - q / 14)); } sfx('slam'); break;
         case 'warp': f.flat(e.x, e.z, [2, 13], '#8fe8ff', 0.8); f.add({ x: e.x, y: 5, z: e.z, dx: 0, dy: 1, dz: 0, fix: 1, len: 11, s: [6, 1.5], c: ['#dffaff', '#7fdcff'], life: 0.8, add: 1, f: F.pillar }); if (own) sfx('open'); break;
@@ -262,7 +259,8 @@ export class View {
       } else if (c.wt) { c.wt = c.wr = 0; c.vis.scale.setScalar(1); }
       { const v = Math.hypot(fw, sd); if (v > 0.2 && !lod) { Q1.setFromAxisAngle(AX.set(fw / v, 0, -sd / v), (v * dt) / 0.46); c.bq.premultiply(Q1); for (const w of c.balls) w.quaternion.copy(c.bq); } }   // 공 바퀴는 가는 방향으로 구른다
       for (const [m, v] of c.spins) m.rotation.y += v * dt;
-      for (const T of c.tops.values()) { if (T.to !== undefined) { T.a += wrap(T.to - an - T.a) * Math.min(1, dt * 16); T.m.rotation.y = T.a; } const w = PARTS[T.k].mel; T.kick = Math.max(0, (T.kick || 0) - dt * (w ? 4 : 6)); T.m.scale.z = T.m.scale.x * (1 + T.kick * (T.k === 'lance' ? 1.1 : T.k === 'fist' ? 1.6 : T.k === 'drill' ? 0.2 : w && T.k !== 'shotgun' && T.k !== 'flame' ? 0.3 : -0.06)); if (!w || T.k === 'shotgun') { const r = -T.kick * T.kick * (T.k === 'mg' ? 0.08 : 0.34), [q, v, u] = T.m.at0; T.m.position.set(q + Math.sin(T.a) * r, v, u + Math.cos(T.a) * r); }   /* 반동: 포신이 뒤로 밀렸다 돌아온다 */ if (T.k === 'blade') T.m.rotation.y = T.a + (T.kick - 0.5) * 2.6 * (T.kick > 0 ? 1 : 0); else if (T.k === 'mace') T.m.rotation.x = -T.kick * 1.2; }
+      for (const T of c.tops.values()) { if (T.to !== undefined) { T.a += wrap(T.to - an - T.a) * Math.min(1, dt * 16); T.m.rotation.y = T.a; } T.kick = Math.max(0, (T.kick || 0) - dt * 6); T.m.scale.z = T.m.scale.x * (1 - T.kick * 0.06); const r = -T.kick * T.kick * (T.k === 'mg' ? 0.08 : 0.34) * T.m.scale.x, [q, v, u] = T.m.at0; T.m.position.set(q + Math.sin(T.a) * r, v, u + Math.cos(T.a) * r); }   // 반동: 포신이 뒤로 밀렸다 돌아온다
+      if (!lod && c.aura?.length) for (const [ax, ay, az, col, n] of c.aura) if (Math.random() < dt * n) { const s = Math.sin(an) * c.sz, k = Math.cos(an) * c.sz, w = Math.random() * 6.28, r = 0.9 * c.sz; this.fx.add({ x: x + k * ax + s * az + Math.cos(w) * r, y: this.floatAt(x, z) + ay * c.sz, z: z - s * ax + k * az + Math.sin(w) * r, vx: 0, vy: 1.3 + Math.random(), vz: 0, s: [0.32, 0.06], c: ['#ffffff', col], life: 0.8, add: 1, f: F.glow }); }   // 7등급부터 빛 알갱이가 피어오른다
       if (!lod) this.wake(c, x, z, vx, vz, f, dt);
       if (b[8] & 1 && !far) this.jet(c, x, z, vx, vz, dt);
       if (b[8] & 2) this.p(x + (Math.random() - 0.5) * 5, 0.3, z + (Math.random() - 0.5) * 5, 0, 7, 0, 0.6, 0.3, '#ffe070', { g: 0 });
@@ -349,29 +347,26 @@ export class View {
     const id = (q) => T && q[0] === (T[0] ? 'car' : 'mob') && q[1] === T[1], h = this.mouse && this.pick(...this.mouse);
     if (h && !id(h)) box(h, '#fff6e0', 2); const t = this.pickL.find(id); if (t) box(t, '#ff4a3a', 4, '집중 공격');
   }
-  get mm() { return ['#7c9a42', '#8a6a3a', '#8a3ac0']; }   // 미니맵 색: 바탕, 중간몹, 보스
-  // 미니맵: 맵이 이어져 있으므로 늘 내가 가운데에 온다
-  minimap(cv, S) {
-    const x = cv.getContext('2d'), W = cv.width, me = S.P[S.cam], c = me[7] ? [0, 0] : [me[1], me[2]], q = (v) => W / 2 - (near0(v) / SPAN) * W, dot = (a, b, r, k) => { const X = q(a - c[0]), Y = q(b - c[1]); x.fillStyle = '#2a1426'; x.fillRect(X - r - 2, Y - r - 2, r * 2 + 4, r * 2 + 4); x.fillStyle = k; x.fillRect(X - r, Y - r, r * 2, r * 2); };
-    const mm = this.mm; x.fillStyle = mm[0]; x.fillRect(0, 0, W, W); for (const [, t, a, b] of this.K) if (BUNDLE[OBJS[t]]) { const o = OBJS[t] === 'boss', r = o ? 3 : 2; x.fillStyle = o ? mm[2] : mm[1]; x.fillRect(q(a - c[0]) - r, q(b - c[1]) - r, r * 2, r * 2); }
-    for (const d of S.D) { const t = PICKUPS[d[1]]; if (t !== 'coin') dot(d[2], d[3], 3, dropColor(t, d)); } if (S.king) dot(S.king[0], S.king[1], 8, '#c050ff'); for (const p of S.P) if (p[4] && !p[7]) dot(p[1], p[2], p[0] === S.cam ? 8 : 5, PLAYER_COLORS[p[0]]);
-  }
 
   // ── 조립: 화면의 점에서 맞은 부품과 붙일 칸을 찾는다
   rayCell(px, py) {
     const c = this.cars.get(this.camId); if (!c) return null; const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((px / this.W) * 2 - 1, 1 - (py / this.H) * 2), this.cam); c.g.updateMatrixWorld(); const R = ray.ray.clone().applyMatrix4(c.g.matrixWorld.clone().invert());
     let best = null, bd = 1e9; const box = new THREE.Box3(), h = V(0, 0, 0);
-    const cells = [...c.map.values()]; for (const [i, j] of cellsOf(c.map)) cells.push({ x: i, y: 0, z: j, k: 'body' });
-    for (const q of cells) { const [qx, qy, qz] = q.at || [q.x, q.y, q.z]; box.setFromCenterAndSize(V(qx, qy + Y0, qz), V(1, 1, 1)); if (R.intersectBox(box, h)) { const d = h.distanceTo(R.origin); if (d < bd) { bd = d; const l = [h.x - qx, h.y - qy - Y0, h.z - qz], i = l.map(Math.abs).indexOf(Math.max(...l.map(Math.abs))), n = [0, 0, 0]; n[i] = Math.sign(l[i]); best = { on: q, to: [q.x + n[0], q.y + n[1], q.z + n[2]] }; } } }
+    const cells = []; for (const q of c.map.values()) for (const [i, j] of footOf(q)) cells.push(q.lv > 3 ? { ...q, x: q.x + i, z: q.z + j, at: [q.x + i, q.y, q.z + j], o: q } : q); for (const [i, j] of cellsOf(c.map)) cells.push({ x: i, y: 0, z: j, k: 'body' });
+    for (const q of cells) { const [qx, qy, qz] = q.at || [q.x, q.y, q.z]; box.setFromCenterAndSize(V(qx, qy + Y0, qz), V(1, 1, 1)); if (R.intersectBox(box, h)) { const d = h.distanceTo(R.origin); if (d < bd) { bd = d; const l = [h.x - qx, h.y - qy - Y0, h.z - qz], i = l.map(Math.abs).indexOf(Math.max(...l.map(Math.abs))), n = [0, 0, 0]; n[i] = Math.sign(l[i]); best = { on: q.o || q, to: [q.x + n[0], q.y + n[1], q.z + n[2]] }; } } }
     return best;
   }
   // 붙일 칸: 바퀴는 누른 칸 바로 아래 본체 밑면, 나머지는 누른 면
-  target(h, k) { return PARTS[k].type === 'lift' ? [h.on.x, -1, h.on.z] : h.to; }
+  target(h, k, lv = 1) {
+    if (PARTS[k].type === 'lift') return [h.on.x, -1, h.on.z]; const f = FOOT[footStep(k, lv)]; if (f.length < 2) return h.to;
+    const m = this.cars.get(this.camId).map; for (const [i, j] of f) { const p = [h.to[0] - i, h.to[1], h.to[2] - j]; if (!whyNot(m, k, ...p, lv)) return p; } return h.to;   // 큰 무기: 누른 칸이 들어가는 자리 가운데 놓을 수 있는 곳
+  }
   ghostUpdate() {
     const B = this.build, c = this.cars.get(this.camId); this.ghost.visible = false; if (!B || !c || !B.at) return; const h = B.at; let p, col2;
     if (B.tool === 'remove') { if (h.on.k === 'body') return; p = [h.on.x, h.on.y, h.on.z]; col2 = '#ff5040'; }
-    else if (B.sel) { const f = h.on.k === B.sel.k && h.on.lv === B.sel.lv && ['weapon', 'util'].includes(PARTS[B.sel.k].type) && B.sel.lv < RULES.maxLv; p = f ? [h.on.x, h.on.y, h.on.z] : this.target(h, B.sel.k); col2 = f ? '#60c0ff' : whyNot(c.map, B.sel.k, ...p) ? '#ff5040' : '#60ff90'; } else return;
-    p = this.spot(c, B.tool === 'remove' ? h.on.k : B.sel.k, ...p); const v = V(p[0], p[1] + Y0, p[2]).applyMatrix4(c.g.matrixWorld); this.ghost.position.copy(v); this.ghost.scale.setScalar(c.g.scale.x); this.ghost.rotation.y = c.g.rotation.y; this.ghost.material.color.set(col2); this.ghost.visible = true;
+    else if (B.tool === 'fuse') { if (!['weapon', 'util'].includes(PARTS[h.on.k]?.type)) return; p = [h.on.x, h.on.y, h.on.z]; col2 = '#60c0ff'; } else if (B.sel && B.tool === 'place') { p = this.target(h, B.sel.k, B.sel.lv); col2 = whyNot(c.map, B.sel.k, ...p, B.sel.lv) ? '#ff5040' : '#60ff90'; } else return;
+    const big = B.tool === 'place' ? { k: B.sel.k, lv: B.sel.lv, x: p[0], z: p[2] } : h.on, st = big.k === 'body' ? 0 : footStep(big.k, big.lv || 1); const mid = midOf(big), off = [mid[0] - big.x, mid[1] - big.z];
+    p = this.spot(c, B.tool === 'place' ? B.sel.k : h.on.k, ...p); const v = V(p[0] + off[0], p[1] + Y0, p[2] + off[1]).applyMatrix4(c.g.matrixWorld); this.ghost.position.copy(v); this.ghost.scale.set(st > 1 ? 2 : 1, 1, st ? 2 : 1).multiplyScalar(c.g.scale.x); this.ghost.rotation.y = c.g.rotation.y; this.ghost.material.color.set(col2); this.ghost.visible = true;
   }
   drawBuild(x, bar) { const c = this.cars.get(this.camId), H = this.build.hp; if (!c || !H) return; let i = 0; for (const q of c.map.values()) { const v = H[i++]; if (v === undefined || v > 97) continue; const p = V(q.at[0], q.at[1] + Y0 + 0.2, q.at[2]).applyMatrix4(c.g.matrixWorld), s = this.at(p.x, p.y, p.z); if (s) bar(s[0], s[1], 30, v / 100, v < 35 ? '#ff5a48' : '#ffc040'); } }
 }

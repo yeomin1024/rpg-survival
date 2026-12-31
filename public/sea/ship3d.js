@@ -1,4 +1,4 @@
-// VERSION: v8.5.0 — 2026-12-30 — 레벨마다 조금씩 커지는 선체. 외곽선은 충돌 규칙(build.js hullLines)과 같은 선
+// VERSION: v9.0.0 — 2026-12-31 — 충각 자리 삭제
 // 좌표는 부품 칸과 같다(칸 가운데가 정수, 갑판 윗면 y = 0.5, 앞이 +z). 화면 전용이며 규칙에는 영향이 없다.
 import * as THREE from '../vendor/three.module.min.js';
 import { hullLines, stageMix, shape } from '../shared/build.js';
@@ -106,9 +106,8 @@ export function ship(cells, color, lv) {
   const o = { ...L, geo: g.geo(), rig: r.geo() }; cache.set(h, o); if (cache.size > 70) { const [k, q] = cache.entries().next().value; cache.delete(k); q.geo.dispose(); } return o;
 }
 
-// 갑판 밑 부력통은 뱃전에 매달고, 충각은 뱃머리 곡면에 붙인다. 규칙의 칸과 보이는 자리를 잇는다
+// 갑판 밑 부력통은 뱃전에 매단다. 규칙의 칸과 보이는 자리를 잇는다
 export function spot(L, type, x, y, z) {
   if (type === 'lift') { const s = x ? Math.sign(x) : (z & 1 ? 1 : -1), n = x ? Math.abs(x) - 1 : 3, w = L.at(z); return [s * (Math.max(w, Math.abs(x) * 0.6) * (1 - n * 0.09) + 0.2), L.wl + 0.12 - n * 0.5, z]; }
-  if (type === 'ram') { let q = L.zb - (L.zb - L.z1) * 0.3; while (q > z - 0.4 && L.at(q) < Math.abs(x) * 0.95 + 0.12) q -= 0.1; return [x, L.wl + 0.28, q + 0.25]; }
   return [x, y, z];
 }

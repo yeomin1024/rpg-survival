@@ -1,6 +1,6 @@
-// VERSION: v8.5.0 — 2026-12-30 — 사거리 상한, 레벨별 배 크기, 꾸러미 단계와 전투력 제한, 가벼움 보너스, 돌진 게이지, 상점 대기 시간
+// VERSION: v9.0.0 — 2026-12-31 — 근거리 무기 삭제, 무기 속성 4종과 조합 강화(확률·칸 수), 부품별 고유 스킬
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 블록 1칸, 시간 단위는 초.
-export const VERSION = 'v8.5.0';
+export const VERSION = 'v9.0.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -9,7 +9,8 @@ export const RULES = {
   kingAt: 720, kingEvery: 480,          // 폐허의 왕 첫 등장 시각과, 쓰러진 뒤 더 강해져 돌아오기까지의 시간
   botBack: 10,                          // 파괴된 AI가 처음부터 다시 시작하기까지의 시간(초)
   lowHp: 0.35,                          // 체력이 이 비율 아래인 블록은 빨갛게 깜박인다
-  maxLv: 5, lvDmg: 1.9, lvHp: 1.5,      // 같은 부품 2개 합성 = 등급 +1
+  maxLv: 5, lvDmg: 1.9, lvHp: 1.5,      // 유틸 최고 등급과 등급마다의 전투력·체력 배율. 무기는 아래 ENH·GROW 를 쓴다
+  gunLv: 10, gunHp: 1.3,                // 무기 최고 등급, 등급마다의 체력 배율
   maxY: 7, maxParts: 150, maxBody: 121,   // 본체 최대 칸 수(11×11)
   gapCut: 0.06, gapMin: 0.35,           // 레벨이 낮은 상대에게 주는 피해: 1레벨 차이마다 -6%, 최소 35%
   focusR: 100,                          // 클릭해 지정한 대상이 이보다 멀어지면 지정이 풀린다
@@ -70,28 +71,18 @@ export const PARTS = {
   boom:     { type: 'block', name: '폭발벽', hp: 110, m: 1.6, cost: 34, d: '부서질 때 크게 터져 주위 적을 날린다' },
   hover:    { type: 'lift', name: '전방향 바퀴', hp: 130, m: 1, load: 9, cost: 14, d: '본체 밑면에 단다. 무게 9를 버티고 부서지지 않는다' },
   grav:     { type: 'lift', name: '대형 전방향 바퀴', hp: 320, m: 2, load: 21, cost: 55, d: '본체 밑면에 단다. 무게 21을 버티고 부서지지 않는다' },
-  mg:       { type: 'weapon', name: '기관총', hp: 70, m: 1.2, dmg: 3.88, cd: 0.13, range: 17, evo: 'crew', evoName: '개틀링', d: '가까운 적을 빠르게 쏜다' },
-  cannon:   { type: 'weapon', name: '대포', hp: 100, m: 3, dmg: 18.1, cd: 0.8, range: 20, r: 3.2, evo: 'radar', evoName: '거포', d: '터지는 포탄' },
-  ballista: { type: 'weapon', name: '노포', hp: 80, m: 1.8, dmg: 13.75, cd: 0.55, range: 22, evo: 'crew', evoName: '공성 노포', d: '일직선을 꿰뚫는다' },
-  flame:    { type: 'weapon', name: '화염방사기', mel: 1, hp: 230, m: 1.5, dmg: 5.85, cd: 0.11, range: 7.5, evo: 'engine', evoName: '지옥불', d: '가까운 무리를 태운다' },
-  tesla:    { type: 'weapon', name: '번개 코일', hp: 70, m: 1.6, dmg: 9.56, cd: 0.45, range: 13, n: 4, evo: 'battery', evoName: '뇌신', d: '적 사이를 옮겨 다닌다' },
-  missile:  { type: 'weapon', name: '유도탄', hp: 70, m: 1.8, dmg: 10, cd: 1, range: 26, n: 3, r: 2.2, evo: 'radar', evoName: '유성 탄막', d: '여러 발이 흩어져 터진다' },
-  saw:      { type: 'weapon', name: '톱날', mel: 1, hp: 380, m: 1.8, dmg: 15.7, cd: 0.16, range: 2.4, evo: 'engine', evoName: '분쇄기', d: '닿은 적을 갈아 버린다. 옆면에 달자' },
-  frost:    { type: 'weapon', name: '냉기 방출기', mel: 1, hp: 230, m: 1.5, dmg: 10.1, cd: 0.9, range: 8, evo: 'battery', evoName: '절대영도', d: '주위를 얼려 느리게 한다' },
-  shotgun:  { type: 'weapon', name: '산탄포', mel: 1, hp: 240, m: 2, dmg: 18, cd: 0.6, range: 9.5, evo: 'crew', evoName: '폭풍 산탄포', d: '앞쪽 부채꼴의 무리를 밀쳐 낸다' },
-  laser:    { type: 'weapon', name: '레이저', hp: 60, m: 1.5, dmg: 2.23, cd: 0.12, range: 14, evo: 'lens', evoName: '태양 광선', d: '일직선의 적을 계속 태운다' },
-  mortar:   { type: 'weapon', name: '박격포', hp: 100, m: 3.4, dmg: 25.7, cd: 1.5, range: 28, r: 4.4, evo: 'radar', evoName: '대구경 박격포', d: '느리지만 멀리, 넓게 터진다' },
-  rail:     { type: 'weapon', name: '레일건', hp: 80, m: 2.8, dmg: 50, cd: 2, range: 30, evo: 'battery', evoName: '전자기 가속포', d: '한 줄을 통째로 꿰뚫는 강한 한 발' },
-  poison:   { type: 'weapon', name: '독 분사기', hp: 70, m: 1.4, dmg: 2.92, cd: 1.8, range: 14, r: 3.4, evo: 'vamp', evoName: '역병 구름', d: '4초간 남는 독구름을 던진다' },
-  gravity:  { type: 'weapon', name: '중력포', hp: 80, m: 2.2, dmg: 11.6, cd: 1.9, range: 17, r: 6, evo: 'shield', evoName: '블랙홀', d: '적을 한곳으로 끌어모은다' },
-  orbit:    { type: 'weapon', name: '회전 칼날', mel: 1, hp: 300, m: 1.8, dmg: 11.5, cd: 0.25, range: 4.2, evo: 'engine', evoName: '칼날 폭풍', d: '둘레를 도는 칼날로 가까운 적을 벤다' },
-  drone:    { type: 'weapon', name: '드론 격납고', hp: 70, m: 1.7, dmg: 6.13, cd: 0.7, range: 21, n: 3, evo: 'repair', evoName: '드론 편대', d: '드론 여러 대가 흩어져 공격한다' },
-  drill:    { type: 'weapon', name: '드릴', mel: 1, hp: 420, m: 2.2, dmg: 16.9, cd: 0.13, range: 2.6, evo: 'engine', evoName: '천공기', d: '맞닿은 적 하나를 가장 빠르게 뚫는다' },
-  blade:    { type: 'weapon', name: '대검', mel: 1, hp: 360, m: 2, dmg: 32.9, cd: 0.55, range: 5.6, evo: 'vamp', evoName: '흡혈 대검', d: '앞쪽을 반원으로 넓게 벤다' },
-  lance:    { type: 'weapon', name: '장창', mel: 1, hp: 340, m: 1.8, dmg: 37.6, cd: 0.5, range: 7, evo: 'crew', evoName: '용기병의 창', d: '한 줄의 적을 꿰뚫어 찌른다' },
-  mace:     { type: 'weapon', name: '철퇴', mel: 1, hp: 440, m: 3, dmg: 53.8, cd: 0.85, range: 4.6, r: 3.2, evo: 'plate', evoName: '지진추', d: '내리쳐 둘레의 적까지 띄운다' },
-  fist:     { type: 'weapon', name: '강철 주먹', mel: 1, hp: 400, m: 2.2, dmg: 49.6, cd: 0.65, range: 4.4, evo: 'battery', evoName: '뇌격권', d: '적 하나를 세게 날려 버린다. 상대 기지도 밀려난다' },
-  ram:      { type: 'weapon', name: '충각', mel: 1, hp: 520, m: 2.2, dmg: 0, cd: 0, range: 0, d: '앞면 전용. 들이받는 피해 +60%. 기지 무게 80부터 효과가 난다' },
+  // 무기는 속성(el) 하나에 특화된다. p 공격력, s 공격속도, b 탄막, a 범위
+  cannon:   { type: 'weapon', el: 'p', name: '대포', hp: 100, m: 3, dmg: 48, cd: 1.6, range: 20, r: 1.5, evo: 'radar', evoName: '거포', d: '묵직한 한 발로 하나를 부순다' },
+  ballista: { type: 'weapon', el: 'p', name: '노포', hp: 80, m: 1.8, dmg: 26, cd: 0.95, range: 22, evo: 'crew', evoName: '공성 노포', d: '굵은 화살이 여럿을 꿰뚫는다. 뒤로 갈수록 약해진다' },
+  rail:     { type: 'weapon', el: 'p', name: '레일건', hp: 80, m: 2.8, dmg: 80, cd: 2.8, range: 30, evo: 'battery', evoName: '전자기 가속포', d: '가장 느리고 가장 센 한 발' },
+  mg:       { type: 'weapon', el: 's', name: '기관총', hp: 70, m: 1.2, dmg: 3.5, cd: 0.1, range: 17, evo: 'crew', evoName: '개틀링', d: '약한 탄을 쉬지 않고 쏟아붓는다' },
+  laser:    { type: 'weapon', el: 's', name: '레이저', hp: 60, m: 1.5, dmg: 2.1, cd: 0.1, range: 15, evo: 'lens', evoName: '태양 광선', d: '끊기지 않는 광선으로 한 줄을 태운다' },
+  missile:  { type: 'weapon', el: 'b', name: '유도탄', hp: 70, m: 1.8, dmg: 6.2, cd: 1, range: 26, n: 6, r: 1.6, evo: 'radar', evoName: '유성 탄막', d: '작은 탄 여섯 발이 흩어져 터진다' },
+  drone:    { type: 'weapon', el: 'b', name: '드론 격납고', hp: 70, m: 1.7, dmg: 4.2, cd: 0.7, range: 21, n: 5, evo: 'repair', evoName: '드론 편대', d: '드론 다섯 대가 저마다 다른 적을 쫀다' },
+  mortar:   { type: 'weapon', el: 'a', name: '박격포', hp: 100, m: 3.4, dmg: 22, cd: 1.6, range: 28, r: 5.6, evo: 'radar', evoName: '대구경 박격포', d: '멀리, 가장 넓게 터진다' },
+  tesla:    { type: 'weapon', el: 'a', name: '번개 코일', hp: 70, m: 1.6, dmg: 11, cd: 0.5, range: 13, n: 6, evo: 'battery', evoName: '뇌신', d: '번개가 적 여섯을 옮겨 다닌다' },
+  poison:   { type: 'weapon', el: 'a', name: '독 분사기', hp: 70, m: 1.4, dmg: 3, cd: 1.8, range: 14, r: 4.4, evo: 'vamp', evoName: '역병 구름', d: '4초간 남는 넓은 독구름을 던진다' },
+  gravity:  { type: 'weapon', el: 'a', name: '중력포', hp: 80, m: 2.2, dmg: 15, cd: 1.9, range: 17, r: 7.5, evo: 'shield', evoName: '블랙홀', d: '넓은 범위의 적을 한곳으로 끌어모은다' },
   engine:   { type: 'util', name: '엔진', hp: 90, m: 1.8, v: 11, d: '버티는 무게 +11, 가속이 빨라진다' },
   crew:     { type: 'util', name: '병사석', hp: 80, m: 0.8, v: 0.25, d: '병사가 옆 칸 무기의 발사 속도를 25% 올린다' },
   radar:    { type: 'util', name: '조준기', hp: 60, m: 0.6, v: 0.05, d: '치명타 확률 +5%' },
@@ -112,7 +103,51 @@ export const WEAPONS = PART_KEYS.filter((k) => PARTS[k].type === 'weapon');
 export const UTILS = PART_KEYS.filter((k) => PARTS[k].type === 'util');
 export const isFrame = (k) => PARTS[k].type === 'block' || k === 'core';
 export const lvMul = (lv) => RULES.lvDmg ** (lv - 1);
-export const partHp = (k, lv) => PARTS[k].hp * RULES.lvHp ** (lv - 1);
+export const isGun = (k) => PARTS[k].type === 'weapon';
+export const partHp = (k, lv) => PARTS[k].hp * (isGun(k) ? RULES.gunHp : RULES.lvHp) ** (lv - 1);
+
+// ── 강화: 무기 + 무기(속성 무관), 유틸 + 같은 유틸. 재료는 늘 사라지고, 실패해도 등급은 떨어지지 않는다
+export const ENH = [1, 0.9, 0.8, 0.65, 0.5, 0.4, 0.3, 0.22, 0.15];          // 지금 등급(1~9)에서 다음 등급으로 오를 확률
+export const enhRate = (lv, mat = 1) => Math.min(1, ENH[lv - 1] + (mat - 1) * 0.06);   // 재료 등급이 하나 높을 때마다 +6%p
+export const GROW = [1, 2.1, 3.3, 4.7, 6.3, 8.2, 10.5, 13.2, 16.5, 20.5];    // 무기 등급별 피해 배율
+export const gunMul = (lv) => GROW[lv - 1];
+export const maxLvOf = (k) => (PARTS[k].type === 'weapon' ? RULES.gunLv : PARTS[k].type === 'util' ? RULES.maxLv : 1);
+// 무기가 차지하는 칸: 1~3등급 1칸, 4~6등급 앞뒤 2칸, 7등급부터 2×2 칸. 무게도 함께 는다
+export const footStep = (k, lv) => (!isGun(k) || lv < 4 ? 0 : lv < 7 ? 1 : 2);
+export const FOOT = [[[0, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [0, 1], [1, 1]]], MASS = [1, 1.5, 2.2];
+export const footOf = (q) => FOOT[footStep(q.k, q.lv || 1)];
+export const midOf = (q) => { const f = footStep(q.k, q.lv || 1); return [q.x + (f > 1 ? 0.5 : 0), q.z + (f ? 0.5 : 0)]; };   // 차지한 칸의 가운데
+export const partMass = (k, lv) => PARTS[k].m * MASS[footStep(k, lv)];
+// 속성. mx = 강화에 쓴 재료의 속성을 순서대로 적은 글자열(길이 = 등급 - 1). 글자마다 그 속성이 조금씩 오른다
+export const EL_KEYS = ['p', 's', 'b', 'a'];
+export const EL = {
+  p: { name: '공격력', c: '#ff5a3c', c2: '#ffb0a0', d: '피해 +10%' }, s: { name: '공격속도', c: '#ffc21a', c2: '#fff0a8', d: '발사 속도 +10%' },
+  b: { name: '탄막', c: '#b46bff', c2: '#e6ccff', d: '약한 탄 추가' }, a: { name: '범위', c: '#22c9a4', c2: '#b0ffe8', d: '범위 +8%, 터지는 탄' },
+};
+export const PURE = 1.3;                                                   // 무기와 같은 속성으로 강화하면 그 효과 1.3배
+export const COMBO = { pp: '파멸', ps: '맹격', pb: '철우', ap: '붕괴', ss: '질풍', bs: '폭우', as: '섬광', bb: '만개', ab: '유성', aa: '천지' };
+export const mixOf = (k, lv, mx = '') => (isGun(k) ? (EL_KEYS.includes(mx[0]) ? String(mx).replace(/[^psba]/g, '') : '').padEnd(lv - 1, PARTS[k].el).slice(0, lv - 1) : '');
+export const mixN = (q, e) => { let n = 0; for (const c of q.mx || '') if (c === e) n++; return n * (PARTS[q.k].el === e ? PURE : 1); };
+// 외형과 이름을 정하는 두 번째 속성: 가장 많이 넣은 것, 같으면 나중에 넣은 것
+export const subOf = (mx) => { let b = '', bn = 0; for (const e of EL_KEYS) { let n = 0; for (let i = 0; i < mx.length; i++) if (mx[i] === e) n += 1 + i * 0.001; if (n > bn) { bn = n; b = e; } } return b; };
+export const comboOf = (k, mx) => { const e = subOf(mx || ''); return e ? COMBO[[PARTS[k].el, e].sort().join('')] : ''; };
+export const partName = (k, lv = 1, mx = '') => { const c = isGun(k) ? comboOf(k, mx) : ''; return `${c ? `${c}의 ` : ''}${PARTS[k].name}${lv > 1 ? ` ${lv}등급` : ''}`; };
+export const invKey = (k, lv, mx) => (mx ? `${k}:${lv}:${mx}` : `${k}:${lv}`);
+
+// ── 고유 스킬. 필살기는 단 무기 가운데 하나, 돌진은 단 유틸 가운데 하나를 골라 쓴다(고르지 않으면 가장 등급이 높은 것)
+export const ULTS = {
+  cannon: { name: '일제 포격', d: '가까운 적들에게 큰 포탄을 잇달아 퍼붓는다' }, ballista: { name: '천 개의 화살', d: '여덟 방향으로 꿰뚫는 화살을 쏜다' }, rail: { name: '용의 숨결', d: '보는 방향으로 굵은 빛줄기를 뿜는다' },
+  mg: { name: '강철 폭풍', d: '사방으로 돌며 탄을 흩뿌린다' }, laser: { name: '태양 광륜', d: '광선 네 줄기가 둘레를 돈다' },
+  missile: { name: '유도탄 군단', d: '유도탄이 쉬지 않고 흩어져 터진다' }, drone: { name: '드론 습격', d: '드론 떼가 가까운 적을 덮친다' },
+  mortar: { name: '별의 폭우', d: '하늘에서 넓은 폭격이 쏟아진다' }, tesla: { name: '뇌신 강림', d: '둘레의 적 모두에게 번개가 친다' }, poison: { name: '역병 안개', d: '오래 남는 독안개로 둘레를 덮는다' }, gravity: { name: '블랙홀', d: '둘레의 적을 끌어모아 짓누른다' },
+};
+export const DASHES = {
+  base: { name: '돌진', d: '움직이는 방향으로 빠르게 나아간다' },
+  engine: { name: '화염 항적', d: '지나간 자리에 불길을 남긴다' }, crew: { name: '일제 사격', d: '돌진하는 동안 발사 속도 +40%' }, radar: { name: '약점 포착', d: '돌진하는 동안 치명타 확률 +30%p' }, battery: { name: '번개 질주', d: '돌진하며 가까운 적에게 번개를 친다' },
+  repair: { name: '응급 수리', d: '돌진하는 동안 모든 부품이 초당 3% 낫는다' }, shield: { name: '방벽 돌진', d: '돌진하는 동안 받는 피해 -50%' }, lens: { name: '집속 돌진', d: '돌진하는 동안 무기 피해 +25%' }, plate: { name: '철벽 돌진', d: '돌진하며 둘레의 몬스터를 밀쳐 낸다' },
+  vamp: { name: '흡수 질주', d: '돌진하며 가까운 적의 힘을 빼앗아 수리한다' }, layer: { name: '지뢰 항적', d: '돌진하며 뒤에 지뢰를 떨어뜨린다' }, mint: { name: '황금 질주', d: '돌진하는 동안 줍는 돈이 1.5배' }, heart: { name: '심장 박동', d: '돌진하는 동안 코어가 초당 5% 낫는다' },
+  magnet: { name: '자석 질주', d: '돌진하는 동안 줍는 거리 +18' }, booster: { name: '제트 돌진', d: '돌진 속도가 35% 더 빠르다' },
+};
 
 // 레벨이 오를 때 LEVEL_UPS 순서대로 저절로 적용되는 강화. max = 최대 횟수
 export const RELICS = {
@@ -129,9 +164,9 @@ const LEVEL_UPS = ['dmg', 'hull', 'rate', 'armor', 'dmg', 'proj', 'mend', 'rate'
 export const upgradeAt = (n, have) => { for (let i = 0; ; i++) { const k = LEVEL_UPS[(n - 1 + i) % LEVEL_UPS.length]; if ((have[k] || 0) < (RELICS[k].max || 99)) return k; } };
 
 export const CLASSES = {
-  warrior: { name: '전사', color: '#c8402f', start: ['saw', 'ram'], mod: { hull: 0.45, ram: 0.5, dmg: 0.15, range: -0.1 }, pro: ['부품 체력 +45%', '무기 피해 +15%', '충돌 피해 +50%'], con: '사거리 -10%', kit: '톱날과 충각', ult: '폭풍 회전' },
-  mage:    { name: '마법사', color: '#6a4bc4', start: ['tesla'], mod: { area: 0.25, dmg: 0.12, hull: -0.1 }, pro: ['폭발·범위 +25%', '무기 피해 +12%'], con: '부품 체력 -10%', kit: '번개 코일', ult: '별의 폭우' },
-  archer:  { name: '궁수', color: '#2f8f58', start: ['ballista'], mod: { range: 0.1, crit: 0.1, dmg: 0.15, area: -0.12 }, pro: ['사거리 +10%', '무기 피해 +15%', '치명타 확률 +10%'], con: '폭발·범위 -12%', kit: '노포', ult: '천 개의 화살' },
+  warrior: { name: '전사', color: '#c8402f', start: ['cannon', 'iron', 'iron'], mod: { hull: 0.45, ram: 0.5, dmg: 0.15, range: -0.1 }, pro: ['부품 체력 +45%', '무기 피해 +15%', '충돌 피해 +50%'], con: '사거리 -10%', kit: '대포와 철 블록 2개' },
+  mage:    { name: '마법사', color: '#6a4bc4', start: ['tesla'], mod: { area: 0.25, dmg: 0.12, hull: -0.1 }, pro: ['폭발·범위 +25%', '무기 피해 +12%'], con: '부품 체력 -10%', kit: '번개 코일' },
+  archer:  { name: '궁수', color: '#2f8f58', start: ['ballista'], mod: { range: 0.1, crit: 0.1, dmg: 0.15, area: -0.12 }, pro: ['사거리 +10%', '무기 피해 +15%', '치명타 확률 +10%'], con: '폭발·범위 -12%', kit: '노포' },
 };
 export const CLASS_KEYS = Object.keys(CLASSES);
 
@@ -164,7 +199,7 @@ export const BOXES = {
   box: { name: '기지 강화 상자', cost: 130, d: '블록·바퀴, 무기, 유틸 중 하나' }, ibox: { name: '1회용 상자', cost: 90, d: '1회용 아이템 하나' },
   hbox: { name: '고급 기지 강화 상자', cost: 380, hi: 1, d: '블록·바퀴, 무기, 유틸을 하나씩, 더 높은 등급으로' }, hibox: { name: '고급 1회용 상자', cost: 230, hi: 1, d: '서로 다른 1회용 아이템 3개' },
 };
-export const partCost = (k, lv = 1) => PARTS[k].cost || (PARTS[k].type === 'weapon' ? 110 : 85) * 2 ** (lv - 1);
+export const partCost = (k, lv = 1) => PARTS[k].cost || (isGun(k) ? Math.round(110 * gunMul(lv)) : 85 * 2 ** (lv - 1));
 export const OBJS = ['mid', 'boss', 'mine', 'lava', 'tower', 'safe', 'turret'];
 // 꾸러미 단계: min = 몬스터 세기(생존 분 기준), rec = 권장 전투력, w = 나오는 비율. 다음 단계 권장의 1.5배를 넘는 유저는 풀 수 없다. 마지막 단계는 제한이 없다
 export const TIERS = [{ min: 0, rec: 50, w: 0.3 }, { min: 2.5, rec: 200, w: 0.25 }, { min: 5, rec: 600, w: 0.2 }, { min: 8, rec: 1800, w: 0.15 }, { min: 12, rec: 5000, w: 0.1 }];
@@ -177,7 +212,7 @@ export const PLAYER_COLORS = ['#e8483c', '#3a86e8', '#f0a828', '#a058d8', '#3ec4
 export const BOT_NAMES = ['칼리온', '세이라', '드레이크', '루시안', '브리엔', '카이론', '미라벨', '오르단', '페넬라', '타르곤', '아르벤', '실비아', '고르단', '에이라', '발더', '이졸데', '라그나', '셀렌', '토르빈', '노아'];
 // 이어진 맵에서 두 좌표의 차이를 가까운 쪽으로 잰다. 안전구역(멀리 떨어진 별도 공간)과의 차이는 그대로 둔다
 const H = RULES.half, H2 = H * 2; export const wd = (v) => (v > H ? (v < H * 3 ? v - H2 : v) : v < -H ? (v > -H * 3 ? v + H2 : v) : v);
-export const LV_COLORS = ['#d8cbb0', '#7fd070', '#5fb0ff', '#c980ff', '#ffb830'];
+export const LV_COLORS = ['#d8cbb0', '#7fd070', '#5fb0ff', '#c980ff', '#ffb830', '#ff7a3c', '#ff4a6a', '#ff5ad0', '#6ff0ff', '#fff4a0'];
 
 export const fmtTime = (t) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`;
 export const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };

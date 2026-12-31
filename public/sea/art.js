@@ -1,6 +1,6 @@
-// VERSION: v8.0.0 — 2026-12-29 — 바다 2D판 그림(신규)
+// VERSION: v9.0.0 — 2026-12-31 — 근거리 무기 그림 삭제, 속성·조합 고리
 // 부품·바다 생물·보물섬을 모두 캔버스 도형으로 그린다. 길이 단위는 '칸'이며 부르는 쪽에서 크기를 맞춘다.
-import { PARTS, PART_KEYS, ITEM_KEYS, BOXES, LV_COLORS } from '../shared/data.js';
+import { EL, subOf, PARTS, PART_KEYS, ITEM_KEYS, BOXES, LV_COLORS } from '../shared/data.js';
 
 const TAU = Math.PI * 2, INK = '#10283c';
 export const disc = (g, x, y, r, fill, stroke = INK, lw = 0.07) => { g.beginPath(); g.arc(x, y, r, 0, TAU); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); } };
@@ -17,25 +17,14 @@ const GUN = {
   mg: (g) => { disc(g, 0, 0, 0.3, '#59636e'); box(g, -0.1, 0.36, 0.1, 0.46, '#2c333b'); box(g, 0.1, 0.36, 0.1, 0.46, '#2c333b'); },
   cannon: (g) => { box(g, 0, -0.05, 0.56, 0.42, '#7a5030'); poly(g, [-0.2, -0.2, 0.2, -0.2, 0.15, 0.6, -0.15, 0.6], '#333b44'); disc(g, 0, 0.6, 0.15, '#20262c'); },
   ballista: (g) => { line(g, [-0.42, 0.1, 0, 0.34, 0.42, 0.1], '#6b4424', 0.11); line(g, [0, -0.34, 0, 0.55], '#d8d0c0', 0.09); poly(g, [-0.11, 0.45, 0, 0.68, 0.11, 0.45], '#c8d4e0'); disc(g, 0, -0.1, 0.17, '#8a5a30'); },
-  flame: (g) => { disc(g, 0, -0.1, 0.3, '#a83a28'); poly(g, [-0.1, 0.1, 0.1, 0.1, 0.22, 0.56, -0.22, 0.56], '#3a3032'); disc(g, 0, 0.56, 0.11, '#ffb030', null); },
   tesla: (g) => { disc(g, 0, 0, 0.36, '#3c6a58'); line(g, [-0.2, -0.2, 0.18, -0.06, -0.14, 0.08, 0.2, 0.22], '#aef4ff', 0.1); disc(g, 0, 0, 0.1, '#e8ffff', null); },
   missile: (g) => { for (const x of [-0.2, 0.2]) { oval(g, x, 0.08, 0.13, 0.42, '#7a8894'); disc(g, x, 0.36, 0.09, '#e05040', null); poly(g, [x - 0.14, -0.4, x, -0.22, x + 0.14, -0.4], '#465058'); } },
-  saw: (g) => { const p = []; for (let i = 0; i < 20; i++) { const r = i % 2 ? 0.34 : 0.5, a = (i / 20) * TAU; p.push(Math.cos(a) * r, Math.sin(a) * r); } poly(g, p, '#dfe6ec'); disc(g, 0, 0, 0.15, '#7a8894'); },
-  frost: (g) => { poly(g, [0, -0.46, 0.4, 0, 0.2, 0.42, -0.24, 0.4, -0.4, -0.04], '#bfeaff'); poly(g, [0, -0.3, 0.16, 0.1, -0.16, 0.14], '#ffffff', null); },
-  shotgun: (g) => { box(g, 0, -0.14, 0.5, 0.4, '#7a5030'); for (const x of [-0.18, 0, 0.18]) box(g, x, 0.28, 0.15, 0.5, '#3a424c'); },
   laser: (g) => { disc(g, 0, 0, 0.34, '#f0ead8'); disc(g, 0, 0, 0.2, '#e0483c'); box(g, 0, 0.36, 0.16, 0.36, '#ffe070'); },
   mortar: (g) => { box(g, 0, -0.1, 0.62, 0.34, '#5a4a38'); disc(g, 0, 0.1, 0.3, '#414a3c'); disc(g, 0, 0.14, 0.16, '#15180f'); },
   rail: (g) => { box(g, -0.16, 0.14, 0.12, 0.94, '#35707a'); box(g, 0.16, 0.14, 0.12, 0.94, '#35707a'); box(g, 0, -0.18, 0.5, 0.3, '#244a54'); line(g, [0, -0.05, 0, 0.56], '#8ae8ff', 0.07); },
   poison: (g) => { disc(g, 0, -0.08, 0.32, '#6f9a38'); box(g, 0, 0.34, 0.18, 0.32, '#43602a'); disc(g, -0.08, -0.14, 0.09, '#c8f060', null); disc(g, 0.11, 0, 0.06, '#c8f060', null); },
   gravity: (g) => { disc(g, 0, 0, 0.4, '#3a2a66'); g.beginPath(); for (let i = 0; i < 40; i++) { const a = i * 0.34, r = i * 0.0085; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.strokeStyle = '#c8a8ff'; g.lineWidth = 0.08; g.stroke(); },
-  orbit: (g) => { disc(g, 0, 0, 0.42, null, '#8a98a6', 0.08); for (const a of [0, 2.09, 4.19]) poly(g, [Math.cos(a) * 0.55, Math.sin(a) * 0.55, Math.cos(a + 0.5) * 0.32, Math.sin(a + 0.5) * 0.32, Math.cos(a - 0.1) * 0.3, Math.sin(a - 0.1) * 0.3], '#dfe6ec'); disc(g, 0, 0, 0.13, '#56636e'); },
   drone: (g) => { disc(g, 0, 0, 0.34, '#c8a060'); for (const [x, y] of [[-0.12, -0.06], [0.14, 0.02], [-0.02, 0.16]]) { line(g, [x - 0.16, y - 0.05, x, y + 0.04, x + 0.16, y - 0.05], '#ffffff', 0.08); } },
-  drill: (g) => { box(g, 0, -0.2, 0.46, 0.34, '#59636e'); poly(g, [-0.22, -0.04, 0.22, -0.04, 0, 0.66], '#e0c060'); line(g, [-0.15, 0.14, 0.11, 0.24], INK, 0.06); line(g, [-0.08, 0.34, 0.06, 0.4], INK, 0.06); },
-  blade: (g) => { g.beginPath(); g.moveTo(-0.06, -0.14); g.quadraticCurveTo(0.42, 0.2, 0.1, 0.7); g.quadraticCurveTo(0.08, 0.24, -0.16, -0.04); g.closePath(); g.fillStyle = '#e8eef4'; g.fill(); g.strokeStyle = INK; g.lineWidth = 0.07; g.stroke(); box(g, -0.08, -0.16, 0.38, 0.1, '#d8a830'); box(g, -0.1, -0.34, 0.11, 0.26, '#6b4424'); },
-  lance: (g) => { line(g, [0, -0.45, 0, 0.55], '#c8a060', 0.1); line(g, [-0.22, 0.42, -0.22, 0.24, 0.22, 0.24, 0.22, 0.42], '#e8d070', 0.09); for (const x of [-0.22, 0, 0.22]) poly(g, [x - 0.08, x ? 0.4 : 0.52, x, x ? 0.62 : 0.76, x + 0.08, x ? 0.4 : 0.52], '#f0f4f8'); },
-  mace: (g) => { line(g, [0, -0.4, 0, 0.16], '#8a5a30', 0.12); disc(g, 0, 0.3, 0.24, '#4a545e'); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; line(g, [Math.cos(a) * 0.22, 0.3 + Math.sin(a) * 0.22, Math.cos(a) * 0.38, 0.3 + Math.sin(a) * 0.38], '#dfe6ec', 0.07); } },
-  fist: (g) => { g.beginPath(); g.moveTo(-0.26, -0.36); g.bezierCurveTo(0.5, -0.14, -0.4, 0.2, 0.14, 0.62); g.strokeStyle = INK; g.lineWidth = 0.34; g.lineCap = 'round'; g.stroke(); g.strokeStyle = '#c0567a'; g.lineWidth = 0.24; g.stroke(); for (const [x, y] of [[0.04, -0.18], [-0.05, 0.14], [0.03, 0.4]]) disc(g, x, y, 0.06, '#ffd0dc', null); },
-  ram: (g) => { poly(g, [-0.46, -0.3, 0.46, -0.3, 0, 0.62], '#c89a40'); line(g, [0, -0.2, 0, 0.44], '#7a5a20', 0.08); },
 };
 
 function utilIcon(g, k) {
@@ -57,9 +46,9 @@ export function drawPart(g, k, lv = 1, o = {}) {
     else for (const x of [-0.26, 0.26]) for (const y of [-0.26, 0.22]) disc(g, x, y, 0.05, k === 'obsid' ? '#b8a8ff' : '#e8eef4', null); }
   else if (t === 'lift') { const big = k === 'grav'; oval(g, 0, 0, big ? 0.46 : 0.36, big ? 0.56 : 0.46, big ? '#d8663a' : '#c8945a'); for (const y of [-0.22, 0.22]) line(g, [big ? -0.4 : -0.31, y, big ? 0.4 : 0.31, y], '#4a3a30', 0.08); }
   else if (k === 'core') { box(g, 0, 0, 0.96, 0.96, '#7a4a28'); disc(g, 0, 0, 0.3, null, '#ffd860', 0.11); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; line(g, [0, 0, Math.cos(a) * 0.43, Math.sin(a) * 0.43], '#ffd860', 0.07); } disc(g, 0, 0, 0.11, '#e0483c'); }
-  else if (t === 'weapon') { disc(g, 0, 0, 0.43, '#6e5a48'); g.save(); g.rotate(-(o.aim || 0)); if (o.kick) g.translate(0, (PARTS[k].mel ? 1 : -0.4) * o.kick * 0.22); if (o.spin) g.rotate(o.spin); GUN[k](g); g.restore(); }
+  else if (t === 'weapon') { const e = subOf(o.mx || ''); disc(g, 0, 0, 0.46, '#6e5a48', EL[PARTS[k].el].c, 0.09); if (e) { disc(g, 0, 0, 0.36, null, EL[e].c, 0.07); if (lv > 3) for (let i = 0; i < lv; i++) { const a = (i / lv) * TAU; poly(g, [Math.cos(a - 0.12) * 0.46, Math.sin(a - 0.12) * 0.46, Math.cos(a) * 0.62, Math.sin(a) * 0.62, Math.cos(a + 0.12) * 0.46, Math.sin(a + 0.12) * 0.46], EL[e].c, null); } } g.save(); g.rotate(-(o.aim || 0)); if (o.kick) g.translate(0, -0.4 * o.kick * 0.22); GUN[k](g); g.restore(); }
   else { box(g, 0, 0, 0.86, 0.86, UTIL[k]); utilIcon(g, k); }
-  if (lv > 1) for (let i = 0; i < lv - 1; i++) disc(g, -0.3 + i * 0.2, 0.36, 0.085, LV_COLORS[lv - 1], INK, 0.04);
+  if (lv > 1 && t !== 'weapon') for (let i = 0; i < lv - 1; i++) disc(g, -0.3 + i * 0.2, 0.36, 0.085, LV_COLORS[lv - 1], INK, 0.04);
   if (o.evo) disc(g, 0, 0, 0.52, null, '#ffe070', 0.07);
 }
 
@@ -102,3 +91,5 @@ export function thumbs2d() {
   for (const k of [...Object.keys(BOXES), 'coin']) make(k, (g) => drawDrop(g, k, 1), 90);
   return out;
 }
+const pics = new Map();
+export function thumb2d(k, lv, mx = '') { const h = `${k}:${lv}:${mx}`; if (!pics.has(h)) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 96; g.translate(48, 48); g.scale(68, 68); drawPart(g, k, lv, { aim: Math.PI, mx }); pics.set(h, c.toDataURL()); } return pics.get(h); }

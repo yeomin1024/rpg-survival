@@ -1,9 +1,15 @@
-// VERSION: v8.5.0 — 2026-12-30 — 선체 외곽선 hullLines(신규): 충돌 규칙과 화면이 같은 선을 쓴다
-// 부품 지도: Map<"x,y,z", { x, y, z, k, lv, hp }>, 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
+// VERSION: v9.0.0 — 2026-12-31 — 여러 칸을 차지하는 무기(partAt), 충각·근거리 규칙 삭제
+// 부품 지도: Map<"x,y,z", { x, y, z, k, lv, mx, hp }>. 여러 칸짜리 무기는 뒤·왼쪽 칸이 열쇠이고 나머지 칸은 partAt 으로 찾는다.
+// 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
 // 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 블록은 윗면·옆면에, 전방향 바퀴는 밑면(y=-1)에 붙는다.
-import { PARTS, RULES, SHIP_AT, shipStage, isFrame } from './data.js';
+import { PARTS, RULES, SHIP_AT, shipStage, isFrame, FOOT, footStep, footOf } from './data.js';
 
 export const key = (x, y, z) => `${x},${y},${z}`;
+// 그 칸을 차지한 부품. 큰 무기(앞뒤 2칸, 2×2 칸)의 나머지 칸도 찾는다
+export function partAt(parts, x, y, z) {
+  const q = parts.get(key(x, y, z)); if (q) return q;
+  for (const [a, b] of [[0, 1], [1, 0], [1, 1]]) { const o = parts.get(key(x - a, y, z - b)); if (o && (o.lv || 1) > 3) { const f = footStep(o.k, o.lv); if (f > 1 || (f && !a)) return o; } }
+}
 export const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 // 본체 칸이 늘어나는 순서: 3×3 에서 시작해 한 겹씩, 겹 안에서는 변의 가운데부터 좌우 짝으로 채운다
 export const CELLS = (() => { const L = []; for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) L.push([x, z]); const r = ([x, z]) => Math.max(1, Math.abs(x), Math.abs(z)), m = ([x, z]) => Math.abs(x) + Math.abs(z); return L.sort((a, b) => r(a) - r(b) || m(a) - m(b) || Math.abs(b[0]) - Math.abs(a[0]) || b[1] - a[1] || a[0] - b[0]); })();
@@ -57,25 +63,33 @@ export function baseOf(parts) {
 export function whyNotCore(parts, x, y, z) {
   const [a] = bodyOf(parts); if (![x, y, z].every(Number.isInteger)) return '둘 수 없는 자리입니다';
   if (!inBody(parts, x, 0, z) || y < 1 || y > a * 2 + 1) return `코어는 본체(${bodyName(parts.body || 0)}) 위 정육면체 범위 안에만 둘 수 있습니다`;
-  const o = parts.get(key(x, y, z)); if (o) return o.k === 'core' ? '이미 코어가 있는 자리입니다' : '이미 부품이 있습니다';
+  const o = partAt(parts, x, y, z); if (o) return o.k === 'core' ? '이미 코어가 있는 자리입니다' : '이미 부품이 있습니다';
   return DIRS.some(([p, q, r]) => { const n = parts.get(key(x + p, y + q, z + r)); return n?.k !== 'core' && frameAt(parts, x + p, y + q, z + r); }) ? null : '블록이나 본체에 붙여야 합니다';
 }
-// 놓을 수 없는 이유를 돌려준다. null 이면 가능
-export function whyNot(parts, k, x, y, z) {
+// 놓을 수 없는 이유를 돌려준다. null 이면 가능. skip: 없는 셈 칠 부품(강화로 커지는 무기 자신)
+export function whyNot(parts, k, x, y, z, lv = 1, skip = null) {
   const d = Object.hasOwn(PARTS, k) && PARTS[k], [a, b] = bodyOf(parts);
   if (k === 'core') return whyNotCore(parts, x, y, z);
   if (!d) return '달 수 없는 부품입니다';
-  if (![x, y, z].every(Number.isInteger) || Math.abs(x) > a + 2 || y < -1 || y > RULES.maxY || Math.abs(z) > b + 3) return '기지 크기를 벗어났습니다';
-  if (inBody(parts, x, y, z) || parts.has(key(x, y, z))) return '이미 부품이 있습니다';
-  if (parts.size >= RULES.maxParts) return `부품은 ${RULES.maxParts}개까지입니다`;
+  if (![x, y, z].every(Number.isInteger)) return '기지 크기를 벗어났습니다';
+  const C = FOOT[footStep(k, lv)]; let hold = false;
+  for (const [i, j] of C) {
+    const u = x + i, w = z + j, o = partAt(parts, u, y, w);
+    if (Math.abs(u) > a + 2 || y < -1 || y > RULES.maxY || Math.abs(w) > b + 3) return '기지 크기를 벗어났습니다';
+    if (inBody(parts, u, y, w) || (o && o !== skip)) return C.length > 1 ? `${C.length}칸을 차지하는 무기입니다. 빈 칸이 모자랍니다` : '이미 부품이 있습니다';
+    if (d.type !== 'lift' && y >= 0 && parts.ship && !inBody(parts, u, 0, w)) return '본체 위에만 답니다';                 // 배: 부품은 갑판 위에만
+    hold ||= DIRS.some(([p, q, r]) => frameAt(parts, u + p, y + q, w + r));
+  }
+  if (!skip && parts.size >= RULES.maxParts) return `부품은 ${RULES.maxParts}개까지입니다`;
   if (d.type === 'lift') return y === -1 && inBody(parts, x, 0, z) ? null : '전방향 바퀴는 본체 밑면에 답니다';
   if (y < 0) return '본체 밑면에는 전방향 바퀴만 답니다';
-  if (parts.ship) {                                                    // 배: 부품은 갑판 위에만, 충각은 뱃머리(갑판 앞면)에만
-    if (k === 'ram') return y === 0 && inBody(parts, x, 0, z - 1) ? null : '충각은 본체 앞면에 답니다';
-    if (!inBody(parts, x, 0, z)) return '본체 위에만 답니다';
-  }
-  if (k === 'ram') return y <= 1 && frameAt(parts, x, y, z - 1) ? null : '충각은 블록이나 본체 앞면에 답니다';
-  return DIRS.some(([p, q, r]) => frameAt(parts, x + p, y + q, z + r)) ? null : '블록이나 본체에 붙여야 합니다';
+  return hold ? null : '블록이나 본체에 붙여야 합니다';
+}
+// 강화로 커질 무기의 새 자리: 지금 칸을 품는 자리부터, 없으면 다른 빈자리. 없으면 null
+export function growSpot(parts, q, lv) {
+  if (footStep(q.k, lv) === footStep(q.k, q.lv)) return [q.x, q.y, q.z];
+  for (const [a, b] of [[0, 0], [0, -1], [-1, 0], [-1, -1]]) if (!whyNot(parts, q.k, q.x + a, q.y, q.z + b, lv, q)) return [q.x + a, q.y, q.z + b];
+  return autoSpot(parts, q.k, lv, q);
 }
 
 // 코어에서 출발해 블록과 본체를 타고 닿지 않는 부품 목록. body=false 면 코어 덩어리가 본체에서 떨어진 상태
@@ -83,7 +97,7 @@ export function linked(parts) {
   const c = coreOf(parts), ok = new Set(), q = []; let body = false; if (!c) return { off: [], body: true, ok };
   const push = (x, y, z) => {
     if (inBody(parts, x, y, z)) { if (!body) { body = true; for (const [i, j] of cellsOf(parts)) q.push([i, 0, j]); } return; }
-    const h = key(x, y, z), n = parts.get(h); if (!n || ok.has(h)) return; ok.add(h); if (isFrame(n.k)) q.push([x, y, z]);
+    const n = partAt(parts, x, y, z); if (!n) return; const h = key(n.x, n.y, n.z); if (ok.has(h)) return; ok.add(h); if (isFrame(n.k)) q.push([x, y, z]);
   };
   push(c.x, c.y, c.z);
   while (q.length) { const [x, y, z] = q.pop(); for (const [a, b, d] of DIRS) push(x + a, y + b, z + d); }
@@ -91,24 +105,24 @@ export function linked(parts) {
 }
 export const loose = (parts) => linked(parts).off;
 
-// 자동 장착 위치. 블록은 코어를 감싸고, 무기는 위쪽 가운데, 톱날은 옆면, 유틸은 짝이 되는 무기 옆을 고른다
-export function autoSpot(parts, k) {
+// 두 부품이 맞닿았는지(대각선 포함)
+export const touching = (a, b) => Math.abs(a.y - b.y) < 2 && footOf(a).some(([i, j]) => footOf(b).some(([u, w]) => Math.max(Math.abs(a.x + i - b.x - u), Math.abs(a.z + j - b.z - w)) <= 1));
+// 자동 장착 위치. 블록은 코어를 감싸고, 무기는 위쪽 가운데, 유틸은 짝이 되는 무기 옆을 고른다
+export function autoSpot(parts, k, lv = 1, skip = null) {
   const d = PARTS[k], c = coreOf(parts), seen = new Set(), from = [], [ha] = bodyOf(parts); let best = null, bs = -Infinity;
   for (const p of parts.values()) if (isFrame(p.k)) from.push([p.x, p.y, p.z]);
   for (const [i, j] of cellsOf(parts)) from.push([i, 0, j]);
   for (const [px, py, pz] of from) for (const [a, b, e] of DIRS) {
     const x = px + a, y = py + b, z = pz + e, h = key(x, y, z);
     if (seen.has(h)) continue; seen.add(h);
-    if (whyNot(parts, k, x, y, z)) continue;
+    if (whyNot(parts, k, x, y, z, lv, skip)) continue;
     let s = -Math.hypot(x, z) - y * 0.6;
     if (d.type === 'block') s = -Math.abs(x - c.x) - Math.abs(z - c.z) - Math.abs(y - c.y) * 1.2 - (y === 0 ? 20 : 0) - (Math.abs(x) > ha ? 4 : 0);
     else if (d.type === 'lift') s = Math.hypot(x, z) + (parts.has(key(-x, -1, -z)) ? 4 : 0) + (parts.has(key(-x, -1, z)) ? 2 : 0);   // 짝이 맞게 바깥부터
-    else if (d.mel && k !== 'ram' && d.range < 7.6) s = (y === 0 || (parts.ship && y === 1 && DIRS.some(([p, , r]) => !inBody(parts, x + p, 0, z + r))) ? 8 : 0) + z * 0.5 - y * 2;   // 배는 뱃전을 따라
-    else if (k === 'ram') s = z * 2 - Math.abs(x) - y * 3;
     else {
       if (y === 0) s -= 2.5;
       for (const q of parts.values()) {
-        if (Math.max(Math.abs(q.x - x), Math.abs(q.y - y), Math.abs(q.z - z)) !== 1) continue;
+        if (!touching(q, { k, lv, x, y, z })) continue;
         if (PARTS[q.k].evo === k || d.evo === q.k) s += 2.5; else if (k === 'crew' && PARTS[q.k].type === 'weapon') s += 0.7;
       }
     }

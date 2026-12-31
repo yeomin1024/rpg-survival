@@ -1,10 +1,10 @@
-// VERSION: v8.5.0 — 2026-12-30 — 레벨별 배 크기 배율, 새 효과(js/fx.js)의 물보라
+// VERSION: v9.0.0 — 2026-12-31 — 충각과 해도 색 삭제
 // 조작·카메라·효과·조립 규칙은 js/render.js 와 같다. 물결은 화면 효과일 뿐이며 이동·충돌·사거리에는 영향이 없다.
 import * as THREE from '../vendor/three.module.min.js';
 import { View as Base, QUALITY, Y0 } from '../js/render.js';
 import { mesh, partMat } from '../js/models.js';
 import { LOUNGE, OBJS, PARTS, SHIP_NAMES } from '../shared/data.js';
-import { cellsOf, inBody } from '../shared/build.js';
+import { cellsOf } from '../shared/build.js';
 import { harborBoxes } from './models3d.js';
 import { ship, spot } from './ship3d.js';
 import { waterMaterial, setWater, disk, heightAt, waveGLSL, NS, NO } from './water.js';
@@ -19,7 +19,6 @@ export class View extends Base {
     super(canvas, over, touch); this.gy = 0.3; this.fx.sea = true; this.still = true; this.orbit.pitch = 0.7; this.orbit.d = 15;
     log.info('RENDER', { event: 'sea3d_ready', w: this.W, h: this.H, quality: this.Q.name, dpr: this.r.getPixelRatio() });
   }
-  get mm() { return ['#1c6a90', '#f0d898', '#c060e0']; }
   // ── 배
   hull(cells, color, lv) { return ship(cells, color, lv).geo; }
   flag() { return []; }                                                 // 깃발은 돛대와 고물에 있다
@@ -27,10 +26,8 @@ export class View extends Base {
     const L = (c.L = ship(cells, color, lv)); c.hl = L.hl * 0.86; c.pr = Math.min(L.hl * 0.7, L.B + 1.6); c.dock = Math.max(0, L.fb + L.dr - 2); c.fitS = Math.min(1, 9.5 / (L.hl * 2));
     if (c.st !== undefined && c.st < L.stage) log.info('RENDER', { event: 'ship_shape', size: c.sz, before: SHIP_NAMES[c.st], after: SHIP_NAMES[L.stage], cells: cells.length, length: +(L.hl * 2).toFixed(1), beam: +(L.B * 2).toFixed(1) }); c.st = L.stage;
   }
-  spot(c, k, x, y, z) { return c.L && c.map.ship ? spot(c.L, k === 'ram' ? k : PARTS[k].type, x, y, z) : [x, y, z]; }
+  spot(c, k, x, y, z) { return c.L && c.map.ship ? spot(c.L, PARTS[k].type, x, y, z) : [x, y, z]; }
   trim(c) { const m = (c.rig = new THREE.Mesh(c.L.rig, partMat)); m.position.y = Y0; m.castShadow = true; c.vis.add(m); }
-  // 충각은 어느 갑판 칸을 눌러도 그 줄의 맨 앞에 붙는다
-  target(h, k) { if (k !== 'ram' || h.on.k !== 'body') return super.target(h, k); const M = this.cars.get(this.camId).map; let z = h.on.z; while (inBody(M, h.on.x, 0, z)) z++; return [h.on.x, 0, z]; }
   bob(g) { return g.k === 'mine' || g.k === 'tower' || g.k === 'safe' || g.k === 'turret' ? this.floatAt(g.position.x, g.position.z) : 0; }
   waveGLSL() { return waveGLSL('p', 'w'); }                               // 사거리 원이 물결을 따라 눕게 한다
   floatAt(x, z) { return heightAt(x, z, this.wt || 0); }

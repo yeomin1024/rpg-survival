@@ -1,6 +1,6 @@
-// VERSION: v8.4.0 — 2026-12-30 — 시작할 때 전체 화면
+// VERSION: v9.0.0 — 2026-12-31 — 무기 10등급과 재료 속성 고르기
 // 저장 값은 브라우저에만 남는다. 실제 처리는 엔진의 COMMANDS.test 가 하며, 온라인에서는 화면 품질만 보인다.
-import { BOXES, ITEMS, ITEM_KEYS, PARTS, PART_KEYS, RULES, LV_COLORS } from '../shared/data.js';
+import { BOXES, ITEMS, ITEM_KEYS, PARTS, PART_KEYS, RULES, LV_COLORS, EL, EL_KEYS, isGun } from '../shared/data.js';
 import { log } from '../shared/log.js';
 
 const MAX = RULES.maxPlayers - 1, OPT = { q: ['auto', 'low', 'mid', 'high'], foeMove: ['act', 'stop'], mobs: ['act', 'stop', 'none'], sens: ['mid', 'slow', 'fast'], follow: ['on', 'off'], top: ['0', '40', '80'], full: ['on', 'off'] };
@@ -8,7 +8,7 @@ const KIND = { weapon: '무기', util: '유틸', body: '블록과 바퀴', item:
 
 export class Settings {
   constructor(store) {
-    this.store = store; this.lv = 1; this.kind = 'weapon'; this.say = ''; this.god = false; let o = {}; try { o = JSON.parse(store.get('settings') || '{}') || {}; } catch { /* 깨진 값은 기본값으로 */ }
+    this.store = store; this.lv = 1; this.mx = ''; this.kind = 'weapon'; this.say = ''; this.god = false; let o = {}; try { o = JSON.parse(store.get('settings') || '{}') || {}; } catch { /* 깨진 값은 기본값으로 */ }
     this.v = { foes: Number.isInteger(o.foes) && o.foes >= 0 && o.foes <= MAX ? o.foes : MAX }; for (const k in OPT) this.v[k] = OPT[k].includes(o[k]) ? o[k] : OPT[k][0];
   }
   get test() { return { foes: this.v.foes, foeMove: this.v.foeMove, mobs: this.v.mobs }; }
@@ -26,12 +26,13 @@ export class Settings {
 <h4>상대 움직임</h4>${seg('foeMove', [['act', '행동'], ['stop', '정지']])}<p class="note">정지한 상대는 움직이지도 쏘지도 않습니다.</p>
 <h4>몬스터</h4>${seg('mobs', [['act', '행동'], ['stop', '정지'], ['none', '없음']])}`;
     if (!o.game) return `${h}<p class="note">부품과 아이템은 게임을 시작한 뒤 메뉴의 설정에서 얻을 수 있습니다. 테스트 설정을 쓴 판은 최고 기록에 남지 않습니다.</p>`;
-    const inv = o.me?.inv || {}, cell = (a, img, n, c, s = '') => `<button class="pt" data-act="${a}" style="--c:${c}"><img src="${img}" alt="">${n}${s ? `<sup>${s}</sup>` : ''}</button>`, k = this.kind, lv = k === 'body' ? 1 : this.lv;
+    const inv = o.me?.inv || {}, cell = (a, img, n, c, s = '') => `<button class="pt" data-act="${a}" style="--c:${c}"><img src="${img}" alt="">${n}${s ? `<sup>${s}</sup>` : ''}</button>`, k = this.kind, lv = k === 'body' ? 1 : k === 'util' ? Math.min(this.lv, RULES.maxLv) : this.lv, own = (i) => Object.entries(inv).reduce((a, [h, n]) => a + (h === `${i}:${lv}` || h.startsWith(`${i}:${lv}:`) ? n : 0), 0) || '';
     h += `<div class="row acts">${act('gather', '상대 불러오기')}${act('god', `무적 ${this.god ? '끄기' : '켜기'}`, `aria-pressed="${this.god}"`)}${act('heal', '모두 수리')}${act('ult', '필살기 채우기')}${act('level', '레벨 +1')}${act('gold', '돈 +1000')}</div>
 <h3>얻기</h3><p id="setsay" role="status">${this.say || '누르면 한 개씩 얻습니다. 자동 장착이 켜져 있으면 바로 달립니다.'}</p>
 <div class="seg">${Object.entries(KIND).map(([a, t]) => `<button data-kind="${a}" aria-pressed="${k === a}">${t}</button>`).join('')}</div>
-${k === 'weapon' || k === 'util' ? `<div class="seg lv">${LV_COLORS.map((c, i) => `<button data-lv="${i + 1}" aria-pressed="${lv === i + 1}" style="--c:${c}">${i + 1}등급</button>`).join('')}</div>` : ''}
-<div class="grid">${k === 'item' ? ITEM_KEYS.map((i) => cell(`item:${i}`, o.th[`i_${i}`], ITEMS[i].name, '#7fd0c0', o.me?.items[i] || '')).join('') + Object.keys(BOXES).map((i) => cell(`box:${i}`, o.th[i], BOXES[i].name, '#ffd860')).join('') : PART_KEYS.filter((i) => i !== 'core' && kindOf(i) === k).map((i) => cell(`part:${i}`, o.th[i], PARTS[i].name, LV_COLORS[lv - 1], inv[`${i}:${lv}`] || '')).join('')}</div>`;
+${k === 'weapon' || k === 'util' ? `<div class="seg lv">${LV_COLORS.slice(0, k === 'util' ? RULES.maxLv : RULES.gunLv).map((c, i) => `<button data-lv="${i + 1}" aria-pressed="${lv === i + 1}" style="--c:${c}">${i + 1}등급</button>`).join('')}</div>` : ''}
+${k === 'weapon' && lv > 1 ? `<h4>강화에 쓴 속성</h4><div class="seg lv">${[['', '무기와 같게'], ...EL_KEYS.map((e) => [e, EL[e].name])].map(([e, t]) => `<button data-mx="${e}" aria-pressed="${this.mx === e}" ${e ? `style="--c:${EL[e].c}"` : ''}>${t}</button>`).join('')}</div>` : ''}
+<div class="grid">${k === 'item' ? ITEM_KEYS.map((i) => cell(`item:${i}`, o.th[`i_${i}`], ITEMS[i].name, '#7fd0c0', o.me?.items[i] || '')).join('') + Object.keys(BOXES).map((i) => cell(`box:${i}`, o.th[i], BOXES[i].name, '#ffd860')).join('') : PART_KEYS.filter((i) => i !== 'core' && kindOf(i) === k).map((i) => cell(`part:${i}`, o.th[i], PARTS[i].name, isGun(i) ? EL[PARTS[i].el].c : LV_COLORS[lv - 1], own(i))).join('')}</div>`;
     return h;
   }
 }

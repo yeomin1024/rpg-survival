@@ -1,4 +1,4 @@
-// VERSION: v8.5.0 — 2026-12-30 — 효과(신규): 불꽃·연기·섬광·충격파·물기둥 입자, 날아가는 탄, 베기 궤적, 사거리 원, 전리품 빛기둥
+// VERSION: v9.0.0 — 2026-12-31 — 사거리: 진한 실선과 연한 색칠
 // 화면 전용이며 규칙에는 영향이 없다. 입자는 모두 한 번에 그린다(그리기 1회). 무늬는 코드로 만들어 그림 파일이 없다.
 import * as THREE from '../vendor/three.module.min.js';
 
@@ -118,15 +118,17 @@ export class Fx {
     else if (q.tr === 'gull' && n && R() < 0.3) this.add({ x: q.x, y: q.y, z: q.z, vy: -0.4, s: [0.16, 0.12], c: ['#ffffff'], life: 0.5, a: 0.7, er: 0.2 });
   }
 
-  // ── 사거리 원: 배마다 점선 하나
+  // ── 사거리: 배마다 진한 실선 테두리와 연하게 칠한 안쪽. 물결을 따라 눕도록 원판을 고리로 나눈다
   reach() {
-    const N = 120, P = new Float32Array((N + 1) * 6), I = []; for (let i = 0; i <= N; i++) { const a = (i / N) * TAU; P.set([a, -1, 0, a, 1, 0], i * 6); if (i < N) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
-    const g = (this.rg = new THREE.InstancedBufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(I); this.rA = [4, 4].map((k, i) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(8 * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(i ? 'iC' : 'iP', a); return a; });
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, w: { value: 0 } }, vertexShader: `uniform float w; attribute vec4 iP, iC; varying vec4 c; varying vec2 q; void main(){ float a = position.x, r = iP.w; q = vec2(a / 6.2831853 * floor(r * 6.2831853 / 2.2 + 0.5), position.y); c = iC; r += position.y * 0.13; vec2 p = iP.xz + vec2(sin(a), cos(a)) * r; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, iP.y + (${this.v.waveGLSL()}), p.y, 1.0); }`, fragmentShader: 'uniform float t; varying vec4 c; varying vec2 q; void main(){ float d = abs(fract(q.x + t) - 0.5); if (d > 0.3) discard; gl_FragColor = vec4(c.rgb, c.a * (1.0 - q.y * q.y * 0.5));\n#include <colorspace_fragment>\n}' }));
+    const N = 96, M = 7, P = [], I = []; for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) P.push((i / N) * TAU, j / M, 0);
+    for (let i = 0; i <= N; i++) P.push((i / N) * TAU, 0, 1); for (let i = 0; i <= N; i++) P.push((i / N) * TAU, 1, 1);      // 테두리 띠
+    const row = (a, b) => { for (let i = 0; i < N; i++) I.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); }; for (let j = 0; j < M; j++) row(j * (N + 1), (j + 1) * (N + 1)); row((M + 1) * (N + 1), (M + 2) * (N + 1));
+    const g = (this.rg = new THREE.InstancedBufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); this.rA = [4, 4].map((k, i) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(8 * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(i ? 'iC' : 'iP', a); return a; });
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { w: { value: 0 } }, vertexShader: `uniform float w; attribute vec4 iP, iC; varying vec4 c; void main(){ float a = position.x, r = position.z > 0.5 ? iP.w + (position.y - 1.0) * 0.42 : iP.w * position.y; c = position.z > 0.5 ? iC : vec4(mix(iC.rgb, vec3(1.0), 0.3), iC.a * 0.17); vec2 p = iP.xz + vec2(sin(a), cos(a)) * r; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, iP.y + position.z * 0.03 + (${this.v.waveGLSL()}), p.y, 1.0); }`, fragmentShader: 'varying vec4 c; void main(){ gl_FragColor = c;\n#include <colorspace_fragment>\n}' }));
     m.frustumCulled = false; m.renderOrder = 3; g.instanceCount = 0; this.rm = m; this.v.s.add(m);
   }
   // L: [[x, z, 반지름, 색, 진하기]]
-  setReach(L, t) { const [P, C] = this.rA, n = Math.min(8, L.length); for (let i = 0; i < n; i++) { const [x, z, r, c, a] = L[i], q = rgb(c); P.setXYZW(i, x, this.v.gy + 0.2, z, r); C.setXYZW(i, q[0], q[1], q[2], a); } P.needsUpdate = C.needsUpdate = true; this.rg.instanceCount = n; this.rm.visible = n > 0; this.rm.material.uniforms.t.value = (t * 0.25) % 1; this.rm.material.uniforms.w.value = this.v.wt || 0; }
+  setReach(L) { const [P, C] = this.rA, n = Math.min(8, L.length); for (let i = 0; i < n; i++) { const [x, z, r, c, a] = L[i], q = rgb(c); P.setXYZW(i, x, this.v.gy + 0.2, z, r); C.setXYZW(i, q[0], q[1], q[2], a); } P.needsUpdate = C.needsUpdate = true; this.rg.instanceCount = n; this.rm.visible = n > 0; this.rm.material.uniforms.w.value = this.v.wt || 0; }
 
   // 이번 프레임에만 보이는 무늬를 바로 적는다
   put(x, y, z, s, f, rot, c, a, add, dx = 0, dy = 0, dz = 0, len = 0, er = 0) { const i = this.n; if (i >= CAP) return; this.n++; const [P, D, Q, C] = this.A.map((q) => q.array), o = i * 4, k = typeof c === 'string' ? rgb(c) : c; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = s; D[o] = dx; D[o + 1] = dy; D[o + 2] = dz; D[o + 3] = len; Q[o] = rot; Q[o + 1] = f; Q[o + 2] = er; Q[o + 3] = a; C[o] = k[0]; C[o + 1] = k[1]; C[o + 2] = k[2]; C[o + 3] = add; }

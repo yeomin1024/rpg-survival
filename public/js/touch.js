@@ -1,31 +1,32 @@
-// VERSION: v8.3.0 — 2026-12-30 — 터치 조작(신규): 따라오는 이동 스틱, 시점 끌기와 관성, 이동하면서도 눌리는 버튼, 가려진 가장자리 감지
+// VERSION: v9.0.0 — 2026-12-31 — 오른쪽 아래에 고정된 방향패드
 // 화면 입력만 다룬다. 게임 규칙에는 영향이 없다.
 import { log } from '../shared/log.js';
 
-export const STICK = { R: 46, dead: 7 };                                    // 끝까지 미는 거리, 반응하지 않는 거리(px)
+export const STICK = { R: 54, dead: 8, zone: 104, x: 92, y: 96 };                                    // 끝까지 미는 거리, 반응하지 않는 거리, 패드로 받는 범위, 화면 오른쪽·아래에서 가운데까지(px)
 export const SENS = { slow: 0.65, mid: 1, fast: 1.5 };
 const MOVED = 9, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // 스틱 중심에서 벗어난 거리 → 이동 [오른쪽, 앞]. 손끝 떨림은 무시하고 그 뒤로 0 부터 1 까지 고르게 커진다
 export function stickVec(a, b) { const L = Math.hypot(a, b); if (L <= STICK.dead) return [0, 0]; const m = Math.min(1, (L - STICK.dead) / (STICK.R - STICK.dead)); return [(a / L) * m, (-b / L) * m]; }
-// 손가락이 테두리를 넘으면 중심이 따라온다. 그래서 방향을 바꿀 때 먼 길을 되돌아가지 않아도 된다
-export function dragBase(bx, by, x, y) { const a = x - bx, b = y - by, L = Math.hypot(a, b); if (L <= STICK.R) return [bx, by]; const k = 1 - STICK.R / L; return [bx + a * k, by + b * k]; }
 // 옆으로 밀 때 시점이 따라 도는 빠르기(라디안/초). 앞으로 밀 때의 작은 흔들림에는 돌지 않는다
 export function followRate(mx) { const m = Math.abs(mx); return m < 0.3 ? 0 : Math.sign(mx) * ((m - 0.3) / 0.7) * 1.15; }
-// 왼쪽 아래는 이동, 나머지는 시점. 왼쪽 위에서도 두 손가락 확대가 된다
-export const inStick = (x, y, W, H) => x < W * 0.5 && y > H * 0.35;
+// 패드(가운데 cx, cy) 둘레를 누르면 이동, 나머지는 시점
+export const inStick = (x, y, cx, cy) => Math.hypot(x - cx, y - cy) < STICK.zone;
 
 export class Touch {
   // o: { view, el 스틱 요소, opt() 설정값, zoom(k) }
   constructor(o) { Object.assign(this, o); this.look = new Map(); this.stick = null; this.mx = this.my = 0; this.v = this.f = 0; this.lookT = -1e9; this.draw(); }
   size() { return [innerWidth, innerHeight]; }
+  // 패드의 가운데. 화면에 놓인 자리를 그대로 읽는다(가장자리 여백은 CSS 가 정한다)
+  pad() { const r = this.el.getBoundingClientRect?.(); if (r?.width) return [r.left + r.width / 2, r.top + r.height / 2]; const [W, H] = this.size(); return [W - STICK.x, H - STICK.y]; }
+  steer(s, e) { s.x = e.clientX; s.y = e.clientY; [this.mx, this.my] = stickVec(s.x - s.bx, s.y - s.by); this.draw(); }
   down(e) {
-    const [W, H] = this.size(), q = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false, axis: '' };
-    if (!this.stick && inStick(q.x, q.y, W, H)) { this.stick = q; q.id = e.pointerId; q.bx = q.x; q.by = q.y; this.draw(); } else { this.look.set(e.pointerId, q); this.v = 0; }
+    const [cx, cy] = this.pad(), q = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false, axis: '' };
+    if (!this.stick && inStick(q.x, q.y, cx, cy)) { this.stick = q; q.id = e.pointerId; q.bx = cx; q.by = cy; this.steer(q, e); } else { this.look.set(e.pointerId, q); this.v = 0; }
   }
   move(e) {
     const s = this.stick;
-    if (s?.id === e.pointerId) { s.x = e.clientX; s.y = e.clientY; if (Math.hypot(s.x - s.sx, s.y - s.sy) > MOVED) s.moved = true; [s.bx, s.by] = dragBase(s.bx, s.by, s.x, s.y); [this.mx, this.my] = stickVec(s.x - s.bx, s.y - s.by); this.draw(); return; }
+    if (s?.id === e.pointerId) { this.steer(s, e); return; }
     const q = this.look.get(e.pointerId); if (!q) return; const [W, H] = this.size(), dx = e.clientX - q.x, dy = e.clientY - q.y;
     if (this.look.size >= 2) { const p = [...this.look].find(([i]) => i !== e.pointerId)[1]; this.zoom(Math.hypot(q.x - p.x, q.y - p.y) / Math.max(1, Math.hypot(e.clientX - p.x, e.clientY - p.y))); for (const k of this.look.values()) { k.moved = true; k.axis = 'x'; } this.v = 0; }
     else {
@@ -37,7 +38,7 @@ export class Touch {
   }
   // 짧게 누른 것이면 true (대상 고르기)
   up(e) {
-    const s = this.stick; if (s?.id === e.pointerId) { this.stick = null; this.mx = this.my = 0; this.draw(); return !s.moved && e.type === 'pointerup' && e.timeStamp - s.t < 400; }
+    const s = this.stick; if (s?.id === e.pointerId) { this.stick = null; this.mx = this.my = 0; this.draw(); return false; }
     const q = this.look.get(e.pointerId); if (!q) return false; this.look.delete(e.pointerId); if (e.timeStamp - q.t > 60 || q.axis !== 'x') this.v = 0; this.v = clamp(this.v, -7, 7); return !q.moved && e.type === 'pointerup' && e.timeStamp - q.t < 400 && this.look.size === 0;
   }
   // 손을 떼면 돌던 시점이 부드럽게 멈추고, 옆으로 이동하면 시점이 천천히 따라온다
@@ -46,7 +47,7 @@ export class Touch {
     const w = this.opt().follow === 'on' && !this.view.top && now - this.lookT > 500 ? followRate(this.mx) : 0; this.f += (w - this.f) * Math.min(1, dt * 5); if (Math.abs(this.f) > 0.002) this.view.yaw -= this.f * dt;
   }
   reset() { this.stick = null; this.look.clear(); this.mx = this.my = this.v = this.f = 0; this.draw(); }
-  draw() { const s = this.stick, e = this.el; e.classList.toggle('idle', !s); e.style.left = s ? `${s.bx}px` : ''; e.style.top = s ? `${s.by}px` : ''; e.firstElementChild.style.translate = s ? `${s.x - s.bx}px ${s.y - s.by}px` : ''; }
+  draw() { const s = this.stick, e = this.el; e.classList.toggle('idle', !s); let a = 0, b = 0; if (s) { a = s.x - s.bx; b = s.y - s.by; const k = Math.min(1, STICK.R / (Math.hypot(a, b) || 1)); a *= k; b *= k; } e.firstElementChild.style.translate = s ? `${a}px ${b}px` : ''; }
 }
 
 // 버튼. click 은 다른 손가락이 화면에 닿아 있으면 생기지 않을 수 있어 터치를 직접 받는다. 마우스와 키보드는 onclick 그대로
