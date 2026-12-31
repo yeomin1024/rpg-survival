@@ -1,9 +1,9 @@
-// VERSION: v9.1.0 — 2026-12-31 — 칸 겹침 금지, 선원실 옮기기, 벽, 부스터, 무작위 시작 무기, 칸 안의 모델(신규)
+// VERSION: v10.0.0 — 2026-12-31 — 경험치로 커지는 무기, 특성 모델
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
 import { key, whyNot, autoSpot, partAt, cellsOf, coreOf, inBody, wallMask } from '../public/shared/build.js';
-import { PARTS, WEAPONS, UTILS, RULES, CLASS_KEYS, EL, footOf, maxLvOf, bodyGain } from '../public/shared/data.js';
+import { PARTS, WEAPONS, UTILS, RULES, CLASS_KEYS, EL, footOf, maxLvOf, bodyGain, needXp, FORMS } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 const mk = (n = 1, o = {}) => { const g = new Game(Array.from({ length: n }, (_, i) => ({ name: `P${i}` })), { seed: 7, hull: 'ship', ...o }); g.mobs = []; g.objs = []; g.spawn = g.fillMap = () => {}; return [g, g.players[0]]; };
@@ -18,10 +18,10 @@ test('시작: 고르지 않아도 직업과 서로 다른 무기 3개가 무작�
 
 test('무작위로 놓고 옮기고 떼고 강화해도 부품끼리 칸이 겹치지 않고, 부품이 사라지지 않는다', () => {
   for (const hull of ['land', 'ship']) for (let seed = 1; seed <= 3; seed++) {
-    const [g, p] = mk(1, { seed, hull }); p.gold = 1e5; const K = [...WEAPONS, ...UTILS, 'iron', 'stone', 'boom'], r = (n) => Math.floor(g.R() * n); for (let i = 1; i < 9; i++) g.growBody(p, bodyGain(i));
+    const [g, p] = mk(1, { seed, hull }); p.gold = 1e7; const K = [...WEAPONS, ...UTILS, 'iron', 'stone', 'boom'], r = (n) => Math.floor(g.R() * n); for (let i = 1; i < 9; i++) g.growBody(p, bodyGain(i));
     for (let i = 0; i < 400; i++) {
-      const L = [...p.parts.values()], C = cellsOf(p.parts), c = C[r(C.length)], q = L[r(L.length)], k = K[r(K.length)], lv = PARTS[k].type === 'weapon' ? 1 + r(6) : 1, n0 = total(p); let d = 0;
-      switch (r(5)) { case 0: g.stockUp(p, k, lv, 1); g.cmd(0, { c: 'place', k, lv, x: c[0], y: 1, z: c[1] }); d = 1; break; case 1: case 2: g.cmd(0, { c: 'move', x: q.x, y: q.y, z: q.z, tx: c[0], tz: c[1] }); break; case 3: g.cmd(0, { c: 'remove', x: q.x, y: q.y, z: q.z }); break; default: { const a = L.find((o) => PARTS[o.k].type === 'weapon' && o.lv < 9); if (a) { g.stockUp(p, 'mg', 1, 1); d = g.cmd(0, { c: 'fuse', a: { x: a.x, y: a.y, z: a.z }, b: { k: 'mg', lv: 1, mx: '' } }) ? 0 : 1; } } }
+      const L = [...p.parts.values()], C = cellsOf(p.parts), c = C[r(C.length)], q = L[r(L.length)], k = K[r(K.length)], lv = PARTS[k].type === 'weapon' ? 1 + r(12) : 1, n0 = total(p); let d = 0;
+      switch (r(5)) { case 0: g.stockUp(p, k, lv, 1); g.cmd(0, { c: 'place', k, lv, x: c[0], y: 1, z: c[1] }); d = 1; break; case 1: case 2: g.cmd(0, { c: 'move', x: q.x, y: q.y, z: q.z, tx: c[0], tz: c[1] }); break; case 3: g.cmd(0, { c: 'remove', x: q.x, y: q.y, z: q.z }); break; default: { const a = L.find((o) => PARTS[o.k].type === 'weapon' && o.lv < 20); if (a) g.cmd(0, { c: 'feed', a: { x: a.x, y: a.y, z: a.z }, b: { gold: 900 } }); } }
       clean(p, `${hull} ${seed}/${i}`); assert.equal(total(p), n0 + d, `${i}`); assert.ok(coreOf(p.parts));
     }
     g.arrange(p); clean(p, '자동 배치'); assert.deepEqual([coreOf(p.parts).x, coreOf(p.parts).z], [0, -1]);
@@ -35,15 +35,15 @@ test('선원실은 6칸이고 체력을 지키며 옮겨진다. 막혔거나 갑
   for (const m of [{ tx: 'a' }, { x: 9, y: 9, z: 9, tx: 0, tz: 0 }, { x: 0, y: -1, z: 1 }]) assert.equal(g.cmd(0, { c: 'move', ...m }), false);
 });
 
-test('4등급이 되어 커질 때 막고 있는 부품을 다른 칸이나 보관함으로 옮긴다', () => {
-  const [g, p] = mk(); p.auto = false; p.gold = 1e4; g.R = () => 0; const s = [...p.parts.values()].find((q) => PARTS[q.k].type === 'weapon'); s.lv = 3; s.mx = 'pp'; g.recalc(p);
-  for (const [x, z] of cellsOf(p.parts)) if (!partAt(p.parts, x, 1, z)) g.cmd(0, { c: 'place', k: 'frame', lv: 1, x, y: 1, z }); assert.ok(cellsOf(p.parts).every(([x, z]) => partAt(p.parts, x, 1, z)), '빈칸 없음'); p.inv = { 'mg:1': 1 }; const n = total(p);
-  assert.ok(g.cmd(0, { c: 'fuse', a: { x: s.x, y: s.y, z: s.z }, b: { k: 'mg', lv: 1, mx: '' } })); assert.equal(s.lv, 4); assert.equal(footOf(s).length, 4); clean(p); assert.equal(total(p), n - 1, '쓴 재료 말고는 그대로');
+test('10레벨이 되어 커질 때 막고 있는 부품을 다른 칸이나 보관함으로 옮긴다', () => {
+  const [g, p] = mk(); p.auto = false; p.gold = 1e4; g.growBody(p, 11); const s = [...p.parts.values()].find((q) => PARTS[q.k].type === 'weapon'); s.lv = 9; s.xp = 0; g.recalc(p);
+  for (const [x, z] of cellsOf(p.parts)) if (!partAt(p.parts, x, 1, z)) g.cmd(0, { c: 'place', k: 'frame', lv: 1, x, y: 1, z }); assert.ok(cellsOf(p.parts).every(([x, z]) => partAt(p.parts, x, 1, z)), '빈칸 없음'); p.inv = {}; const n = total(p);
+  assert.ok(g.cmd(0, { c: 'feed', a: { x: s.x, y: s.y, z: s.z }, b: { gold: Math.ceil(needXp(s.k, 9) / RULES.goldXp) } })); assert.equal(s.lv, 10); assert.equal(footOf(s).length, 4); clean(p); assert.equal(total(p), n, '부품은 그대로');
 });
 
-test('부스터는 어떤 길로도 2등급이 되지 않는다', () => {
+test('부스터는 어떤 길로도 2레벨이 되지 않는다', () => {
   assert.equal(maxLvOf('booster'), 1); for (const k of UTILS) if (k !== 'booster') assert.equal(maxLvOf(k), RULES.maxLv, k); const [g, p] = mk(1, { sandbox: true }); p.auto = false; p.inv = { 'booster:1': 3 }; const b = { k: 'booster', lv: 1, mx: '' };
-  assert.equal(g.cmd(0, { c: 'fuse', a: b, b }), false); assert.deepEqual(p.inv, { 'booster:1': 3 }); p.relics.luck = 5; for (let i = 0; i < 6000; i++) { const q = g.rollPart(p, i % 2 ? 'util' : undefined, i % 3); assert.ok(q.lv <= maxLvOf(q.k), `${q.k} ${q.lv}`); }
+  assert.equal(g.cmd(0, { c: 'feed', a: b, b }), false); assert.equal(g.cmd(0, { c: 'feed', a: b, b: { gold: 50 } }), false); assert.deepEqual(p.inv, { 'booster:1': 3 }); p.pt.luck = 15; for (let i = 0; i < 6000; i++) { const q = g.rollPart(p, i % 2 ? 'util' : undefined, i % 3); assert.ok(q.lv <= maxLvOf(q.k), `${q.k} ${q.lv}`); }
   g.cmd(0, { c: 'test', a: 'part', k: 'booster', lv: 5 }); assert.ok(!Object.keys(p.inv).some((h) => h.startsWith('booster') && h !== 'booster:1')); assert.equal(g.cmd(0, { c: 'place', k: 'booster', lv: 2, x: 0, y: 1, z: 2 }), false);
 });
 
@@ -52,9 +52,9 @@ test('벽: 자동 장착은 가장자리에 두르고, 이웃한 벽끼리 이�
   const has = (L) => (x, z) => L.includes(`${x},${z}`), out = (x) => Math.abs(x) > 2; assert.equal(wallMask(has(['1,0', '0,1']), out, 0, 0), 'rf'); assert.equal(wallMask(has(['1,0']), out, 0, 0), 'rl'); assert.equal(wallMask(has([]), out, 2, 0), 'fb');
 });
 
-test('모델: 무기는 모든 등급과 조합에서, 나머지 부품은 돌아가는 부분까지 차지한 칸 안에 들어간다', async () => {
+test('모델: 무기는 모든 레벨과 변형에서, 나머지 부품은 돌아가는 부분까지 차지한 칸 안에 들어간다', async () => {
   const { armGeo, ARMS } = await import('../public/js/arms.js'), M = await import('../public/js/models.js'), { applyModels } = await import('../public/sea/models3d.js');
   const size = (geo, turn) => { const P = geo.attributes.position.array; let m = 0; for (let i = 0; i < P.length; i += 3) m = Math.max(m, turn ? Math.hypot(P[i], P[i + 2]) : Math.max(Math.abs(P[i]), Math.abs(P[i + 2]))); return m; };
-  for (const k of WEAPONS) for (const lv of [1, 2, 3, 4, 7, 10]) for (const e of lv > 1 ? Object.keys(EL) : ['']) for (const slot of ['base', 'top', 'spin']) if (ARMS[k][slot]) { const s = size(armGeo(k, slot, lv, e.repeat(lv - 1)), slot !== 'base'); assert.ok(s <= (lv > 3 ? 1 : 0.5) + 1e-3, `${k} ${lv}${e} ${slot} ${s.toFixed(3)}`); }
+  for (const k of WEAPONS) for (const lv of [1, 6, 9, 10, 15, 20]) for (const e of lv < 2 ? [''] : lv < 10 ? Object.keys(EL) : ['', ...Object.keys(FORMS)]) for (const slot of ['base', 'top', 'spin']) if (ARMS[k][slot]) { const s = size(armGeo(k, slot, lv, [...e].map((c) => c.repeat(5)).join('')), slot !== 'base'); assert.ok(s <= (lv >= RULES.wideLv ? 1 : 0.5) + 1e-3, `${k} ${lv}${e} ${slot} ${s.toFixed(3)}`); }
   for (const sea of [0, 1]) { if (sea) applyModels(); for (const k of Object.keys(PARTS)) { if (WEAPONS.includes(k) || PARTS[k].type === 'lift') continue; for (const slot of ['base', 'top', 'spin']) { if (!M.hasSlot(k, slot)) continue; const P = M.geo(k, slot, 1).attributes.position.array, core = k === 'core'; for (let i = 0; i < P.length; i += 3) { assert.ok(Math.abs(P[i]) <= (core ? 1.5 : 0.5) + 1e-3 && Math.abs(P[i + 2]) <= (core ? 1 : 0.5) + 1e-3, `${k} ${slot} ${P[i]} ${P[i + 2]}`); if (slot !== 'base') assert.ok(Math.hypot(P[i], P[i + 2]) <= 0.5 + 1e-3, `${k} ${slot} 회전`); } } } }
 });

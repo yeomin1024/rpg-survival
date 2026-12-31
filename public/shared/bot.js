@@ -1,5 +1,5 @@
-// VERSION: v9.1.0 — 2026-12-31 — 부스터 강화 제외, 벽 이름, 무너진 부품 규칙 삭제
-import { PARTS, RULES, BUNDLE, bundleRec, bundleCap, LOUNGE, partCost, wd, isGun, enhRate, maxLvOf, gunMul } from './data.js';
+// VERSION: v10.0.0 — 2026-12-31 — 돈으로 기지 레벨·능력, 무기 경험치와 특성을 올린다(invest)
+import { PARTS, RULES, BUNDLE, bundleRec, bundleCap, LOUNGE, partCost, wd, isGun, maxLvOf, gunMul, parseKey, ptsOf, trKeys, trN, canTrait, baseCost, ABIL, abilCost, needXp } from './data.js';
 
 // 안전구역: 상점까지 걸어가 사고, 수리가 끝나면 나온다
 function shop(g, p, A) {
@@ -17,13 +17,28 @@ function shop(g, p, A) {
 const far = (a, b) => { const x = wd(a.x - b.x), z = wd(a.z - b.z); return Math.sqrt(x * x + z * z); };
 const HAZ = { mine: 3, lava: 0, tower: 0 };
 
-// 조합 강화: 가장 센 무기를 보관함 무기로, 단 무기가 넉넉하면 가장 약한 무기로 강화한다. 유틸은 같은 것끼리
-function enhance(g, p) {
-  const G = [...p.guns].sort((a, b) => a.lv - b.lv), I = Object.keys(p.inv).map((h) => { const [k, lv, mx] = h.split(':'); return { k, lv: +lv, mx }; }), at = (q) => ({ x: q.x, y: q.y, z: q.z });
-  const max = Math.min(9, 3 + Math.floor(g.age(p) / 4)), base = [...G].reverse().find((q) => q.lv < maxLvOf(q.k) && enhRate(q.lv) >= 0.2);
-  if (base) { const m = I.filter((o) => isGun(o.k) && o.lv <= base.lv).sort((a, b) => a.lv - b.lv)[0] || (G.length > max && G[0] !== base ? at(G[0]) : null); if (m && g.cmd(p.id, { c: 'fuse', a: at(base), b: m })) return true; }
-  for (const o of I) if (PARTS[o.k].type === 'util') { const q = [...p.parts.values()].find((u) => u.k === o.k && u.lv < maxLvOf(u.k)); if (q) return g.cmd(p.id, { c: 'fuse', a: at(q), b: o }); }
-  return false;
+// 특성을 고르는 차례: 두 글자 변형이나 한 특성 집중을 목표로 정하고, 다 되면 나머지를 채운다
+const PLANS = ['prs', 'bsp', 'afp', 'acp', 'dsp', 'hpr', 'brp', 'abf', 'psb', 'pfs', 'sbp', 'fap'];
+function traits(g, p, q) {
+  q.plan ||= PLANS[Math.floor(g.R() * PLANS.length)]; const at = { x: q.x, y: q.y, z: q.z };
+  while (ptsOf(q.k, q.lv, q.mx) > 0) {
+    const mx = q.mx || '', [a, b] = q.plan, open = (e) => canTrait(q.k, q.lv, mx, e), e = [trN(mx, a) <= trN(mx, b) || !open(b) ? a : b, a, b, q.plan[2], ...trKeys(mx), 'h', 's', 'p', 'a'].find(open);
+    if (!e || !g.cmd(p.id, { c: 'trait', a: at, e })) return;
+  }
+}
+// 돈과 재료를 쓴다: 능력치 점수 → 특성 → 재료를 가장 센 무기에 → 기지 레벨 → 무기 경험치와 기지 능력
+function invest(g, p) {
+  const at = (q) => ({ x: q.x, y: q.y, z: q.z }), cmd = (o) => g.cmd(p.id, o);
+  while (p.sp > 0) if (!cmd({ c: 'stat', k: ['dmg', 'hull', 'dmg', 'hull', 'rate', 'crit', 'critd', 'regen', 'boss'][Math.floor(g.R() * 9)] })) break;
+  const G = [...p.guns].sort((a, b) => b.lv - a.lv || (b.mx || '').length - (a.mx || '').length); for (const q of G) if (ptsOf(q.k, q.lv, q.mx) > 0) traits(g, p, q);
+  const top = G.slice(0, 3).filter((q) => q.lv < maxLvOf(q.k)).sort((a, b) => a.lv - b.lv)[0], I = Object.keys(p.inv).map(parseKey).filter((o) => o.k !== 'gen'); let n = 0;
+  // 보관함에 남은 것은 달 자리가 없던 것이다. 단 것보다 약하면 재료로 쓴다
+  for (const o of I) { if (n++ > 5) break; const same = PARTS[o.k].type === 'util' && [...p.parts.values()].find((u) => u.k === o.k && u.lv < maxLvOf(u.k)); const t = same || top; if (t && p.parts.get(`${t.x},${t.y},${t.z}`) === t && !(isGun(o.k) && G.length && o.lv > G.at(-1).lv && t !== G.at(-1))) cmd({ c: 'feed', a: at(t), b: o, all: true }); }
+  const c = baseCost(p.n + 1); if (p.gold >= c + 15 && p.n < 3 + g.age(p) * 1.6) cmd({ c: 'level' });
+  const spare = p.gold - c * 0.55; if (spare > 40) {
+    if (top && g.R() < 0.6) cmd({ c: 'feed', a: at(top), b: { gold: Math.min(spare, Math.ceil((needXp(top.k, top.lv) - (top.xp || 0)) / RULES.goldXp)) } });
+    else { const L = Object.keys(ABIL).filter((k) => abilCost(k, p.ab[k] || 0) <= spare && (p.ab[k] || 0) < (ABIL[k].max ?? 99) && (k !== 'load' || p.st.light < 0.1) && (k !== 'ram' || p.st.mass > RULES.ramMass)), k = L[Math.floor(g.R() * L.length)]; if (k) cmd({ c: 'abil', k }); }
+  }
 }
 // 남는 돈으로 기지를 두껍게 하고, 보관함 부품을 단다. 싸움터에서도 할 수 있다
 function grow(g, p, hurt) {
@@ -32,17 +47,17 @@ function grow(g, p, hurt) {
   const keep = 40 + g.age(p) * 8; for (let n = 0; n < 3; n++) { const k = p.gold > keep + 160 ? 'alloy' : p.gold > keep ? 'iron' : null; if (!k || !g.mount(p, k, 1)) break; p.gold -= PARTS[k].cost; }
 }
 
-// 0.12초마다 판단한다: ① 위험 피하기 ② 불리하면 후퇴·수리 ③ 이길 상대에게 집중 공격 ④ 꾸러미 ⑤ 경험치가 많은 무리 사냥 ⑥ 전리품
+// 0.12초마다 판단한다: ① 위험 피하기 ② 불리하면 후퇴·수리 ③ 이길 상대에게 집중 공격 ④ 꾸러미 ⑤ 돈이 많은 무리 사냥 ⑥ 전리품
 export function think(g, p, dt) {
   const A = p.ai; A.t = (A.t || 0) - dt; if (A.t > 0) return; A.t = 0.12;
   if (p.foot) return shop(g, p, A);
   if (p.warp > 0) { p.inp = { mx: 0, mz: 0 }; return; }
   const core = g.core(p), cr = core.hp / core.mhp, wr = g.wreck(p), min = g.age(p); let hp = 0, mh = 0; for (const q of p.parts.values()) { hp += q.hp; mh += q.mhp; } const hr = hp / mh; A.run = A.run ? cr < 0.8 || hr < 0.85 : cr < 0.5 || hr < 0.6; const hurt = A.run;
-  if ((A.fix = (A.fix || 0) - 0.12) <= 0) { A.fix = 3; grow(g, p, hurt); if (!hurt && !g.focusOf(p)) enhance(g, p); }
+  if ((A.fix = (A.fix || 0) - 0.12) <= 0) { A.fix = 3; grow(g, p, hurt); if (!hurt && !g.focusOf(p)) invest(g, p); }
   let x = 0, z = 0, n = 0, close = 0, face = null;
   const go = (t, w) => { const a = wd(t.x - p.x), b = wd(t.z - p.z), d = Math.hypot(a, b) || 1; x += (a / d) * w; z += (b / d) * w; return d; };
   // 무기가 실제로 닿는 거리: 가장 센 무기 기준
-  let reach = 3, best = 0; for (const q of p.guns) { const d = PARTS[q.k], v = (d.dmg / d.cd) * gunMul(q.lv); if (v > best) { best = v; reach = g.gunReach(p, q); } }
+  let reach = 3, best = 0; for (const q of p.guns) { const d = PARTS[q.k], v = (d.dmg / d.cd) * gunMul(q.lv, q.mx); if (v > best) { best = v; reach = g.gunReach(p, q); } }
   const edge = p.rad;
 
   // ① 곧 떨어질 공격과 함정에서 비켜선다
@@ -79,7 +94,7 @@ export function think(g, p, dt) {
       if ((p.st.mass >= RULES.ramMass && d < 14) || (d > want + 12 && d < 40)) g.cmd(p.id, { c: 'boost' });
     } else if (king) { const d = far(p, king); face = king; go(king, d > reach * 0.8 + 3 ? 3 : -1.5); if (d < reach + 3) p.focus = king; }
     else if (B && n < 25) { if (go(B.o, 2.4) < 5 + edge && g.nearBundle(p)) g.cmd(p.id, { c: 'use' }); }
-    // ⑤ 가깝고, 경험치가 많고, 이길 만한 몬스터부터
+    // ⑤ 가깝고, 돈이 많고, 이길 만한 몬스터부터
     let t = null, tv = 0; for (const m of g.mobs) if (!m.dead && !m.zone && m.k !== 'king') { const ax = wd(m.x - p.x); if (ax > 90 || ax < -90) continue; const d = far(m, p); if (d > 90 || ((m.d.boss || m.elite) && p.power < m.atk * (m.d.boss ? 7 : 5))) continue; const v = (m.d.xp + 1.5) * (m.elite ? 6 : 1) / (d + 9) ** 1.6; if (v > tv) { tv = v; t = m; } }
     if (t && !foe) { const d = far(t, p); if (d > reach * 0.7) go(t, 1.6); face ||= t; if (t.d.boss && d < reach + t.r) p.focus = t; }
   }

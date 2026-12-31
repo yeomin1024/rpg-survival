@@ -1,11 +1,11 @@
-// VERSION: v9.1.0 — 2026-12-31 — 칸에 맞춘 크기. 무기 모델 표: 무기마다 1·2·5·8등급을 재료 속성별로 늘어놓아 찍는다
+// VERSION: v10.0.0 — 2026-12-31 — 변형 19가지와 레벨별 무기 모델 표
 import { mkdirSync } from 'node:fs'; const S = `${process.env.OUT || '/tmp/rpg-shots'}/`, URL0 = process.env.URL || 'http://localhost:3000'; mkdirSync(S, { recursive: true });
 const HTML = String.raw`<body style="margin:0"><script type="module">
 const q=new URLSearchParams(location.search),sea=q.has('sea'); const T=await import('/vendor/three.module.min.js'); if(sea)(await import('/sea/models3d.js')).applyModels(); const M=await import('/js/models.js'),D=await import('/shared/data.js'),A=await import('/js/arms.js');
-const col=(q.get('c')||'1:,2:p,2:s,2:b,2:a,5:p,5:s,5:b,5:a,8:p,8:s,8:b,8:a').split(','), L=(q.get('k')||'cannon,ballista,rail,mg').split(',');
+const col=(q.get('c')||'1:,6:c,6:f,6:r,10:,12:pr,12:bs,12:af,12:ac,12:hp,12:cd,12:d,12:h,20:f').split(','), L=(q.get('k')||'cannon,ballista,rail,mg').split(',');
 const W=1690,H=L.length*230; const r=new T.WebGLRenderer({antialias:true}); r.setSize(W,H); document.body.append(r.domElement); const s=new T.Scene(); s.background=new T.Color('#4f93ad'); const vw=W/62,vh=H/62; const c=new T.OrthographicCamera(-vw/2,vw/2,vh/2,-vh/2,.1,90); c.position.set(18,18,26); c.lookAt(0,0,0); s.add(new T.HemisphereLight('#f2fbff','#6f9db0',2)); const d=new T.DirectionalLight('#ffe6bd',2.5); d.position.set(18,34,14); s.add(d);
 c.updateMatrixWorld(); const R=new T.Vector3().setFromMatrixColumn(c.matrixWorld,0),U=new T.Vector3().setFromMatrixColumn(c.matrixWorld,1);let tri=0,mx=0;
-L.forEach((k,j)=>col.forEach((h,i)=>{const [l,m]=h.split(':'),lv=+l,mm=m.repeat(lv-1),g=new T.Group();let n=0; for(const x of ['base','top','spin']) if(M.hasSlot(k,x)){const e=new T.Mesh(M.geo(k,x,lv,0,mm),x=='base'?M.partMat:M.topMat(k)); n+=e.geometry.index.count/3; g.add(e)} tri+=n;mx=Math.max(mx,n);g.position.copy(R).multiplyScalar((i-(col.length-1)/2)*vw/col.length).addScaledVector(U,((L.length-1)/2-j)*vh/L.length-.5); g.rotation.y=.5; s.add(g)})); r.render(s,c); window.ok=1; console.log('tri avg',tri/L.length/col.length,'max',mx);
+L.forEach((k,j)=>col.forEach((h,i)=>{const [l,m]=h.split(':'),lv=+l,mm=[...m].map(e=>e.repeat(m.length>1?3:5)).join(''),g=new T.Group();let n=0; for(const x of ['base','top','spin']) if(M.hasSlot(k,x)){const e=new T.Mesh(M.geo(k,x,lv,0,mm),x=='base'?M.partMat:M.topMat(k)); n+=e.geometry.index.count/3; g.add(e)} tri+=n;mx=Math.max(mx,n);g.position.copy(R).multiplyScalar((i-(col.length-1)/2)*vw/col.length).addScaledVector(U,((L.length-1)/2-j)*vh/L.length-.5); g.rotation.y=.5; s.add(g)})); r.render(s,c); window.ok=1; console.log('tri avg',tri/L.length/col.length,'max',mx);
 </script>`;
 import { createRequire } from 'node:module'; const { chromium } = createRequire('/')('playwright');
 const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});

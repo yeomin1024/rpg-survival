@@ -1,4 +1,4 @@
-// VERSION: v9.1.0 — 2026-12-31 — 한 층 배치·선원실·무작위 시작 무기에 맞춤
+// VERSION: v10.0.0 — 2026-12-31 — 동력원이 있어야 무기를 단다
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -24,7 +24,7 @@ test('배치 규칙: 부품은 갑판 위에만, 부력통은 밑에만. 육지�
   assert.equal(whyNot(m, 'frame', 2, 1, 1), null); assert.ok(whyNot(m, 'frame', 3, 0, 0), '옆면에 못 단다'); assert.ok(whyNot(m, 'cannon', 3, 1, 0), '갑판 밖'); assert.equal(whyNot(m, 'hover', 1, -1, 1), null); assert.ok(whyNot(m, 'hover', 1, 1, 1));
   assert.ok(whyNot(m, 'mg', 2, 2, 0), '쌓을 수 없다');
   const land = new Map(); land.body = 0; assert.ok(whyNot(land, 'frame', 3, 0, 0)); assert.deepEqual(boxOf(land), [-2, 2, -2, 2]); assert.deepEqual(bodyOf(land), [2, 2]);
-  for (const n of [21, 27, 60]) for (const k of PART_KEYS) if (k !== 'core') { const q = M(n); q.set(key(0, 1, 0), { x: 0, y: 1, z: 0, k: 'core', lv: 1, hp: 1 }); const s = autoSpot(q, k); assert.ok(s, `${k} 자동 장착`); assert.equal(whyNot(q, k, ...s), null); }
+  for (const n of [21, 27, 60]) for (const k of PART_KEYS) if (k !== 'core') { const q = M(n); q.set(key(0, 1, 0), { x: 0, y: 1, z: 0, k: 'core', lv: 1, hp: 1 }); if (PARTS[k].type === 'weapon') { assert.equal(autoSpot(q, k), null, '동력원이 없으면 무기를 못 단다'); q.set(key(0, 1, 2), { x: 0, y: 1, z: 2, k: 'gen', lv: 1, hp: 1 }); } const s = autoSpot(q, k); assert.ok(s, `${k} 자동 장착`); assert.equal(whyNot(q, k, ...s), null); }
 });
 
 test('성장: 정해진 레벨에서 배 단계가 올라 알림이 가고, 칸 수는 육지판과 같으며, 부품이 떨어지지 않는다', () => {

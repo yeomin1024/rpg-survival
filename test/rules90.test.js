@@ -1,9 +1,9 @@
-// VERSION: v9.1.0 — 2026-12-31 — 한 층 배치·선원실·무작위 시작 무기에 맞춤
+// VERSION: v10.0.0 — 2026-12-31 — 강화·조합 규칙을 rules100 으로 옮기고 필살기·돌진·무기 성능만 남김
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
-import { key, whyNot, autoSpot, partAt } from '../public/shared/build.js';
-import { PARTS, RULES, EL, COMBO, ULTS, DASHES, enhRate, gunMul, footOf, comboOf, partName, MOB_KEYS } from '../public/shared/data.js';
+import { key, autoSpot } from '../public/shared/build.js';
+import { PARTS, EL, ULTS, DASHES, FORMS, MOB_KEYS } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 const GUNS = Object.keys(PARTS).filter((k) => PARTS[k].type === 'weapon');
@@ -13,7 +13,7 @@ const put = (g, p, k, lv = 1, mx = '') => { const c = autoSpot(p.parts, k, lv); 
 
 test('근거리 무기가 없고, 모든 무기가 네 속성 가운데 하나에 특화돼 있다', () => {
   assert.equal(GUNS.length, 11); for (const k of GUNS) { assert.ok(!PARTS[k].mel, k); assert.ok(EL[PARTS[k].el], k); assert.ok(ULTS[k]?.name, k); } for (const k of ['saw', 'blade', 'ram', 'shotgun', 'orbit']) assert.ok(!PARTS[k], k);
-  for (const e of Object.keys(EL)) assert.ok(GUNS.filter((k) => PARTS[k].el === e).length >= 2, e);
+  for (const e of ['p', 's', 'b', 'a']) assert.ok(GUNS.filter((k) => PARTS[k].el === e).length >= 2, e);
   const P = GUNS.filter((k) => PARTS[k].el === 'p' && PARTS[k].dmg), S = GUNS.filter((k) => PARTS[k].el === 's' && PARTS[k].dmg), min = (L, f) => Math.min(...L.map((k) => f(PARTS[k]))), max = (L, f) => Math.max(...L.map((k) => f(PARTS[k]))); assert.ok(min(P, (q) => q.dmg) > max(S, (q) => q.dmg) * 5, '공격력 무기는 한 발이 세다'); assert.ok(max(S, (q) => q.cd) * 5 < min(P, (q) => q.cd), '공격속도 무기는 자주 쏜다');
 });
 
@@ -21,27 +21,9 @@ test('같은 무기를 얻어도 저절로 합쳐지지 않고, 여러 개 달 �
   const [g, p] = mk(); g.give(p, 'mg', 1, 4); assert.equal(p.inv['mg:1'], 4); run(g, 8); assert.equal(p.inv['mg:1'], 4); assert.ok(g.cmd(0, { c: 'mountAll' })); const L = [...p.parts.values()].filter((q) => q.k === 'mg'); assert.equal(L.length, 4); assert.ok(L.every((q) => q.lv === 1));
 });
 
-test('강화 확률: 처음에는 반드시 성공하고 오를수록 낮아지며, 재료 등급이 높으면 오른다. 실패하면 재료만 사라진다', () => {
-  assert.equal(enhRate(1), 1); for (let i = 2; i < RULES.gunLv; i++) assert.ok(enhRate(i) < enhRate(i - 1), `${i}`); assert.ok(enhRate(9) > 0.1); assert.ok(enhRate(5, 4) > enhRate(5));
-  const [g, p] = mk(); p.inv = { 'cannon:1': 1, 'mg:1': 2 }; const a = { k: 'cannon', lv: 1, mx: '' }; assert.ok(g.cmd(0, { c: 'fuse', a, b: { k: 'mg', lv: 1, mx: '' } })); assert.deepEqual(p.inv, { 'mg:1': 1, 'cannon:2:s': 1 });
-  g.R = () => 0.999; assert.ok(g.cmd(0, { c: 'fuse', a: { k: 'cannon', lv: 2, mx: 's' }, b: { k: 'mg', lv: 1, mx: '' } })); assert.deepEqual(p.inv, { 'cannon:2:s': 1 }, '실패: 재료만 사라진다');
-  p.inv = { 'mg:1': 1, 'engine:1': 1 }; for (const [x, y] of [['mg', 'mg'], ['mg', 'engine'], ['engine', 'mg'], ['iron', 'iron'], ['__proto__', 'mg']]) assert.equal(g.cmd(0, { c: 'fuse', a: { k: x, lv: 1, mx: '' }, b: { k: y, lv: 1, mx: '' } }), false, `${x}+${y}`); assert.deepEqual(p.inv, { 'mg:1': 1, 'engine:1': 1 }); for (const m of [{ c: 'fuse' }, { c: 'fuse', a: 1, b: null }, { c: 'fuse', a: { x: 'q' }, b: {} }]) assert.equal(g.cmd(0, m), false);
-});
-
-test('조합: 재료 속성마다 이름과 성능이 다르고, 순서와 상관없이 같은 이름이 붙는다', () => {
-  assert.equal(new Set(Object.values(COMBO)).size, 10); for (const a of GUNS) for (const e of Object.keys(EL)) assert.ok(comboOf(a, e), `${a}+${e} 이름`); assert.equal(comboOf('cannon', 's'), comboOf('mg', 'p')); assert.notEqual(comboOf('cannon', 'p'), comboOf('cannon', 's')); assert.ok(partName('cannon', 2, 'p').includes('파멸'));
-  const [g, p] = mk(), stat = (mx) => { const q = put(g, p, 'cannon', 3, mx), o = { pw: q.pw, rate: q.rate, sp: q.sp, ar: q.ar, bar: q.bar }; p.parts.delete(key(q.x, q.y, q.z)); g.recalc(p); return o; }, P = stat('pp'), S = stat('ss'), B = stat('bb'), A = stat('aa'); assert.ok(P.pw > S.pw && S.rate > P.rate && A.ar > P.ar && B.bar > P.bar, JSON.stringify({ P, S, B, A }));
-});
-
-test('등급이 오르면 피해와 차지하는 칸이 늘고, 재료 속성이 쌓인다', () => {
-  for (let i = 2; i <= 10; i++) assert.ok(gunMul(i) > gunMul(i - 1)); assert.deepEqual([1, 3, 4, 6, 7, 10].map((lv) => footOf({ k: 'cannon', lv }).length), [1, 1, 4, 4, 4, 4]); assert.equal(footOf({ k: 'engine', lv: 5 }).length, 1);
-  const [g, p] = mk(); g.R = () => 0; const q = put(g, p, 'cannon', 6, 'ppppp'); p.inv = { 'mg:1': 1 }; assert.ok(g.cmd(0, { c: 'fuse', a: { x: q.x, y: q.y, z: q.z }, b: { k: 'mg', lv: 1, mx: '' } })); assert.equal(q.lv, 7); assert.equal(q.mx, 'ppppps'); assert.deepEqual(p.inv, {});
-  for (const [i, j] of footOf(q)) { assert.equal(partAt(p.parts, q.x + i, q.y, q.z + j), q); assert.ok(whyNot(p.parts, 'iron', q.x + i, q.y, q.z + j)); } assert.ok(g.cmd(0, { c: 'remove', x: q.x, y: q.y, z: q.z })); assert.equal(p.inv['cannon:7:ppppps'], 1);
-});
-
-test('고유 스킬: 단 부품의 스킬만 고를 수 있고, 무기 11종의 필살기가 모두 피해를 준다', () => {
+test('고유 스킬: 단 부품의 스킬만 고를 수 있고, 무기 11종과 변형 19가지의 필살기가 모두 피해를 준다', () => {
   const [g, p] = mk(); put(g, p, 'mortar'); put(g, p, 'layer'); assert.equal(g.cmd(0, { c: 'skill', s: 'ult', k: 'rail' }), false); assert.ok(g.cmd(0, { c: 'skill', s: 'ult', k: 'mortar' })); assert.ok(g.cmd(0, { c: 'skill', s: 'dash', k: 'layer' })); assert.equal(g.cmd(0, { c: 'skill', s: 'dash', k: '__proto__' }), false); assert.deepEqual([p.sk, p.dk], ['mortar', 'layer']);
-  for (const k of GUNS) { const [h, u] = mk(); u.x = u.z = u.a = 0; put(h, u, k); u.sk = k; const M = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * 6.283, m = h.addMob(MOB_KEYS[0], Math.sin(a) * 8, Math.cos(a) * 8, 0); m.hp = m.mhp = 1e7; m.atk = 0; m.d = { ...m.d, spd: 0, boss: true }; return m; }), sum = () => M.reduce((a, m) => a + m.mhp - m.hp, 0), base = (run(h, 3), sum()); for (const m of M) m.hp = m.mhp; u.ult = 100; assert.ok(h.cmd(0, { c: 'ult' }), k); run(h, 3); assert.ok(sum() > base * 1.3, `${k} ${base | 0} ${sum() | 0}`); }
+  for (const f of [...GUNS, ...Object.keys(FORMS)]) { const F = FORMS[f], k = F ? 'mg' : f, [h, u] = mk(); u.x = u.z = u.a = 0; put(h, u, k, F ? 9 : 1, F ? [...f].map((e) => e.repeat(f.length > 1 ? 3 : 5)).join('') : ''); assert.deepEqual([u.sk, u.sf], [k, F ? f : '']); u.st.crit = 0; const M = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * 6.283, m = h.addMob(MOB_KEYS[0], Math.sin(a) * 8, Math.cos(a) * 8, 0); m.hp = m.mhp = 1e7; m.atk = 0; m.d = { ...m.d, spd: 0, boss: true }; return m; }), sum = () => M.reduce((a, m) => a + m.mhp - m.hp, 0), base = (run(h, 3), sum()); for (const m of M) m.hp = m.mhp; u.ult = 100; assert.ok(h.cmd(0, { c: 'ult' }), k); run(h, 3); assert.ok(sum() > base * 1.3, `${f} ${base | 0} ${sum() | 0}`); }
 });
 
 test('고유 돌진: 유틸 14종의 돌진이 오류 없이 돌고, 효과가 있다', () => {

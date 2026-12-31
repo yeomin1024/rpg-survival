@@ -1,7 +1,7 @@
-// VERSION: v9.1.0 — 2026-12-31 — 모델이 차지한 칸 밖으로 나가지 않게 맞춤(fit)
+// VERSION: v10.0.0 — 2026-12-31 — 특성 9종의 장식(KIT), 변형하면 두 특성의 장식과 떠오르는 관(crown), 1~20레벨 크기(roomOf)
 // 좌표는 부품 칸과 같다(칸 가운데 0, 앞이 +z). base 고정, top 조준, spin 계속 회전, tip 포구 자리.
 import * as THREE from '../vendor/three.module.min.js';
-import { PARTS, EL, subOf, footStep } from '../shared/data.js';
+import { PARTS, EL, RULES, subOf, trN, formOf, footStep } from '../shared/data.js';
 
 const TAU = Math.PI * 2, V = (a) => new THREE.Vector3(...a), col = new THREE.Color();
 export const armMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#5c656f', shininess: 48 });
@@ -82,7 +82,7 @@ const SEA = {
 export let ARMS = COMMON;
 export const seaArms = () => { ARMS = { ...COMMON, ...SEA }; };
 
-// ── 등급과 조합에 따라 바뀌는 모습. 두 번째 속성(강화 재료)이 장식의 종류를, 등급이 장식의 양과 크기를 정한다
+// ── 특성에 따라 바뀌는 모습. 가장 많이 올린 특성이 장식의 종류를, 그 단계가 장식의 양과 크기를 정한다. 변형하면 두 특성의 장식을 모두 단다
 // H 포신 높이, L 포구까지의 길이, t 단계 1~3
 const KIT = {
   // 공격력: 두꺼운 장갑판, 포구의 뿔, 뒤쪽 붉은 왕관
@@ -111,19 +111,53 @@ const KIT = {
     if (t > 1) { a.ring(0, H + 0.12, -0.36, 0.56, 0.035, BRASS); a.ring(0, H + 0.12, -0.36, 0.48, 0.025, c, 'z', 1.7, 22); turn(8, (u) => a.rod([Math.sin(u) * 0.56, H + 0.12 + Math.cos(u) * 0.56, -0.36], [Math.sin(u) * 0.72, H + 0.12 + Math.cos(u) * 0.72, -0.36], 0.035, 0.005, BRASS, 5, 1)); }
     if (t > 2) { a.ring(0, H + 0.12, -0.46, 0.84, 0.03, c, 'z', 1.6, 26); for (const q of [-1, 1]) for (const z of [-0.2, 0.34]) { a.crystal(q * 0.66, H + 0.28, z, 0.075, 0.26, c, 1.6); a.rod([q * 0.66, H + 0.28, z], [q * 0.66, H + 0.12, z], 0.055, 0.004, c, 6, 0, 1.6); } }
   },
+  // 내구도: 앞을 막는 방패와 겹겹의 장갑판, 굵은 리벳
+  h(a, H, L, t) {
+    const c = EL.h.c; for (const q of [-1, 1]) { for (let i = 0; i < t; i++) a.box(q * (0.4 + i * 0.09), H - 0.04 - i * 0.05, 0.06 - i * 0.06, 0.08, 0.5 - i * 0.06, 0.8, i % 2 ? c : '#5e6e80', 0.04); for (const z of [-0.24, 0.06, 0.36]) a.ball(q * (0.45 + (t - 1) * 0.09), H + 0.08, z, 0.045, '#eaf4ff', 1, 1.1, 6); a.plate([[0.12, -0.36], [0.5, -0.3], [0.56, 0.24], [0.34, 0.42], [0.12, 0.3]].map(([x, y]) => [q * x, y]), 0.06, '#7f93a8', at(0, H, L * 0.42)); a.plate([[0.18, -0.24], [0.42, -0.2], [0.46, 0.16], [0.2, 0.2]].map(([x, y]) => [q * x, y]), 0.03, c, at(0, H, L * 0.42 + 0.07)); }
+    if (t > 1) a.box(0, H + 0.36, -0.12, 0.7, 0.1, 0.62, '#5e6e80', 0.04); if (t > 2) for (const [x, h] of [[-0.24, 0.34], [0, 0.5], [0.24, 0.34]]) a.crystal(x, H + 0.4, -0.16, 0.08, h, '#eaf4ff', 1.2, [x * 0.8, -0.2]);
+  },
+  // 공격 둔화: 서리 낀 포구 고리와 자라난 얼음
+  c(a, H, L, t) {
+    const c = EL.c.c; a.ring(0, H, L * 0.92, 0.25, 0.05, '#d8f4ff', 'z', 1.2); for (let i = 0; i < 4 + t * 3; i++) { const u = i * 2.4, z = -0.4 + ((i * 0.37) % 1) * (L * 0.8 + 0.3); a.crystal(Math.sin(u) * 0.26, H + 0.06 + Math.cos(u) * 0.2, z, 0.055 + t * 0.012, 0.24 + t * 0.09, i % 3 ? c : '#f2fcff', 1.35, [Math.sin(u) * 1.1, 0.3]); }
+    if (t > 1) for (const q of [-1, 1]) { a.crystal(q * 0.46, H - 0.12, -0.2, 0.12, 0.7, '#b8ecff', 1.3, [q * 0.5, -0.3]); a.crystal(q * 0.52, H - 0.14, 0.14, 0.09, 0.5, c, 1.3, [q * 0.7, 0.1]); }
+    if (t > 2) turn(6, (u) => a.crystal(Math.sin(u) * 0.62, H + 0.34 + Math.cos(u) * 0.62, -0.36, 0.06, 0.3, '#f2fcff', 1.5, [Math.sin(u) * 1.2, -0.1]));
+  },
+  // 지속 피해: 부글거리는 독 탱크와 관
+  f(a, H, L, t) {
+    const c = EL.f.c; for (const q of [-1, 1]) { a.ball(q * 0.4, H + 0.1, -0.2, 0.15 + t * 0.025, c, 1.25, 1.25, 12); a.ring(q * 0.4, H + 0.1, -0.2, 0.17 + t * 0.025, 0.03, '#33402a', 'y'); a.rod([q * 0.4, H + 0.02, -0.05], [q * 0.2, H, L * 0.8], 0.045, 0.04, '#4a5a30', 7); a.ball(q * 0.2, H, L * 0.82, 0.07, '#e2ffa8', 1, 1.5, 7); }
+    if (t > 1) { a.ring(0, H, L * 0.94, 0.24, 0.05, '#4a5a30'); for (let i = 0; i < 5; i++) a.ball(Math.sin(i * 2.1) * 0.24, H + 0.34 + (i % 3) * 0.1, -0.3 + i * 0.14, 0.05 + (i % 2) * 0.03, i % 2 ? c : '#e2ffa8', 1, 1.5, 7); }
+    if (t > 2) for (const q of [-1, 1]) { a.rod([q * 0.3, H + 0.2, -0.42], [q * 0.44, H + 0.9, -0.5], 0.09, 0.07, '#33402a', 8, 0); a.ring(q * 0.44, H + 0.9, -0.5, 0.09, 0.03, c, 'y', 1.7); a.ball(q * 0.44, H + 0.98, -0.5, 0.09, c, 1, 1.5, 8); }
+  },
+  // 관통: 포신을 따라 뻗은 창날과 분홍 유도 레일
+  r(a, H, L, t) {
+    const c = EL.r.c; for (const q of [-1, 1]) { a.box(q * 0.2, H + 0.02, L * 0.5, 0.05, 0.1, L * 0.9, '#4a3040', 0.02); a.box(q * 0.235, H + 0.02, L * 0.5, 0.02, 0.05, L * 0.84, c, 0.005, 0, 0, 1.6); a.rod([q * 0.2, H + 0.02, L * 0.94], [q * 0.12, H + 0.02, L * 1.16], 0.05, 0.004, STEEL, 5, 1); }
+    if (t > 1) for (const q of [-1, 1]) { a.plate([[0.06, 0.52], [0.24, -0.3], [0.1, -0.42]].map(([x, y]) => [q * x, y]), 0.035, '#ffc0e0', at(q * 0.2, H + 0.12, 0.1, 0, 0, q * 0.5)); a.ring(0, H, L * (0.5 + q * 0.18), 0.2, 0.026, c, 'z', 1.6); }
+    if (t > 2) { a.rod([0, H + 0.2, -0.3], [0, H + 0.26, L * 1.1], 0.07, 0.004, STEEL, 6, 1); a.rod([0, H + 0.2, -0.3], [0, H + 0.34, -0.8], 0.06, 0.004, c, 6, 1, 1.5); for (const q of [-1, 1]) a.crystal(q * 0.34, H + 0.1, -0.44, 0.07, 0.66, c, 1.5, [q * 0.5, -0.8]); }
+  },
+  // 무력화: 전자 코일과 갈라진 안테나
+  d(a, H, L, t) {
+    const c = EL.d.c; for (let i = 0; i < t + 1; i++) a.ring(0, H, L * (0.3 + i * 0.18), 0.21, 0.035, i % 2 ? '#c87a3a' : c, 'z', i % 2 ? 1 : 1.7); for (const q of [-1, 1]) { a.rod([q * 0.34, H, -0.24], [q * 0.4, H + 0.4 + t * 0.12, -0.28], 0.05, 0.03, '#3a4468', 7); a.ball(q * 0.4, H + 0.44 + t * 0.12, -0.28, 0.08 + t * 0.012, '#ccd6ff', 1, 1.6, 8); }
+    if (t > 1) { for (const q of [-1, 1]) for (let i = 0; i < 3; i++) a.ring(q * (0.35 + i * 0.012), H + 0.12 + i * 0.12, -0.25, 0.1, 0.02, '#c87a3a', 'y'); a.rod([-0.1, H + 0.16, L * 0.7], [-0.16, H + 0.24, L * 1.04], 0.035, 0.01, c, 5, 1, 1.6); a.rod([0.1, H + 0.16, L * 0.7], [0.16, H + 0.24, L * 1.04], 0.035, 0.01, c, 5, 1, 1.6); }
+    if (t > 2) { a.ring(0, H + 0.5, -0.3, 0.5, 0.03, c, 'y', 1.7, 24); a.ring(0, H + 0.62, -0.3, 0.36, 0.025, '#ccd6ff', 'y', 1.6, 20); }
+  },
 };
-export const kitTier = (lv) => (lv < 2 ? 0 : lv < 4 ? 1 : lv < 7 ? 2 : 3);
-// 등급별 반지름(칸). 조준하며 한 바퀴 돌아도 차지한 칸(1칸 = 0.5, 2×2 칸 = 1) 밖으로 나가지 않는다
-export const ROOM = [0.44, 0.46, 0.48, 0.76, 0.81, 0.86, 0.9, 0.93, 0.96, 0.98];
+export const kitTier = (n) => (n < 1 ? 0 : n < 3 ? 1 : n < 5 ? 2 : 3);                                   // 특성 단계 → 장식 단계
+// 레벨별 반지름(칸). 조준하며 한 바퀴 돌아도 차지한 칸(1칸 = 0.5, 2×2 칸 = 1) 밖으로 나가지 않는다
+export const roomOf = (lv) => (lv < RULES.wideLv ? 0.41 + ((lv - 1) / (RULES.wideLv - 2)) * 0.07 : 0.76 + ((lv - RULES.wideLv) / (RULES.gunLv - RULES.wideLv)) * 0.22);
+// 변형한 무기: 뒤쪽에 떠오르는 관. 두 빛깔이 번갈아 빛난다
+const crown = (a, H, c, c2) => { a.ring(0, H + 0.42, -0.46, 0.42, 0.04, BRASS, 'z', 1, 26); a.ring(0, H + 0.42, -0.46, 0.34, 0.025, c, 'z', 1.8, 24); for (let i = -3; i <= 3; i++) { const u = i * 0.5; a.crystal(Math.sin(u) * 0.46, H + 0.42 + Math.cos(u) * 0.46, -0.46, 0.055, i % 2 ? 0.26 : 0.42, i % 2 ? c2 : c, 1.7, [Math.sin(u) * 1.1, 0]); } a.ball(0, H + 0.42, -0.46, 0.11, c2, 1, 1.8, 10); };
 const TOP = (k) => (ARMS[k].top ? 'top' : 'base');                                                       // 장식을 다는 부분
 const raw = (k, slot, lv, mx) => {
-  const f = ARMS[k][slot], a = new Arm(), t = kitTier(lv), e = subOf(mx || ''), own = PARTS[k].el; f(a); a.n0 = a.P.length;                // n0 뒤는 장식
-  if (t && e) {
-    // 등급이 오를수록 쇠붙이에 재료 속성의 빛깔이 밴다
-    const m = [0, 0.1, 0.17, 0.24][t]; col.set(EL[e].c); for (let i = 0; i < a.C.length; i += 3) { a.C[i] += (col.r * 0.8 - a.C[i]) * m; a.C[i + 1] += (col.g * 0.8 - a.C[i + 1]) * m; a.C[i + 2] += (col.b * 0.8 - a.C[i + 2]) * m; }
-    if (slot === TOP(k)) { const [, y, z] = ARMS[k].tip, long = z > 0.55; KIT[e](a, long ? Math.min(y, 0.45) : 0.12, long ? z : 0.72, t); }
-    // 받침: 무기 자신의 속성 빛깔 고리. 같은 속성으로만 강화했으면 네 귀퉁이에 큰 수정이 솟는다
-    if (slot === 'base') { a.ring(0, -0.4, 0, 0.5, 0.045, EL[own].c, 'y', 1.6, 20); if (e === own) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) a.crystal(x * 0.42, -0.42, z * 0.42, 0.06 + t * 0.015, 0.22 + t * 0.12, EL[own].c, 1.5, [x * 0.35, z * 0.35]); }
+  const f = ARMS[k][slot], a = new Arm(), e = subOf(mx || ''), form = formOf(mx || ''), t = kitTier(trN(mx, e)), own = PARTS[k].el; f(a); a.n0 = a.P.length;      // n0 뒤는 장식
+  if (e) {
+    // 많이 올릴수록 쇠붙이에 특성의 빛깔이 밴다. 변형하면 더 진하다
+    const m = form ? 0.34 : [0, 0.12, 0.2, 0.28][t]; col.set(EL[e].c); for (let i = 0; i < a.C.length; i += 3) { a.C[i] += (col.r * 0.8 - a.C[i]) * m; a.C[i + 1] += (col.g * 0.8 - a.C[i + 1]) * m; a.C[i + 2] += (col.b * 0.8 - a.C[i + 2]) * m; }
+    if (slot === TOP(k)) {
+      const [, y, z] = ARMS[k].tip, long = z > 0.55, H = long ? Math.min(y, 0.45) : 0.12, L = long ? z : 0.72, two = form.length === 2;
+      KIT[two ? form[0] : e](a, H, L, two ? 2 : t); if (two) KIT[form[1]](a, H + 0.02, L * 0.96, 2); if (form) crown(a, H, EL[form[0]].c, EL[form[1] || form[0]][two ? 'c' : 'c2']);
+    }
+    // 받침: 특성 빛깔 고리. 한 특성을 끝까지 올리면 네 귀퉁이에 큰 수정이 솟는다
+    if (slot === 'base') { a.ring(0, -0.4, 0, 0.5, 0.045, EL[form[1] || own].c, 'y', 1.6, 20); if (form.length === 1) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) a.crystal(x * 0.42, -0.42, z * 0.42, 0.1, 0.55, EL[e].c, 1.5, [x * 0.35, z * 0.35]); }
   }
   return a;
 };
@@ -131,7 +165,7 @@ const raw = (k, slot, lv, mx) => {
 const fits = new Map();
 export function fit(k, lv = 1, mx = '') {
   const h = `${k}/${lv}/${mx}`; if (fits.has(h)) return fits.get(h);
-  const R = ROOM[lv - 1], S = R * 2.15, o = { sy: S, h: 0 };
+  const R = roomOf(lv), S = R * 2.15, o = { sy: S, h: 0 };
   for (const slot of ['top', 'spin', 'base']) {
     if (!ARMS[k][slot]) continue; const { P, n0 } = raw(k, slot, lv, mx), turns = slot !== 'base'; let z0 = 0, z1 = 0, y1 = 0; for (let i = 0; i < P.length; i += 3) { if (i < n0) { z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); } y1 = Math.max(y1, P[i + 1]); }
     const oz = slot === 'top' ? -(z0 + z1) / 2 : 0, size = (x, z, i0 = 0, i1 = n0) => { let m = 0; for (let i = i0; i < i1; i += 3) { const a = Math.abs(P[i]) * x, b = Math.abs(P[i + 2] + oz) * z, d = turns ? Math.sqrt(a * a + b * b) : Math.max(a, b); if (d > m) m = d; } return m; };

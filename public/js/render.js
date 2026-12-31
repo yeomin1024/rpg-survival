@@ -1,9 +1,9 @@
-// VERSION: v9.1.0 — 2026-12-31 — 글씨는 가까울 때만, 사거리 흰색·빨간색, 3D 조립 화면 삭제
+// VERSION: v10.0.0 — 2026-12-31 — 변형 빛, 특성 색 탄, 부품 보호막(bub)·무력화(zap)·관통(pierce) 효과, 둔화·지속 피해 표시
 import * as THREE from '../vendor/three.module.min.js';
 import { hasSlot, topMat, mesh, merge, bake, simple, geo, partMat, hotMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, AVATAR, bodyGeo } from './models.js';
 import { Fx, F } from './fx.js';
-import { ARMS, fit, kitTier } from './arms.js';
-import { EL, subOf, partName, midOf, OBJS, BUNDLE, NEAR_TXT, bundleRec, bundleCap, sizeAt, LV_COLORS, BOXES, ITEMS, ITEM_KEYS, SAFE, LOUNGE, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, wd } from '../shared/data.js';
+import { ARMS, fit } from './arms.js';
+import { EL, formOf, lvColor, partName, midOf, OBJS, BUNDLE, NEAR_TXT, bundleRec, bundleCap, sizeAt, BOXES, ITEMS, ITEM_KEYS, SAFE, LOUNGE, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, wd } from '../shared/data.js';
 import { key, inBody, cellsOf, wallMask } from '../shared/build.js';
 import { log } from '../shared/log.js';
 import { tx } from './text.js';
@@ -21,7 +21,7 @@ export const QUALITY = [
 ];
 
 // 전리품의 빛 색: 부품은 등급 색, 나머지는 종류마다 다르다
-export const dropColor = (t, d) => (t === 'part' ? LV_COLORS[(d[6] || 1) - 1] : { coin: '#ffd440', box: '#ffa630', ibox: '#4fc4ff', hbox: '#c070ff', hibox: '#3affc8', heal: '#6aff90', magnet: '#ff6a9a', bomb: '#ff7a3a' }[t] || '#5affd8');
+export const dropColor = (t, d) => (t === 'part' ? lvColor(PART_KEYS[d[4]], d[6] || 1) : { coin: '#ffd440', box: '#ffa630', ibox: '#4fc4ff', hbox: '#c070ff', hibox: '#3affc8', heal: '#6aff90', magnet: '#ff6a9a', bomb: '#ff7a3a' }[t] || '#5affd8');
 export class View {
   constructor(canvas, over, touch) {
     this.touch = touch; this.Q = QUALITY[this.ql = touch ? 1 : 2]; this.auto = true; this.gy = 0; this.over = over; this.x2 = over.getContext('2d');
@@ -135,7 +135,7 @@ export class View {
       if (M.ball) { const m = add(geo(k, 'ball'), x, y - 0.02, z); m.quaternion.copy(c.bq); c.balls.push(m); }
       if (hasSlot(k, 'top')) { const m = add(geo(k, 'top', lv, 0, mx), x, y, z, topMat(k)); m.at0 = [x, y + Y0, z]; m.rotation.order = 'YXZ'; c.tops.set(key(px, py, pz), { m, a: 0, k, tip: fit(k, lv, mx).tip }); }
       if (hasSlot(k, 'spin')) { const m = add(geo(k, 'spin', lv, 0, mx), x, y, z, topMat(k)); c.spins.push([m, 2]); }
-      if (ARMS[k] && kitTier(lv) > 2) c.aura.push([x, y + Y0, z, EL[subOf(mx) || PARTS[k].el].c, 3 + (lv - 7) * 3]);
+      if (ARMS[k] && !evo) formOf(mx).split('').forEach((e, i, L) => c.aura.push([x, y + Y0, z, EL[e].c, (5 + lv * 0.4) / L.length]));   // 변형한 무기는 특성의 빛을 뿜는다
       c.by.push(c.vis.children.slice(from));
     }
     c.top = top; fix.push([((this.flagG ??= {})[color] ??= mesh(this.flag(color))), -1.3, 1.3 + Y0, -1.3]);
@@ -161,7 +161,7 @@ export class View {
   muzzle(e) {
     const c = this.cars.get(e.who), T = c?.tops?.get(e.i), dx = e.tx - e.x, dz = e.tz - e.z, L = Math.hypot(dx, dz) || 1, d = [dx / L, dz / L]; if (T) { T.to = Math.atan2(dx, dz); T.kick = 1; }
     const q = !T && c?.map.get(e.i), tip = T?.tip || (q && ARMS[q.k] ? fit(q.k, q.lv, q.mx).tip : [0, 0.2, 0.6]), s = c?.sz || 1, o = T ? V(0, 0, 0).applyMatrix4(T.m.matrixWorld) : q ? V(q.at[0], q.at[1] + Y0, q.at[2]).applyMatrix4(c.vis.matrixWorld) : V(e.x, (e.y ?? 0.4) + 1.1, e.z);
-    return [[o.x + d[0] * tip[2] * s, o.y + tip[1] * s, o.z + d[1] * tip[2] * s], d, s * (1 + ((e.l || 1) - 1) * 0.07)];
+    return [[o.x + d[0] * tip[2] * s, o.y + tip[1] * s, o.z + d[1] * tip[2] * s], d, s * (1 + ((e.l || 1) - 1) * 0.035)];
   }
   // 돌진: 고물에서 뿜는 물보라(육지는 불꽃)와 옆을 스치는 바람 줄기
   jet(c, x, z, vx, vz, dt) {
@@ -190,7 +190,7 @@ export class View {
         case 'hit': if (Math.random() < 0.45) { f.glow(e.x, 1, e.z, e.c ? 2.4 : 1.4, e.c ? '#ffd23a' : '#fff0c8', 0.1, 0.8); f.sparks(e.x, 1, e.z, e.c ? 5 : 2, 6, '#ffe0a0', { life: 0.25, len: 0.5 }); } if (e.by === me) sfx('hit'); break;
         case 'hurt': f.sparks(e.x, e.y + 1, e.z, 4, 6, '#ffb060', { life: 0.35, len: 0.6 }); f.smoke(e.x, e.y + 1, e.z, 1, 0.8, ['#c8a888', '#6a5a54'], { life: 0.5 }); if (e.who === me) { this.shake = Math.max(this.shake, 0.12); sfx('hurt'); } break;
         case 'shot': {
-          const [P, d, sz] = this.muzzle(e), k = e.k, D = Math.max(1, Math.hypot(e.tx - P[0], e.tz - P[2])), Y = W(e.tx, e.tz) + 0.6, to = [e.tx, Y, e.tz], hot = e.v ? '#ff8ae8' : e.m && e.l > 2 ? EL[e.m].c : null, a = Math.atan2(d[0], d[1]);
+          const [P, d, sz] = this.muzzle(e), k = e.k, D = Math.max(1, Math.hypot(e.tx - P[0], e.tz - P[2])), Y = W(e.tx, e.tz) + 0.6, to = [e.tx, Y, e.tz], hot = e.m ? EL[e.m].c : null, a = Math.atan2(d[0], d[1]);
           if (k === 'mg') { f.shot(P, to, D / 78, { c: hot || '#ffe08a', tr: 'tracer', s: 0.85 * sz, end: (q) => { if (Math.random() < 0.5) f.sparks(q.x, q.y, q.z, 2, 4, '#ffd890', { life: 0.2, len: 0.35 }); } }); f.glow(...P, 1.3 * sz, hot || '#ffc060', 0.05); if (Math.random() < 0.5) f.add({ x: P[0], y: P[1], z: P[2], s: [0.9 * sz, 1.2 * sz], c: ['#fff0c0'], life: 0.05, add: 1, f: F.star }); if (Math.random() < 0.2) f.smoke(...P, 1, 0.6, ['#d8d4cc', '#a8a4a0'], { life: 0.45, a: 0.3 }); if (own) sfx('stab'); }
           else if (k === 'ballista') { f.shot(P, to, D / 55, { kind: 'spear', tr: 'spear', c: hot || '#c8fff0', s: 1.05 * sz }); f.glow(...P, 1.6 * sz, hot || '#c8fff0', 0.09, 0.7); f.smoke(...P, 2, 0.7 * sz, ['#f0ece4', '#c8c4bc'], { life: 0.4, a: 0.35, vx: d[0] * 3, vz: d[1] * 3 }); if (own) sfx('fire'); }
           else if (k === 'cannon' || k === 'mortar') { const m = k === 'mortar'; f.muzzle(P, d, (m ? 1.35 : 1.1) * sz, hot || '#ffb040'); f.shot(P, to, e.t, { kind: 'ball', tr: 'shell', arc: 1, c: hot || '#ff9a40', s: (m ? 0.95 : 0.7) * (e.v ? 1.3 : 1) * sz }); if (own) { this.shake = Math.max(this.shake, m ? 0.16 : 0.09); sfx('boom'); } }
@@ -200,7 +200,7 @@ export class View {
           else if (k === 'poison' || k === 'gravity') { const p = k === 'poison', c = p ? '#9af040' : '#a060ff'; f.glow(...P, 2 * sz, c, 0.14); f.smoke(...P, 2, 0.8 * sz, [c, p ? '#4a8a20' : '#4a2a8a'], { life: 0.4, a: 0.5, vx: d[0] * 3, vz: d[1] * 3 }); f.shot(P, to, e.t, { tr: 'orb', arc: 1, c, s: (p ? 0.8 : 1.15) * sz, dim: p }); if (own) sfx('dash'); }
           else if (k === 'drone') { f.shot(P, [e.tx, Y + 0.3, e.tz], Math.max(0.12, e.t), f.sea ? { kind: 'gull', tr: 'gull', c: '#ffffff', s: 0.95 * sz } : { kind: 'ball', tr: 'tracer', c: '#8ae0ff', s: 0.4 * sz }); if (own && Math.random() < 0.4) sfx('stab'); }
         } break;
-        case 'bolt': { const [P] = this.muzzle({ ...e, tx: e.pts[0], tz: e.pts[1] }); let a = P; const bc = e.m && e.l > 2 ? EL[e.m].c : '#7ad0ff'; f.glow(...P, 2.6, bc, 0.16); for (let i = 0; i < e.pts.length; i += 2) { const b = [e.pts[i], W(e.pts[i], e.pts[i + 1]) + 0.7, e.pts[i + 1]]; f.bolt(a, b, bc); a = b; } if (own) sfx('frost'); } break;
+        case 'bolt': { const [P] = this.muzzle({ ...e, tx: e.pts[0], tz: e.pts[1] }); let a = P; const bc = e.m ? EL[e.m].c : '#7ad0ff'; f.glow(...P, 2.6, bc, 0.16); for (let i = 0; i < e.pts.length; i += 2) { const b = [e.pts[i], W(e.pts[i], e.pts[i + 1]) + 0.7, e.pts[i + 1]]; f.bolt(a, b, bc); a = b; } if (own) sfx('frost'); } break;
         case 'boom': f.boom(e.x, W(e.x, e.z), e.z, e.r); { const q = Math.hypot(e.x - this.look.x, e.z - this.look.z); if (q < 14) this.shake = Math.max(this.shake, Math.min(0.3, e.r * 0.05) * (1 - q / 14)); } break;
         case 'pop': { const y = W(e.x, e.z) + 0.6; f.flat(e.x, e.z, [e.r * 0.6, e.r * 2.1], EL.a.c, 0.26, F.ring, 0.9); f.glow(e.x, y, e.z, e.r * 1.8, EL.a.c, 0.14, 0.8); f.sparks(e.x, y, e.z, 4, 6, EL.a.c2, { life: 0.3, len: 0.5 }); } break;
         case 'fire': { const y = W(e.x, e.z); for (let i = f.k(16, e.x, e.z); i > 0; i--) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * e.r; f.add({ x: e.x + Math.cos(a) * r, y: y + 0.2, z: e.z + Math.sin(a) * r, vx: 0, vy: 1.6 + Math.random() * 1.8, vz: 0, s: [1.3, 0.5], c: ['#fff0b0', '#ffa030', '#e04818', '#4a2018'], life: 0.7 + Math.random() * 0.7, wait: Math.random() * 0.9, a: 0.9, add: 0.8, er: 0.7, vr: 2 }); } f.flat(e.x, e.z, [e.r * 2, e.r * 2.3], '#ff8a30', 1.4, F.glow, 0.6); } break;
@@ -222,7 +222,11 @@ export class View {
         case 'level': case 'portal': f.flat(e.x, e.z, [2, 13], '#8fe8ff', 0.8); f.add({ x: e.x, y: 5, z: e.z, dx: 0, dy: 1, dz: 0, fix: 1, len: 11, s: [8, 3], c: ['#fff6c8', '#ffd860', '#8fe8ff'], life: 1.1, add: 1, f: F.pillar }); f.sparks(e.x, 1, e.z, 16, 9, '#ffe890', { g: 4, life: 0.9, up: 1.6 }); sfx(e.e === 'portal' ? 'open' : 'level'); break;
         case 'boost': f.flat(e.x, e.z, [2, 9], '#ffffff', 0.35, F.ring, 0.6); if (own) sfx('dash'); break;
         case 'place': sfx('build'); break;
-        case 'shield': f.flat(e.x, e.z, [5, 8], '#6fc0ff', 0.25, F.ring, 0.6); break;
+        case 'shield': { const c = this.cars.get(e.who), r = c?.g.visible ? Math.max(4, (c.hl || 2) * c.sz * 1.5) : 4; f.flat(e.x, e.z, [r * 1.7, r * 2.2], '#6fc0ff', 0.25, F.ring, 0.6); f.glow(e.x, W(e.x, e.z) + 1.5, e.z, r * 1.6, '#6fc0ff', 0.14, 0.22); } break;
+        // 부품 보호막: 막는 동안 둥근 막이 비치고, 깨지면 조각이 튄다
+        case 'bub': { const y = W(e.x, e.z) + 1.4; f.glow(e.x, y, e.z, e.r * 2, e.off ? '#ffffff' : '#5ae0ff', 0.2, 0.32); f.add({ x: e.x, y, z: e.z, s: [e.r * 1.9, e.r * 2.1], c: ['#dffaff', '#5ac8ff'], life: 0.22, a: 0.55, add: 1, f: F.ring }); if (e.off) f.sparks(e.x, y, e.z, 14, 9, '#aef0ff', { life: 0.5, len: 0.6 }); } break;
+        case 'zap': { const y = W(e.x, e.z) + 1.3; f.glow(e.x, y, e.z, e.r * 2.6, EL.d.c, 0.25, 0.8); for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, r = e.r * 1.1; f.bolt([e.x + Math.sin(a) * r, y + 0.7, e.z + Math.cos(a) * r], [e.x - Math.sin(a) * r, y - 0.5, e.z - Math.cos(a) * r], EL.d.c2); } if (e.who === me) sfx('frost'); } break;
+        case 'pierce': f.beam([e.x, W(e.x, e.z) + 0.9, e.z], [e.tx, W(e.tx, e.tz) + 0.9, e.tz], 0.1, EL.r.c, 0.14); break;
       }
     }
   }
@@ -263,6 +267,7 @@ export class View {
       if (!lod && c.aura?.length) for (const [ax, ay, az, col, n] of c.aura) if (Math.random() < dt * n) { const s = Math.sin(an) * c.sz, k = Math.cos(an) * c.sz, w = Math.random() * 6.28, r = 0.9 * c.sz; this.fx.add({ x: x + k * ax + s * az + Math.cos(w) * r, y: this.floatAt(x, z) + ay * c.sz, z: z - s * ax + k * az + Math.sin(w) * r, vx: 0, vy: 1.3 + Math.random(), vz: 0, s: [0.32, 0.06], c: ['#ffffff', col], life: 0.8, add: 1, f: F.glow }); }   // 7등급부터 빛 알갱이가 피어오른다
       if (!lod) this.wake(c, x, z, vx, vz, f, dt);
       if (b[8] & 1 && !far) this.jet(c, x, z, vx, vz, dt);
+      if (!lod && b[8] & 768 && Math.random() < dt * 14) { const f = b[8] & 512 && (!(b[8] & 256) || Math.random() < 0.5), w = Math.random() * 6.28, r = (c.hl || 2) * c.sz * Math.random(); this.fx.add({ x: x + Math.cos(w) * r, y: this.floatAt(x, z) + 1.5, z: z + Math.sin(w) * r, vx: 0, vy: 1.2, vz: 0, s: [0.5, 0.2], c: f ? [EL.f.c2, EL.f.c] : ['#ffffff', EL.c.c], life: 0.8, a: 0.8, add: 0.6, er: 0.5 }); }
       if (b[8] & 2) this.p(x + (Math.random() - 0.5) * 5, 0.3, z + (Math.random() - 0.5) * 5, 0, 7, 0, 0.6, 0.3, '#ffe070', { g: 0 });
       if (b[5] < 0.5 && Math.random() < dt * 14) this.fx.smoke(x, (1.2 + c.top) * c.sz, z, 1, 1.5 * c.sz, b[5] < 0.25 ? ['#ff9a40', '#5a4a48', '#38343a'] : ['#8a8488', '#5a5458'], { up: 2.6, life: 1.6, at: 1 });
       if (b[0] === S.cam) { cx = x; cz = z; cy = c.top * c.sz; }
@@ -289,7 +294,7 @@ export class View {
       if (Math.hypot(b[2] - this.cam.position.x, b[3] - this.cam.position.z) < 3 + MOBS[MOB_KEYS[b[1]]].r && this.cam.position.y < 6) continue;   // 카메라 바로 앞을 가리는 몬스터는 숨긴다
       const a = A.m.get(b[0]) || b, q = this.mobs[b[1]], i = n[b[1]]; if (i >= q.instanceMatrix.count) continue; n[b[1]]++;
       const d = MOBS[MOB_KEYS[b[1]]], x = lerp(a[2], b[2], k), z = lerp(a[3], b[3], k), el = b[5] & 1, t = now / 1000 + b[0], up = b[6] > 0 ? Math.sin(Math.PI * (1 - b[6] / 0.6)) * 2.6 : 0, bite = this.bites?.get(b[0]) || 0, hop = b[5] & 4 ? 0 : Math.abs(Math.sin(t * (d.spd * 1.7))) * (d.boss ? 0.2 : 0.28);
-      O.position.set(x, (d.fly || 0) + (d.fly ? Math.sin(t * 5) * 0.25 : hop) + up + this.floatAt(x, z), z); O.rotation.set(b[6] > 0 ? b[6] * 9 : bite * 1.6, Math.atan2(px - x, pz - z), d.fly ? 0 : Math.sin(t * d.spd * 1.7) * 0.09); const s = el ? 1.65 : 1; O.scale.set(s, MOB_KEYS[b[1]] === 'slime' ? s * (0.85 + hop) : s, s); O.updateMatrix(); q.setMatrixAt(i, O.matrix); q.setColorAt(i, C.set(b[5] & 2 ? '#8ac8ff' : el ? '#ffb0a0' : '#ffffff'));
+      O.position.set(x, (d.fly || 0) + (d.fly ? Math.sin(t * 5) * 0.25 : hop) + up + this.floatAt(x, z), z); O.rotation.set(b[6] > 0 ? b[6] * 9 : bite * 1.6, Math.atan2(px - x, pz - z), d.fly ? 0 : Math.sin(t * d.spd * 1.7) * 0.09); const s = el ? 1.65 : 1; O.scale.set(s, MOB_KEYS[b[1]] === 'slime' ? s * (0.85 + hop) : s, s); O.updateMatrix(); q.setMatrixAt(i, O.matrix); q.setColorAt(i, C.set(b[5] & 16 ? '#b8e870' : b[5] & 10 ? '#8ac8ff' : el ? '#ffb0a0' : '#ffffff'));
       this.pickL.push(['mob', b[0], x, d.r + (d.fly || 0), z, d.r * (el ? 1.6 : 1) + 0.3, d.r * (el ? 3.4 : 2.4) + (d.fly || 0)]);
       if (el || d.boss) Math.hypot(x - cx, z - cz) < 45 && this.bars.push([x, d.boss ? (d.r > 2.5 ? 8 : 5.4) : 3, z, b[4], d.name, el]);
     }

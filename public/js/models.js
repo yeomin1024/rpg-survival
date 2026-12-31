@@ -1,6 +1,6 @@
-// VERSION: v9.1.0 — 2026-12-31 — 이어지는 벽(wall), 큰 선원실, 칸 안에 맞춘 모델(clampBox)
+// VERSION: v10.0.0 — 2026-12-31 — 동력원 모델, 멈춘 무기의 붉은 테두리
 import * as THREE from '../vendor/three.module.min.js';
-import { LV_COLORS, PARTS } from '../shared/data.js';
+import { LV_COLORS, footStep, PARTS } from '../shared/data.js';
 import { ARMS, armGeo, armMat } from './arms.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1), CP = cube.attributes.position.array, CN = cube.attributes.normal.array, CI = cube.index.array, col = new THREE.Color();
@@ -42,6 +42,8 @@ export const PART_MODEL = {
   ballista: { base: [[0, -0.32, 0, 0.6, 0.34, 0.6, W2]], top: [[0, 0.04, 0.1, 0.2, 0.2, 1.3, W], [0.42, 0.06, 0.5, 0.75, 0.12, 0.14, '#3f8a5c', 0.45], [-0.42, 0.06, 0.5, 0.75, 0.12, 0.14, '#3f8a5c', -0.45], [0, 0.16, 0.3, 0.07, 0.07, 1.4, '#eef2f8']] },
   tesla: { base: [[0, -0.34, 0, 0.8, 0.3, 0.8, '#4a3a5c'], [0, 0, 0, 0.22, 0.6, 0.22, BR], [0, -0.02, 0, 0.54, 0.09, 0.54, '#b4682c'], [0, 0.18, 0, 0.44, 0.09, 0.44, '#b4682c'], [0, 0.48, 0, 0.46, 0.4, 0.46, '#8ad8ff']] },
   missile: { base: [[0, -0.34, 0, 0.8, 0.3, 0.8, S2]], top: [[0, 0.1, 0, 0.8, 0.56, 0.74, '#5a6b46'], [0.2, 0.24, 0.4, 0.22, 0.2, 0.2, RD], [-0.2, 0.24, 0.4, 0.22, 0.2, 0.2, RD], [0.2, -0.04, 0.4, 0.22, 0.2, 0.2, RD], [-0.2, -0.04, 0.4, 0.22, 0.2, 0.2, RD]] },
+  // 동력원: 빛나는 심지를 두른 발전기
+  gen: { base: [[0, -0.36, 0, 0.92, 0.26, 0.92, '#3a4250'], [0, 0.02, 0, 0.34, 0.6, 0.34, '#8ff0ff'], [0, 0.4, 0, 0.62, 0.14, 0.62, '#4a5464'], [0, 0.52, 0, 0.3, 0.14, 0.3, '#ffd860'], [0.34, 0, 0.34, 0.12, 0.66, 0.12, BR], [-0.34, 0, 0.34, 0.12, 0.66, 0.12, BR], [0.34, 0, -0.34, 0.12, 0.66, 0.12, BR], [-0.34, 0, -0.34, 0.12, 0.66, 0.12, BR]], spin: [[0, 0.02, 0, 0.62, 0.08, 0.2, '#5fd8ff'], [0, 0.16, 0, 0.2, 0.08, 0.62, '#ffe070'], [0, -0.14, 0, 0.2, 0.08, 0.62, '#ffe070']] },
   engine: { base: [[0, -0.05, 0, 0.86, 0.8, 0.86, S2], [0, 0.38, 0.1, 0.6, 0.12, 0.4, RD], [0.26, 0.55, -0.28, 0.18, 0.6, 0.18, DK], [-0.26, 0.55, -0.28, 0.18, 0.6, 0.18, DK], [0, 0, 0.44, 0.5, 0.4, 0.06, BR]] },
   crew: { base: [[0, -0.36, 0, 0.9, 0.26, 0.9, W], [0, -0.05, -0.36, 0.8, 0.5, 0.14, W2], [0, 0, 0, 0.42, 0.5, 0.32, '#3a6ab0'], [0, 0.42, 0, 0.36, 0.34, 0.34, '#f2c79a'], [0, 0.62, 0, 0.44, 0.16, 0.44, ST], [0.09, 0.42, 0.18, 0.06, 0.08, 0.02, '#222'], [-0.09, 0.42, 0.18, 0.06, 0.08, 0.02, '#222']] },
   radar: { base: [[0, -0.36, 0, 0.6, 0.26, 0.6, S2], [0, 0, 0, 0.14, 0.6, 0.14, DK]], spin: [[0, 0.4, 0.05, 0.9, 0.5, 0.1, '#d8dde6'], [0, 0.4, 0.22, 0.1, 0.1, 0.3, RD]] },
@@ -114,8 +116,8 @@ export function geo(k, slot, lv = 1, evo = 0, mx = '') {
   let g; const M = PART_MODEL[k], arm = ARMS[k];
   if (slot === 'ball') g = ball(...M.ball);
   else {
-    let L = arm ? [] : WALL[k] ? wall(k, mx || 'rl') : clampBox(M[slot] || [], slot === 'spin' || slot === 'top', k); const w = arm && lv > 3 ? 1.9 : 0.96, u = w / 2 - 0.07;
-    if (slot === 'base' && lv > 1 && (!arm || evo)) { const c = evo ? '#ff5ad0' : LV_COLORS[lv - 1]; L = [...L, ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([p, q]) => [p * u, -0.44, q * u, 0.14, 0.14, 0.14, c]), [0, -0.45, 0, w, 0.1, w, c]]; }
+    let L = arm ? [] : WALL[k] ? wall(k, mx || 'rl') : clampBox(M[slot] || [], slot === 'spin' || slot === 'top', k); const w = arm && footStep(k, lv) ? 1.9 : 0.96, u = w / 2 - 0.07;
+    if (slot === 'base' && (evo || (lv > 1 && !arm))) { const c = evo ? '#ff3020' : LV_COLORS[lv - 1]; L = [...L, ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([p, q]) => [p * u, -0.44, q * u, 0.14, 0.14, 0.14, c]), [0, -0.45, 0, w, 0.1, w, c]]; }
     const a = arm && armGeo(k, slot, lv, mx); g = a ? (L.length ? merge([a, mesh(L)]) : a) : mesh(L);
   }
   cache.set(h, g); if (cache.size > 900) { const [o] = cache.keys(); cache.delete(o); }   // 쓰고 있을 수 있어 해제는 맡겨 둔다

@@ -1,9 +1,10 @@
-// VERSION: v9.1.0 — 2026-12-31 — 부스터는 1등급만
+// VERSION: v10.0.0 — 2026-12-31 — 무기 레벨 1~20과 변형 고르기
 // 저장 값은 브라우저에만 남는다. 실제 처리는 엔진의 COMMANDS.test 가 하며, 온라인에서는 화면 품질만 보인다.
-import { BOXES, ITEMS, ITEM_KEYS, PARTS, PART_KEYS, RULES, LV_COLORS, EL, EL_KEYS, isGun, maxLvOf } from '../shared/data.js';
+import { BOXES, ITEMS, ITEM_KEYS, PARTS, PART_KEYS, RULES, lvColor, FORMS, formNeed, maxLvOf } from '../shared/data.js';
 import { log } from '../shared/log.js';
 
 const MAX = RULES.maxPlayers - 1, OPT = { q: ['auto', 'low', 'mid', 'high'], foeMove: ['act', 'stop'], mobs: ['act', 'stop', 'none'], sens: ['mid', 'slow', 'fast'], follow: ['on', 'off'], top: ['0', '40', '80'], full: ['on', 'off'] };
+const GUN_LV = [1, 3, 6, 9, 10, 15, 20];
 const KIND = { weapon: '무기', util: '유틸', body: '벽과 바퀴', item: '아이템과 상자' }, kindOf = (k) => (['weapon', 'util'].includes(PARTS[k].type) ? PARTS[k].type : 'body');
 
 export class Settings {
@@ -30,9 +31,9 @@ export class Settings {
     h += `<div class="row acts">${act('gather', '상대 불러오기')}${act('god', `무적 ${this.god ? '끄기' : '켜기'}`, `aria-pressed="${this.god}"`)}${act('heal', '모두 수리')}${act('ult', '필살기 채우기')}${act('level', '레벨 +1')}${act('gold', '돈 +1000')}</div>
 <h3>얻기</h3><p id="setsay" role="status">${this.say || '누르면 한 개씩 얻습니다. 자동 장착이 켜져 있으면 바로 달립니다.'}</p>
 <div class="seg">${Object.entries(KIND).map(([a, t]) => `<button data-kind="${a}" aria-pressed="${k === a}">${t}</button>`).join('')}</div>
-${k === 'weapon' || k === 'util' ? `<div class="seg lv">${LV_COLORS.slice(0, k === 'util' ? RULES.maxLv : RULES.gunLv).map((c, i) => `<button data-lv="${i + 1}" aria-pressed="${lv === i + 1}" style="--c:${c}">${i + 1}등급</button>`).join('')}</div>` : ''}
-${k === 'weapon' && lv > 1 ? `<h4>강화에 쓴 속성</h4><div class="seg lv">${[['', '무기와 같게'], ...EL_KEYS.map((e) => [e, EL[e].name])].map(([e, t]) => `<button data-mx="${e}" aria-pressed="${this.mx === e}" ${e ? `style="--c:${EL[e].c}"` : ''}>${t}</button>`).join('')}</div>` : ''}
-<div class="grid">${k === 'item' ? ITEM_KEYS.map((i) => cell(`item:${i}`, o.th[`i_${i}`], ITEMS[i].name, '#7fd0c0', o.me?.items[i] || '')).join('') + Object.keys(BOXES).map((i) => cell(`box:${i}`, o.th[i], BOXES[i].name, '#ffd860')).join('') : PART_KEYS.filter((i) => i !== 'core' && kindOf(i) === k && lv <= maxLvOf(i)).map((i) => cell(`part:${i}`, o.th[i], PARTS[i].name, isGun(i) ? EL[PARTS[i].el].c : LV_COLORS[lv - 1], own(i))).join('')}</div>`;
+${k === 'weapon' || k === 'util' ? `<div class="seg lv">${(k === 'util' ? [1, 2, 3, 4, 5] : GUN_LV).map((v) => `<button data-lv="${v}" aria-pressed="${lv === v}" style="--c:${lvColor(k === 'util' ? 'repair' : 'mg', v)}">${v}레벨</button>`).join('')}</div>` : ''}
+${k === 'weapon' && lv > 5 ? `<h4>특성과 변형</h4><div class="seg lv">${[['', '없음'], ...Object.keys(FORMS).filter((e) => lv > 6 || e.length < 2).map((e) => [e, FORMS[e].name])].map(([e, t]) => `<button data-mx="${e}" aria-pressed="${this.mx === e}" ${e ? `title="${formNeed(e)}"` : ''}>${t}</button>`).join('')}</div>` : ''}
+<div class="grid">${k === 'item' ? ITEM_KEYS.map((i) => cell(`item:${i}`, o.th[`i_${i}`], ITEMS[i].name, '#7fd0c0', o.me?.items[i] || '')).join('') + Object.keys(BOXES).map((i) => cell(`box:${i}`, o.th[i], BOXES[i].name, '#ffd860')).join('') : PART_KEYS.filter((i) => i !== 'core' && i !== 'gen' && kindOf(i) === k && lv <= maxLvOf(i)).map((i) => cell(`part:${i}`, o.th[i], PARTS[i].name, lvColor(i, lv), own(i))).join('')}</div>`;
     return h;
   }
 }

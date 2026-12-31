@@ -1,8 +1,8 @@
-// VERSION: v9.1.0 — 2026-12-31 — 한 층 배치, 칸 겹침 금지(whyNot), 자리 만들기(roomFor), 큰 선원실, 21칸에서 시작
+// VERSION: v10.0.0 — 2026-12-31 — 동력원 범위와 무기 개수 제한(inPower, gunCap), 전력이 끊긴 무기(unpowered)
 // 부품 지도: Map<"x,y,z", { x, y, z, k, lv, mx, hp }>. 여러 칸짜리 부품은 열쇠 칸 하나에 적고 나머지 칸은 partAt 으로 찾는다.
 // 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
 // 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 부품은 그 위 한 층(y=1)에, 전방향 바퀴는 밑면(y=-1)에 놓는다.
-import { PARTS, RULES, SHIP_AT, shipStage, FOOT, footStep, footOf, midOf } from './data.js';
+import { PARTS, RULES, SHIP_AT, shipStage, FOOT, footStep, footOf, midOf, isGun } from './data.js';
 
 export const key = (x, y, z) => `${x},${y},${z}`;
 // 그 칸을 차지한 부품. 여러 칸짜리(4등급부터의 무기, 선원실)의 나머지 칸도 찾는다
@@ -54,6 +54,14 @@ export const coreOf = (parts) => { for (const q of parts.values()) if (q.k === '
 export const CORE_AT = [0, 1, -1];                                       // 선원실의 처음 자리(가로 3칸 × 앞뒤 2칸의 뒷줄 가운데)
 // 기본으로 갖추는 선원실 양옆의 벽 4칸과 전방향 바퀴 4개
 export const baseOf = () => [...[-2, 2].flatMap((x) => [-1, 0].map((z) => ['frame', x, 1, z])), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => ['hover', x, -1, z]))];
+export const GEN_AT = [[0, 1, 1], [0, 1, -2]];                           // 처음 동력원 두 개의 자리: 선원실 앞과 뒤
+// ── 동력원: 둘레 genR 칸(정사각형) 안에만 무기를 둘 수 있고, 하나마다 무기 genGuns 개를 감당한다
+export const gensOf = (parts) => { const L = []; for (const q of parts.values()) if (q.k === 'gen') L.push(q); return L; };
+export const gunCap = (parts) => gensOf(parts).length * RULES.genGuns;
+export const inPower = (parts, k, lv, x, z, G = gensOf(parts)) => G.some((g) => FOOT[footStep(k, lv)].some(([i, j]) => Math.max(Math.abs(x + i - g.x), Math.abs(z + j - g.z)) <= RULES.genR));
+// 전력이 끊긴 무기들: 범위를 벗어났거나 개수 제한을 넘은 것(레벨이 낮은 것부터 끊긴다)
+export const unpowered = (parts) => { const G = gensOf(parts), L = [...parts.values()].filter((q) => isGun(q.k)), ok = L.filter((q) => inPower(parts, q.k, q.lv, q.x, q.z, G)).sort((a, b) => b.lv - a.lv).slice(0, G.length * RULES.genGuns); return new Set(L.filter((q) => !ok.includes(q))); };
+const guns = (parts, skip) => { let n = 0; for (const q of parts.values()) if (q !== skip && isGun(q.k)) n++; return n; };
 // 놓을 수 없는 이유를 돌려준다. null 이면 가능. 부품은 본체 위 한 층(y=1)에만 놓으며 칸이 겹칠 수 없다. skip: 없는 셈 칠 부품(옮기거나 커지는 자신)
 export function whyNot(parts, k, x, y, z, lv = 1, skip = null) {
   const d = Object.hasOwn(PARTS, k) && PARTS[k]; if (!d) return '달 수 없는 부품입니다';
@@ -63,17 +71,22 @@ export function whyNot(parts, k, x, y, z, lv = 1, skip = null) {
     if (!inBody(parts, x + i, 0, z + j)) return C.length > 1 ? `${C.length}칸을 차지합니다. 본체 안에 다 들어가지 않습니다` : '본체를 벗어났습니다';
     const o = partAt(parts, x + i, y, z + j); if (o && o !== skip) return C.length > 1 ? `${C.length}칸을 차지합니다. 빈 칸이 모자랍니다` : '이미 부품이 있습니다';
   }
+  if (d.type === 'weapon') {
+    const G = gensOf(parts); if (!inPower(parts, k, lv, x, z, G)) return '동력원 둘레 2칸 안에만 무기를 둘 수 있습니다';
+    if (!skip && guns(parts, skip) >= G.length * RULES.genGuns) return `무기는 ${G.length * RULES.genGuns}개까지입니다. 동력원을 늘리세요`;
+  }
   return !skip && parts.size >= RULES.maxParts ? `부품은 ${RULES.maxParts}개까지입니다` : null;
 }
 // 여러 칸짜리 부품의 자리 만들기: 막고 있는 부품을 치우고 놓을 자리와 치울 부품을 [자리, 치울 부품들] 로 돌려준다. 없으면 null
-// self: 커지는 부품 자신(가까운 자리를 고른다). all=false 면 벽만 치운다. 선원실은 치우지 않는다
+// self: 커지는 부품 자신(가까운 자리를 고른다). all=false 면 벽만 치운다. 선원실과 동력원은 치우지 않는다
 export function roomFor(parts, k, lv = 1, self = null, all = false) {
-  let best = null, bv = Infinity; const F = FOOT[footStep(k, lv)];
+  let best = null, bv = Infinity; const F = FOOT[footStep(k, lv)], G = gensOf(parts); if (isGun(k) && !self && guns(parts) >= G.length * RULES.genGuns) return null;
   for (const [cx, cz] of cellsOf(parts)) {
+    if (isGun(k) && !inPower(parts, k, lv, cx, cz, G)) continue;
     const out = new Set(); let v = self ? Math.hypot(cx - self.x + (F.length > 1 ? 0.5 : 0), cz - self.z + (F.length > 1 ? 0.5 : 0)) * 1.5 : Math.hypot(cx, cz) * 0.3, ok = true;
     for (const [i, j] of F) {
       if (!inBody(parts, cx + i, 0, cz + j)) { ok = false; break; } const o = partAt(parts, cx + i, 1, cz + j); if (!o || o === self || out.has(o)) continue;
-      const t = PARTS[o.k].type; if (t === 'core' || (t !== 'block' && !all)) { ok = false; break; } out.add(o); v += t === 'block' ? 1 : t === 'util' ? 4 : 8 * o.lv;
+      const t = PARTS[o.k].type; if (t === 'core' || t === 'gen' || (t !== 'block' && !all)) { ok = false; break; } out.add(o); v += t === 'block' ? 1 : t === 'util' ? 4 : 8 * o.lv;
     }
     if (ok && v < bv) { bv = v; best = [[cx, 1, cz], [...out]]; }
   }
@@ -84,14 +97,16 @@ export function roomFor(parts, k, lv = 1, self = null, all = false) {
 export const touching = (a, b) => Math.abs(a.y - b.y) < 2 && footOf(a).some(([i, j]) => footOf(b).some(([u, w]) => Math.max(Math.abs(a.x + i - b.x - u), Math.abs(a.z + j - b.z - w)) <= 1));
 // 본체 가장자리인 정도: 본체 밖과 맞닿은 면의 수
 const rim = (parts, x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((n, [a, b]) => n + (inBody(parts, x + a, 0, z + b) ? 0 : 1), 0);
-// 자동 장착 위치. 벽은 가장자리를 두르고, 무기는 가운데 가까이, 유틸은 짝이 되는 무기 옆을 고른다. 자리가 없으면 null
+// 자동 장착 위치. 벽은 가장자리를 두르고, 무기는 가운데 가까이, 동력원은 아직 덮이지 않은 칸을 가장 많이 덮는 곳을 고른다. 자리가 없으면 null
 export function autoSpot(parts, k, lv = 1, skip = null) {
-  const t = PARTS[k].type, y = t === 'lift' ? -1 : 1; let best = null, bs = -Infinity;
-  for (const [x, z] of cellsOf(parts)) {
+  const t = PARTS[k].type, y = t === 'lift' ? -1 : 1, C = cellsOf(parts), G = gensOf(parts); let best = null, bs = -Infinity; if (t === 'weapon' && !skip && guns(parts) >= G.length * RULES.genGuns) return null;
+  const bare = t === 'gen' && C.filter(([x, z]) => partAt(parts, x, 1, z)?.k !== 'core' && !inPower(parts, k, 1, x, z, G));
+  for (const [x, z] of C) {
     if (whyNot(parts, k, x, y, z, lv, skip)) continue; const m = midOf({ k, lv, x, z }); let s = -Math.hypot(m[0], m[1]);
     if (t === 'block') { const r = rim(parts, x, z); if (!r) continue; s = r + Math.abs(x) * 0.5 + z * 0.1 + (PARTS[parts.get(key(-x, 1, z))?.k]?.type === 'block' ? 3 : 0); }                       // 가장자리에만, 좌우 짝을 맞춰서
     else if (t === 'lift') s = Math.hypot(x, z) + (parts.has(key(-x, -1, -z)) ? 4 : 0) + (parts.has(key(-x, -1, z)) ? 2 : 0);   // 짝이 맞게 바깥부터
-    else for (const q of parts.values()) { if (q.y < 1 || !touching(q, { k, lv, x, y, z })) continue; if (PARTS[q.k].evo === k || PARTS[k].evo === q.k) s += 2.5; else if (k === 'crew' && PARTS[q.k].type === 'weapon') s += 0.7; }
+    else if (t === 'gen') s = bare.filter(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - z)) <= RULES.genR).length + rim(parts, x, z) * 0.6 + s * 0.05;
+    else { if (t === 'util') s += rim(parts, x, z) * 0.8; if (k === 'crew' || t === 'weapon') for (const q of parts.values()) if (q.y === 1 && (k === 'crew' ? isGun(q.k) : q.k === 'crew') && touching(q, { k, lv, x, y, z })) s += 0.7; }
     if (s > bs) { bs = s; best = [x, y, z]; }
   }
   return best;

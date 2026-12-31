@@ -1,4 +1,4 @@
-// VERSION: v9.1.0 — 2026-12-31 — 한 층 배치·선원실·무작위 시작 무기에 맞춤
+// VERSION: v10.0.0 — 2026-12-31 — 동력원 곁의 무기로 잰다
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PARTS, MOBS, WEAPONS } from '../public/shared/data.js';
@@ -11,8 +11,8 @@ setLogLevel('SILENT');
 
 test('발사 간격: 30Hz 틱에 잘려도 정해진 간격대로 쏜다', () => {
   const g = new Game([{ name: 'a', cls: 'warrior' }], { seed: 3 }); g.objs = []; g.fillMap = g.spawn = () => {}; g.mobs = [];
-  const p = g.players[0]; for (const [h, q] of [...p.parts]) if (!['core', 'hover', 'frame'].includes(q.k)) p.parts.delete(h);
-  p.parts.set(key(0, 1, 2), { x: 0, y: 1, z: 2, k: 'mg', lv: 1, hp: 1 }); g.recalc(p); p.x = p.z = 0;
+  const p = g.players[0]; for (const [h, q] of [...p.parts]) if (!['core', 'hover', 'frame', 'gen'].includes(q.k)) p.parts.delete(h);
+  p.parts.delete(key(1, 1, 1)); p.parts.set(key(1, 1, 1), { x: 1, y: 1, z: 1, k: 'mg', lv: 1, hp: 1 }); g.recalc(p); p.x = p.z = 0;
   const m = g.addMob('orc', 0, 6, 0); m.hp = m.mhp = 1e9; m.atk = 0; m.d = { ...m.d, spd: 0, boss: true };
   let shots = 0; for (let i = 0; i < 1800; i++) { m.x = m.wx = 0; m.z = m.wz = 6; g.step(); shots += g.events.filter((e) => e.e === 'shot').length; g.flushEvents(); }
   const want = 60 / PARTS.mg.cd * p.st.rate; assert.ok(Math.abs(shots - want) <= 3, `${shots} / ${want}`);

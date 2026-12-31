@@ -1,22 +1,23 @@
-// VERSION: v9.1.0 — 2026-12-31 — 선원실, 벽 이름
+// VERSION: v10.0.0 — 2026-12-31 — 동력원, 보호막 이름, 각성 삭제
 // 규칙과 수치는 그대로 두고 이름·설명·화면 문구만 바다로 바꾼다. 이 파일은 바다판(2D·3D)에서만 불러온다.
-import { PARTS, MOBS, ITEMS, BOXES, BUNDLE, CLASSES, RELICS, ULTS, DASHES } from '../shared/data.js';
+import { PARTS, MOBS, ITEMS, BOXES, BUNDLE, CLASSES, ULTS, DASHES } from '../shared/data.js';
 import { setText } from '../js/text.js';
 import { log } from '../shared/log.js';
 
-// [이름, 설명, 각성 이름]
+// [이름, 설명]
 const PART = {
   core: ['선원실', '배의 중심. 6칸을 차지한다. 체력이 다하면 배가 가라앉는다. 갑판 위에서 옮길 수 있다'],
   frame: ['널빤지 벽', '가볍고 싸다'], iron: ['철판 벽', '튼튼하지만 무겁다'], steel: ['강철 벽', '아주 튼튼하고 아주 무겁다'],
   stone: ['암초석 벽', '값싸고 단단하지만 무거운 벽'], alloy: ['유목 벽', '철보다 튼튼하고 나무만큼 가볍다'], obsid: ['흑진주 벽', '가장 튼튼하고 가장 무겁다'],
   spike: ['성게 벽', '물어뜯는 바다 괴물에게 피해를 되돌려 준다'], regrow: ['산호벽', '맞는 중에도 초당 4%씩 스스로 자란다'], boom: ['화약 벽', '부서질 때 크게 터져 주위 적을 날린다'],
   hover: ['부력통', '갑판 밑에 단다. 무게 9를 떠받치고 부서지지 않는다'], grav: ['대형 부력통', '갑판 밑에 단다. 무게 21을 떠받치고 부서지지 않는다'],
-  cannon: ['함포', '묵직한 한 발로 하나를 부순다', '거함포'], ballista: ['작살포', '굵은 작살이 여럿을 꿰뚫는다. 뒤로 갈수록 약해진다', '고래잡이 작살'], rail: ['해룡포', '가장 느리고 가장 센 한 발', '용의 숨결'],
-  mg: ['속사포', '약한 탄을 쉬지 않고 쏟아붓는다', '폭풍 속사포'], laser: ['등대 광선', '끊기지 않는 광선으로 한 줄을 태운다', '태양 등대'],
-  missile: ['어뢰', '작은 어뢰 여섯 발이 흩어져 터진다', '어뢰 탄막'], drone: ['갈매기 둥지', '갈매기 다섯 마리가 저마다 다른 적을 쪼아 댄다', '갈매기 함대'],
-  mortar: ['박격포', '멀리, 가장 넓게 터진다', '대구경 박격포'], tesla: ['전기뱀장어 코일', '번개가 적 여섯을 옮겨 다닌다', '폭풍의 신'], poison: ['해파리 독분사', '4초간 남는 넓은 독안개를 던진다', '역병 안개'], gravity: ['소용돌이포', '넓은 범위의 적을 한곳으로 빨아들인다', '대소용돌이'],
+  cannon: ['함포', '묵직한 한 발로 하나를 부순다'], ballista: ['작살포', '굵은 작살이 여럿을 꿰뚫는다. 뒤로 갈수록 약해진다'], rail: ['해룡포', '가장 느리고 가장 센 한 발'],
+  mg: ['속사포', '약한 탄을 쉬지 않고 쏟아붓는다'], laser: ['등대 광선', '끊기지 않는 광선으로 한 줄을 태운다'],
+  missile: ['어뢰', '작은 어뢰 여섯 발이 흩어져 터진다'], drone: ['갈매기 둥지', '갈매기 다섯 마리가 저마다 다른 적을 쪼아 댄다'],
+  mortar: ['박격포', '멀리, 가장 넓게 터진다'], tesla: ['전기뱀장어 코일', '번개가 적 여섯을 옮겨 다닌다'], poison: ['해파리 독분사', '4초간 남는 넓은 독안개를 던진다'], gravity: ['소용돌이포', '넓은 범위의 적을 한곳으로 빨아들인다'],
+  gen: ['동력원', '둘레 2칸 안에만 무기를 둘 수 있다. 하나마다 무기 2개까지 감당한다. 레벨이 오르면 늘어난다'],
   engine: ['증기 기관', '버티는 무게 +11, 가속이 빨라진다'], crew: ['포수석', '포수가 옆 칸 무기의 발사 속도를 25% 올린다'], radar: ['망원경', '치명타 확률 +5%'], battery: ['화약 창고', '모든 무기 발사 속도 +7%, 필살기 충전 +20%'],
-  repair: ['목수 작업대', '가장 많이 부서진 부품을 초당 5 수리'], shield: ['물의 장막', '피해 70을 대신 막고 다시 찬다'], lens: ['진주 수정', '모든 무기 피해 +6%'], plate: ['비늘 장갑', '배 전체가 받는 피해 -4%'],
+  repair: ['목수 작업대', '가장 많이 부서진 부품을 초당 5 수리'], shield: ['물의 장막', '둘레 2칸 안의 부품이 받을 피해 90을 대신 막는다. 깨지면 12초 뒤에 다시 켜진다'], lens: ['진주 수정', '모든 무기 피해 +6%'], plate: ['비늘 장갑', '배 전체가 받는 피해 -4%'],
   vamp: ['흡수 장치', '적을 잡을 때마다 가장 약한 부품 수리 +1.2'], layer: ['기뢰 투하기', '9초마다 뒤쪽에 기뢰를 떨어뜨린다'], mint: ['보물 감정사', '줍는 돈 +12%'], heart: ['선장실', '선원실 최대 체력 +20%'],
   magnet: ['갈고리 밧줄', '줍는 거리 +3'], booster: ['큰 돛', '돌진 게이지를 20% 덜 쓰고 20% 빨리 채운다. 돌진 속도도 오른다. 강화되지 않는다'],
 };
@@ -27,7 +28,7 @@ const ITEM = {
   safe: ['평온의 부표', '20초간 바다 괴물과 피해를 막는 잔잔한 바다. 안에서는 부품도 천천히 낫는다'], mine: ['기뢰 묶음', '뒤쪽에 기뢰 3개를 띄운다. 나에게는 터지지 않는다'],
   lava: ['불기름 통', '뒤쪽에 25초간 불타는 기름을 흘린다'], turret: ['부표 포탑', '30초간 스스로 쏘는 부표 포탑을 띄운다'], repair: ['수리 자재', '모든 부품 체력 40% 회복'], bundle: ['저주받은 보물 지도', '앞쪽에 저주받은 보물섬을 띄운다'],
 };
-const BOX = { box: ['선박 개조 상자', '벽·부력통, 무기, 장비 중 하나'], ibox: ['표류 보급 상자', '1회용 아이템 하나'], hbox: ['고급 선박 개조 상자', '벽·부력통, 무기, 장비를 하나씩, 더 높은 등급으로'], hibox: ['고급 표류 보급 상자', '서로 다른 1회용 아이템 3개'] };
+const BOX = { box: ['선박 개조 상자', '벽·부력통, 무기, 장비 중 하나'], ibox: ['표류 보급 상자', '1회용 아이템 하나'], hbox: ['고급 선박 개조 상자', '벽·부력통, 무기, 장비를 하나씩, 더 높은 레벨로'], hibox: ['고급 표류 보급 상자', '서로 다른 1회용 아이템 3개'] };
 const CLASS = {
   warrior: { name: '해적', color: '#c8402f', pro: ['부품 체력 +45%', '무기 피해 +15%', '충돌 피해 +50%'], con: '사거리 -10%' },
   mage: { name: '바다 마녀', color: '#6a4bc4', pro: ['폭발·범위 +25%', '무기 피해 +12%'], con: '부품 체력 -10%' },
@@ -50,14 +51,13 @@ const fixJosa = (word, josa) => {
 
 export function applyTheme(edition = 'sea2d') {
   const dict = { ...TERMS }, put = (obj, name) => { if (obj.name && obj.name !== name) dict[obj.name] = name; dict[name] = name; obj.name = name; };
-  for (const [k, [name, d, evo]] of Object.entries(PART)) { put(PARTS[k], name); PARTS[k].d = d; if (evo) { dict[PARTS[k].evoName] = evo; dict[evo] = evo; PARTS[k].evoName = evo; } }
+  for (const [k, [name, d]] of Object.entries(PART)) { put(PARTS[k], name); PARTS[k].d = d; }
   for (const [T, L] of [[ULTS, ULT], [DASHES, DASH]]) for (const [k, [name, d]] of Object.entries(L)) { dict[name] = name; T[k].name = name; T[k].d = d; }
   for (const [k, name] of Object.entries(MOB)) put(MOBS[k], name);
   for (const [k, [name, d]] of Object.entries(ITEM)) { put(ITEMS[k], name); ITEMS[k].d = d; }
   for (const [k, [name, d]] of Object.entries(BOX)) { put(BOXES[k], name); BOXES[k].d = d; }
   put(BUNDLE.mid, '보물섬'); put(BUNDLE.boss, '저주받은 보물섬');
   for (const [k, c] of Object.entries(CLASS)) { dict[CLASSES[k].name] = c.name; dict[c.name] = c.name; Object.assign(CLASSES[k], c); }
-  RELICS.hull.d = '선원실과 모든 부품 체력 +15%';
   // 긴 낱말부터 한 번에 바꾼다. 바뀐 낱말도 목록에 넣어 두 번 바뀌지 않게 한다(예: 증기 기관)
   for (const v of Object.values(TERMS)) dict[v] ??= v;
   const re = new RegExp(`(${Object.keys(dict).sort((a, b) => b.length - a.length).join('|')})((?:으로|이나|나|이|가|을|를|은|는|과|와|로)(?![가-힣]))?`, 'g');
