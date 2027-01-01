@@ -1,4 +1,4 @@
-// VERSION: v10.0.0 — 2026-12-31 — 특성 9종의 장식(KIT), 변형하면 두 특성의 장식과 떠오르는 관(crown), 1~20레벨 크기(roomOf)
+// VERSION: v14.0.0 — 2027-01-01 — 무기 사이에 틈을 두도록 반지름을 줄임(roomOf)
 // 좌표는 부품 칸과 같다(칸 가운데 0, 앞이 +z). base 고정, top 조준, spin 계속 회전, tip 포구 자리.
 import * as THREE from '../vendor/three.module.min.js';
 import { PARTS, EL, RULES, subOf, trN, formOf, footStep } from '../shared/data.js';
@@ -142,8 +142,8 @@ const KIT = {
   },
 };
 export const kitTier = (n) => (n < 1 ? 0 : n < 3 ? 1 : n < 5 ? 2 : 3);                                   // 특성 단계 → 장식 단계
-// 레벨별 반지름(칸). 조준하며 한 바퀴 돌아도 차지한 칸(1칸 = 0.5, 2×2 칸 = 1) 밖으로 나가지 않는다
-export const roomOf = (lv) => (lv < RULES.wideLv ? 0.41 + ((lv - 1) / (RULES.wideLv - 2)) * 0.07 : 0.76 + ((lv - RULES.wideLv) / (RULES.gunLv - RULES.wideLv)) * 0.22);
+// 레벨별 반지름(칸). 조준하며 한 바퀴 돌아도 차지한 칸(1칸 = 0.5, 2×2 칸 = 1) 밖으로 나가지 않고, 옆 부품과 틈을 둔다
+export const roomOf = (lv) => (lv < RULES.wideLv ? 0.37 + ((lv - 1) / (RULES.wideLv - 2)) * 0.06 : 0.72 + ((lv - RULES.wideLv) / (RULES.gunLv - RULES.wideLv)) * 0.18);
 // 변형한 무기: 뒤쪽에 떠오르는 관. 두 빛깔이 번갈아 빛난다
 const crown = (a, H, c, c2) => { a.ring(0, H + 0.42, -0.46, 0.42, 0.04, BRASS, 'z', 1, 26); a.ring(0, H + 0.42, -0.46, 0.34, 0.025, c, 'z', 1.8, 24); for (let i = -3; i <= 3; i++) { const u = i * 0.5; a.crystal(Math.sin(u) * 0.46, H + 0.42 + Math.cos(u) * 0.46, -0.46, 0.055, i % 2 ? 0.26 : 0.42, i % 2 ? c2 : c, 1.7, [Math.sin(u) * 1.1, 0]); } a.ball(0, H + 0.42, -0.46, 0.11, c2, 1, 1.8, 10); };
 const TOP = (k) => (ARMS[k].top ? 'top' : 'base');                                                       // 장식을 다는 부분

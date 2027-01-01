@@ -1,4 +1,4 @@
-// VERSION: v13.0.0 — 2027-01-01 — 새 정비 화면(사거리창, 상태창, 강화 팝업, 스킬·아이템 고르기)
+// VERSION: v14.0.0 — 2027-01-01 — 능력치 삭제에 맞춤
 import { mkdirSync } from 'node:fs'; const S = `${process.env.OUT || '/tmp/rpg-shots'}/`, URL0 = process.env.URL || 'http://localhost:3000'; mkdirSync(S, { recursive: true });
 import { createRequire } from 'node:module'; const { chromium } = createRequire('/')('playwright');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -11,7 +11,7 @@ const one = async (n) => {
     await shot('0');                                                     // 시작한 모습
     const r = await p.evaluate(async (pc) => {
       const g = window.__game().conn.game, B = await import('/shared/build.js'), D = await import('/shared/data.js'), me = g.players[0], put = (k, lv, mx = '') => { const s = B.autoSpot(me.parts, k, lv); if (s) me.parts.set(B.key(...s), { x: s[0], y: s[1], z: s[2], k, lv, mx: D.mixOf(k, lv, mx), xp: 9, hp: 1, cd: 0 }); };
-      me.god = true; for (let i = 1; i < (pc ? 9 : 5); i++) { me.parts.body += D.bodyGain(i); me.n++; } me.sp = 2; me.ab = { dome: 2 }; me.gold = 1500; g.stockUp(me, 'mg', 1, 2, 's'); g.stockUp(me, 'engine', 1, 1); g.stockUp(me, 'laser', 6, 1, 'rssap', 40); g.stockUp(me, 'wall', 4, 6); for (const k of ['lava', 'repair', 'turret']) g.addItem(me, k, 2); g.stockUp(me, 'missile', 3, 1, 'bb');
+      me.god = true; for (let i = 1; i < (pc ? 9 : 5); i++) { me.parts.body += D.bodyGain(i); me.n++; } me.gold = 1500; g.stockUp(me, 'mg', 1, 2, 's'); g.stockUp(me, 'engine', 1, 1); g.stockUp(me, 'laser', 6, 1, 'rssap', 40); g.stockUp(me, 'wall', 4, 6); for (const k of ['lava', 'repair', 'turret']) g.addItem(me, k, 2); g.stockUp(me, 'missile', 3, 1, 'bb');
       put('shield', 1); for (const [k, lv, x] of [['rail', 10, 'ssspppc'], ['cannon', 5, 'prrr'], ['mortar', 4, 'aff'], ['mg', 7, 'sbbb'], ['ballista', 3, 'rr'], ['laser', 2], ['wall', 1], ['wall', 4], ['wall', 7], ['wall', 10], ['wall', 13], ['wall', 16], ['wall', 1]]) put(k, lv, x); g.recalc(me); for (const q of me.parts.values()) q.hp = q.mhp;
       const L = [...me.parts.values()].filter((q) => q.y === 1 && q.k !== 'core'); L[0].hp = L[0].mhp * 0.45; L[2].hp = L[2].mhp * 0.3; L[4].hp = L[4].mhp * 0.2; me.us.forEach((u, i) => { if (u) me.uc[u.k] = [100, 62, 20, 0][i]; }); me.dirty = true; g.test = 1; { const o = g.addObj('mid', { x: me.x + 11, z: me.z + 7, g: 4 }); o.keep = 1; }
       const f = g.players[1]; f.x = me.x + 16; f.z = me.z + 12; for (const q of f.parts.values()) q.hp = q.mhp * 0.4; g.addMob('goblin', me.x - 9, me.z + 6, 0); g.addMob('wolf', me.x - 12, me.z + 2, 0); return { body: me.parts.body, parts: me.parts.size, reach: me.reach };

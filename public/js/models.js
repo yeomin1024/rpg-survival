@@ -1,6 +1,6 @@
-// VERSION: v13.0.0 — 2027-01-01 — 벽 한 종류: 레벨 구간마다 재질이 바뀌고 대각선으로도 이어진다(wall)
+// VERSION: v14.0.0 — 2027-01-01 — 부품 사이 틈(GAP), 선원실 단계별 모습(by·coreTall), 부스터 삭제
 import * as THREE from '../vendor/three.module.min.js';
-import { lvColor, footStep, PARTS, wallTier } from '../shared/data.js';
+import { lvColor, footStep, PARTS, wallTier, shipStage } from '../shared/data.js';
 import { DIAG } from '../shared/build.js';
 import { ARMS, armGeo, armMat } from './arms.js';
 
@@ -71,7 +71,6 @@ export const PART_MODEL = {
   layer: { base: [[0, 0, 0.1, 0.84, 0.8, 0.7, '#4d5644'], [0, -0.16, -0.38, 0.6, 0.4, 0.3, DK], [0, -0.16, -0.5, 0.36, 0.16, 0.16, '#e03a2a'], [0, 0.44, 0.1, 0.4, 0.1, 0.4, '#ffd040']] },
   mint: { base: [[0, -0.2, 0, 0.86, 0.5, 0.86, W2], [0.3, 0.2, 0, 0.12, 0.6, 0.2, S2], [-0.3, 0.2, 0, 0.12, 0.6, 0.2, S2], [0, 0.46, 0, 0.72, 0.12, 0.3, S2]], spin: [[0, 0.24, 0, 0.36, 0.36, 0.1, '#ffd440']] },
   heart: { base: [[0, -0.3, 0, 0.84, 0.36, 0.84, '#4a3a5c'], [0.15, 0.3, 0, 0.3, 0.26, 0.26, '#7ff0ff'], [-0.15, 0.3, 0, 0.3, 0.26, 0.26, '#7ff0ff'], [0, 0.14, 0, 0.44, 0.22, 0.26, '#7ff0ff'], [0, -0.02, 0, 0.2, 0.2, 0.26, '#7ff0ff']] },
-  booster: { base: [[0, 0, 0.1, 0.7, 0.7, 0.7, '#c8452c'], [0, 0, -0.36, 0.54, 0.54, 0.3, DK], [0, 0, -0.5, 0.36, 0.36, 0.06, '#ffb040'], [0, 0.4, 0.1, 0.12, 0.2, 0.6, '#fff']] },
 };
 export function merge(L) {
   const g = new THREE.BufferGeometry(); let n = 0, k = 0; for (const q of L) { n += q.attributes.position.count; k += q.index.count; }
@@ -108,11 +107,15 @@ function ball(dark, light, r) {
   g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.deleteAttribute('uv'); return g;
 }
 // 상자 모델도 차지한 칸 밖으로 나가지 않게 가로·앞뒤를 줄인다. 도는 부분은 한 바퀴 돌아도 칸 안이어야 한다
+// 벽을 뺀 부품은 칸보다 조금 작게 그려 부품 사이에 틈을 둔다
+const GAP = 0.42;
 const clampBox = (L, turns, k) => {
-  const [hx, hz] = k === 'core' ? [0.96, 0.96] : [0.48, 0.48]; let m = 1; if (PARTS[k].type === 'lift') return L;
+  const [hx, hz] = k === 'core' ? [0.9, 0.9] : [GAP, GAP]; let m = 1; if (PARTS[k].type === 'lift') return L;
   for (const [x, , z, w, , d, , r = 0] of L) { const s = Math.abs(Math.sin(r)), c = Math.abs(Math.cos(r)), a = Math.abs(x) + (w * c + d * s) / 2, b = Math.abs(z) + (w * s + d * c) / 2; m = Math.max(m, turns ? Math.hypot(a, b) / hx : Math.max(a / hx, b / hz)); }
   return m > 1 ? L.map(([x, y, z, w, h, d, ...q]) => [x / m, y, z / m, w / m, h, d / m, ...q]) : L;
 };
+// 선원실은 배의 단계(evo = shipStage)마다 모습이 다르다(PART_MODEL.core.by). 갑판에서 꼭대기까지의 높이
+export const coreTall = (evo) => 0.5 + Math.max(...(PART_MODEL.core.by?.[evo] || PART_MODEL.core.base).map((b) => b[1] + b[4] / 2));
 const cache = new Map(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
 // 무기는 arms.js 의 둥근 모델을, 나머지 부품은 PART_MODEL 의 블록 모델을 쓴다
 export const hasSlot = (k, slot) => (ARMS[k] ? !!ARMS[k][slot] : !!PART_MODEL[k][slot]?.length), topMat = (k) => (ARMS[k] ? armMat : mat);
@@ -122,7 +125,7 @@ export function geo(k, slot, lv = 1, evo = 0, mx = '') {
   let g; const M = PART_MODEL[k], arm = ARMS[k];
   if (slot === 'ball') g = ball(...M.ball);
   else {
-    let L = arm ? [] : k === 'wall' ? wall(mx || 'rl', lv) : clampBox(M[slot] || [], slot === 'spin' || slot === 'top', k); const w = arm && footStep(k, lv) ? 1.9 : 0.96, u = w / 2 - 0.07;
+    let L = arm ? [] : k === 'wall' ? wall(mx || 'rl', lv) : clampBox((slot === 'base' && M.by?.[evo]) || M[slot] || [], slot === 'spin' || slot === 'top', k); const w = arm && footStep(k, lv) ? 1.74 : GAP * 2, u = w / 2 - 0.07;
     if (slot === 'base' && lv > 1 && !arm && k !== 'wall') { const c = lvColor(k, lv); L = [...L, ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([p, q]) => [p * u, -0.44, q * u, 0.14, 0.14, 0.14, c]), [0, -0.45, 0, w, 0.1, w, c]]; }
     const a = arm && armGeo(k, slot, lv, mx); g = a ? (L.length ? merge([a, mesh(L)]) : a) : mesh(L);
   }
@@ -181,7 +184,8 @@ function shoot(g) {
   studio.s.add(g); studio.r.render(studio.s, studio.c); const u = studio.r.domElement.toDataURL(); studio.s.remove(g); return u;
 }
 function figure(k, lv = 1, mx = '') {
-  const g = new THREE.Group(); for (const q of ['base', 'top', 'spin', 'ball']) if (q === 'ball' ? PART_MODEL[k].ball : hasSlot(k, q)) g.add(new THREE.Mesh(geo(k, q, lv, 0, mx), q === 'top' || q === 'spin' ? topMat(k) : mat));
+  const evo = k === 'core' ? shipStage(lv) : 0; if (k === 'core') lv = 1;                         // 선원실의 lv 는 배 레벨
+  const g = new THREE.Group(); for (const q of ['base', 'top', 'spin', 'ball']) if (q === 'ball' ? PART_MODEL[k].ball : hasSlot(k, q)) g.add(new THREE.Mesh(geo(k, q, lv, evo, mx), q === 'top' || q === 'spin' ? topMat(k) : mat));
   const b = new THREE.Box3().setFromObject(g), z = b.getSize(new THREE.Vector3()), c0 = b.getCenter(new THREE.Vector3()), f = (ARMS[k] ? 1.5 : 1.35) / Math.max(z.z, z.x, z.y); g.scale.setScalar(f); g.position.copy(c0).multiplyScalar(-f); return g;
 }
 export function thumbs(keys, items = []) {

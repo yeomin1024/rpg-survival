@@ -1,11 +1,11 @@
-// VERSION: v13.0.0 — 2027-01-01 — 화살표와 부품 체력바 삭제, 사거리 겹침 층, 대각선 벽, 꾸러미 레벨 범위와 클릭
+// VERSION: v14.0.0 — 2027-01-01 — 돌진 표시 삭제, 선원실 모습이 배 단계를 따름
 import * as THREE from '../vendor/three.module.min.js';
-import { hasSlot, topMat, mesh, merge, bake, simple, geo, partMat, hotMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, bodyGeo } from './models.js';
+import { hasSlot, topMat, mesh, merge, bake, simple, geo, partMat, hotMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, bodyGeo, coreTall } from './models.js';
 import { Fx, F } from './fx.js';
 import { ARMS, fit } from './arms.js';
 import { Deck } from './deck.js';
 import { heat } from './reach.js';
-import { EL, formOf, lvColor, partName, midOf, footOf, OBJS, BUNDLE, NEAR_TXT, inTier, tierText, sizeAt, BOXES, ITEMS, ITEM_KEYS, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, DIR_A, wd } from '../shared/data.js';
+import { EL, formOf, lvColor, partName, midOf, footOf, OBJS, BUNDLE, NEAR_TXT, inTier, tierText, sizeAt, BOXES, ITEMS, ITEM_KEYS, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, DIR_A, wd, shipStage } from '../shared/data.js';
 import { key, inBody, cellsOf, wallMask } from '../shared/build.js';
 import { log } from '../shared/log.js';
 import { tx } from './text.js';
@@ -130,12 +130,12 @@ export class View {
   bob() { return 0; }                                                   // 맵 요소가 물결에 뜨는 높이
   setCar(id, L, body = 0, lv = 1) {
     let c = this.cars.get(id); if (!c) { c = { g: new THREE.Group(), vis: new THREE.Group(), tilt: 0, roll: 0, f: 0, spin: 0 }; c.g.add(c.vis); this.s.add(c.g); this.cars.set(id, c); }
-    c.vis.clear(); c.aura = []; c.tops = new Map(); c.spins = []; c.balls = []; c.bq ??= new THREE.Quaternion(); c.map = new Map(); c.map.body = body; c.map.ship = this.ship; c.lv = lv; c.raw = [L, body, lv]; c.sz = this.ship ? sizeAt(lv - 1) : 1; c.by = []; c.pos = []; c.rs = null; c.low = ''; const color = PLAYER_COLORS[id]; let top = 1;
+    c.vis.clear(); c.aura = []; c.tops = new Map(); c.spins = []; c.balls = []; c.bq ??= new THREE.Quaternion(); c.map = new Map(); c.map.body = body; c.map.ship = this.ship; c.lv = lv; c.raw = [L, body, lv]; c.sz = this.ship ? sizeAt(lv - 1) : 1; c.by = []; c.pos = []; c.rs = null; c.low = ''; const color = PLAYER_COLORS[id]; let top = 1; const stage = this.ship ? shipStage(lv) : 0;
     const add = (g, x, y, z, M = partMat) => { const m = new THREE.Mesh(g, M); m.mat0 = M; m.position.set(x, y + Y0, z); m.castShadow = m.receiveShadow = true; c.vis.add(m); return m; };
     const cl = cellsOf(c.map), walls = new Set(L.filter((q) => PARTS[PART_KEYS[q[3]]].type === 'block').map((q) => `${q[0]},${q[2]}`)), has = (x, z) => walls.has(`${x},${z}`), full = new Set(L.flatMap((q) => { const k = PART_KEYS[q[3]], t = PARTS[k].type; return t === 'block' || t === 'lift' ? [] : footOf({ k, lv: q[4] }).map(([a, b]) => `${q[0] + a},${q[2] + b}`); })), busy = (x, z) => full.has(`${x},${z}`), out = (x, z) => !inBody(c.map, x, 0, z); c.stat?.geometry.dispose(); const fix = [[this.hull(cl, color, lv), 0, Y0, 0]]; c.base = []; c.hots = []; c.hl = Math.max(...cl.map((q) => Math.abs(q[1]))); this.fit?.(c, cl, color, lv); if (c.lod) { c.g.remove(c.lod); c.lod.geometry.dispose(); c.lod = null; }
     for (const [px, py, pz, ki, lv, evo, mx = '', dir = 0] of L) {
-      const k = PART_KEYS[ki], M = PART_MODEL[k], [sx, y, sz] = this.spot(c, k, px, py, pz), mid = midOf({ k, lv, x: px, z: pz }), x = sx + mid[0] - px, z = sz + mid[1] - pz, T = PARTS[k].type; const from = c.vis.children.length; top = Math.max(top, T === 'weapon' ? 1 + Math.max(0, fit(k, lv, mx).h - 0.5) : k === 'core' ? 1.9 : 1); c.map.set(key(px, py, pz), { x: px, y: py, z: pz, k, lv, evo, mx, dir, at: [x, y, z] }); c.pos.push([x, y + Y0 + (k === 'core' ? 1.5 : T === 'weapon' ? 0.8 : 0.6), z]); if (this.hide && id === this.camId && this.hide === key(px, py, pz)) { c.base.push(null); c.by.push([]); continue; }   // 정비에서 끌고 있는 부품
-      const b0 = hasSlot(k, 'base') ? [geo(k, 'base', lv, evo, T === 'block' ? wallMask(has, out, px, pz, busy) : mx), x, y + Y0, z] : null; c.base.push(b0); if (b0) fix.push(b0);
+      const k = PART_KEYS[ki], M = PART_MODEL[k], [sx, y, sz] = this.spot(c, k, px, py, pz), mid = midOf({ k, lv, x: px, z: pz }), x = sx + mid[0] - px, z = sz + mid[1] - pz, T = PARTS[k].type; const from = c.vis.children.length; top = Math.max(top, T === 'weapon' ? 1 + Math.max(0, fit(k, lv, mx).h - 0.5) : k === 'core' ? coreTall(stage) : 1); c.map.set(key(px, py, pz), { x: px, y: py, z: pz, k, lv, evo, mx, dir, at: [x, y, z] }); c.pos.push([x, y + Y0 + (k === 'core' ? 1.5 : T === 'weapon' ? 0.8 : 0.6), z]); if (this.hide && id === this.camId && this.hide === key(px, py, pz)) { c.base.push(null); c.by.push([]); continue; }   // 정비에서 끌고 있는 부품
+      const b0 = hasSlot(k, 'base') ? [geo(k, 'base', lv, k === 'core' ? stage : evo, T === 'block' ? wallMask(has, out, px, pz, busy) : mx), x, y + Y0, z] : null; c.base.push(b0); if (b0) fix.push(b0);
       if (M.ball) { const m = add(geo(k, 'ball'), x, y - 0.02, z); m.quaternion.copy(c.bq); c.balls.push(m); }
       if (hasSlot(k, 'top')) { const m = add(geo(k, 'top', lv, 0, mx), x, y, z, topMat(k)); m.at0 = [x, y + Y0, z]; m.rotation.order = 'YXZ'; c.tops.set(key(px, py, pz), { m, a: DIR_A[dir], home: DIR_A[dir], k, tip: fit(k, lv, mx).tip }); }
       if (hasSlot(k, 'spin')) { const m = add(geo(k, 'spin', lv, 0, mx), x, y, z, topMat(k)); c.spins.push([m, 2]); }
@@ -166,15 +166,6 @@ export class View {
     const c = this.cars.get(e.who), T = c?.tops?.get(e.i), dx = e.tx - e.x, dz = e.tz - e.z, L = Math.hypot(dx, dz) || 1, d = [dx / L, dz / L]; if (T) { T.to = Math.atan2(dx, dz); T.kick = 1; }
     const q = !T && c?.map.get(e.i), tip = T?.tip || (q && ARMS[q.k] ? fit(q.k, q.lv, q.mx).tip : [0, 0.2, 0.6]), s = c?.sz || 1, o = T ? V(0, 0, 0).applyMatrix4(T.m.matrixWorld) : q ? V(q.at[0], q.at[1] + Y0, q.at[2]).applyMatrix4(c.vis.matrixWorld) : V(e.x, (e.y ?? 0.4) + 1.1, e.z);
     return [[o.x + d[0] * tip[2] * s, o.y + tip[1] * s, o.z + d[1] * tip[2] * s], d, s * (1 + ((e.l || 1) - 1) * 0.035)];
-  }
-  // 돌진: 고물에서 뿜는 물보라(육지는 불꽃)와 옆을 스치는 바람 줄기
-  jet(c, x, z, vx, vz, dt) {
-    const f = this.fx, v = Math.hypot(vx, vz); if (v < 2) return; const ux = vx / v, uz = vz / v, sea = f.sea, L = (sea && c.L ? c.L.hl * 0.95 : (c.hl || 1) + 0.6) * c.sz, W = (sea && c.L ? c.L.B : (c.hl || 1) + 0.5) * c.sz, y = this.floatAt(x, z) + this.gy; c.jt = (c.jt || 0) + dt * 42 * [0.5, 0.75, 1][this.ql];
-    for (; c.jt > 1; c.jt--) {
-      const s = (Math.random() - 0.5) * W * 1.3, bx = x - ux * L - uz * s, bz = z - uz * L + ux * s;
-      f.add({ x: bx, y: y + 0.2, z: bz, vx: -ux * 5 + (Math.random() - 0.5) * 4, vy: sea ? 3 + Math.random() * 3 : 1, vz: -uz * 5 + (Math.random() - 0.5) * 4, g: sea ? 9 : 0, drag: 1.5, s: [0.7 * c.sz, 2 * c.sz], c: sea ? ['#ffffff', '#dff6fb', '#9fd8e4'] : ['#fff0c0', '#ff9a30', '#7a4a3a'], life: 0.6, a: 0.75, add: sea ? 0.15 : 0.7, er: 0.8, vr: 1 });
-      if (Math.random() < 0.45) { const w = (Math.random() < 0.5 ? 1 : -1) * W * (1.1 + Math.random() * 0.8); f.add({ x: x + ux * L * Math.random() - uz * w, y: y + 0.6 + Math.random() * 3 * c.sz, z: z + uz * L * Math.random() + ux * w, vx: ux * 0.5, vy: 0, vz: uz * 0.5, s: [0.12, 0.05], len: 3.4 * c.sz, c: ['#ffffff'], life: 0.24, a: 0.6, add: 1, f: F.beam }); }
-    }
   }
   // 배마다 무기 전부가 닿는 곳을 테두리 없이 옅게 칠한다. 무기 자리와 방향에 따라 모양이 다르다. 나는 하얀색, 상대는 모두 빨간색
   shape(c, mul) { if (!c.rs || c.rm !== mul) { c.rs = heat(c.map, mul, c.sz); c.rm = mul; } return c.rs; }
@@ -230,7 +221,6 @@ case 'dock': case 'undock': { const n = this.ql ? 22 : 12; for (let i = 0; i < n
         case 'lob': { const q = e.t, c = e.k === 'skeleton' ? '#ffe0a0' : e.k === 'king' ? '#c060ff' : '#ff7040', y = MOBS[e.k].r * 1.6 + 0.6; this.ring(e.tx, e.tz, e.r, '#ff4030', q, true, { warn: true }); f.glow(e.x, y, e.z, 1.6, c, 0.1); f.shot([e.x, y, e.z], [e.tx, W(e.tx, e.tz), e.tz], q, e.k === 'skeleton' ? { kind: 'ball', tr: 'shell', arc: 1, c, s: 0.4 } : { tr: 'orb', arc: 1, c, s: 0.95 }); } break;
         case 'bite': { const h = this.bites || (this.bites = new Map()); h.set(e.id, 0.25); } break;
         case 'level': case 'portal': f.flat(e.x, e.z, [2, 13], '#8fe8ff', 0.8); f.add({ x: e.x, y: 5, z: e.z, dx: 0, dy: 1, dz: 0, fix: 1, len: 11, s: [8, 3], c: ['#fff6c8', '#ffd860', '#8fe8ff'], life: 1.1, add: 1, f: F.pillar }); f.sparks(e.x, 1, e.z, 16, 9, '#ffe890', { g: 4, life: 0.9, up: 1.6 }); sfx(e.e === 'portal' ? 'open' : 'level'); break;
-        case 'boost': f.flat(e.x, e.z, [2, 9], '#ffffff', 0.35, F.ring, 0.6); if (own) sfx('dash'); break;
         case 'place': sfx('build'); break;
         case 'shield': { const c = this.cars.get(e.who), r = c?.g.visible ? Math.max(4, (c.hl || 2) * c.sz * 1.5) : 4; f.flat(e.x, e.z, [r * 1.7, r * 2.2], '#6fc0ff', 0.25, F.ring, 0.6); f.glow(e.x, W(e.x, e.z) + 1.5, e.z, r * 1.6, '#6fc0ff', 0.14, 0.22); } break;
         // 부품 보호막: 막는 동안 둥근 막이 비치고, 깨지면 조각이 튄다
@@ -265,7 +255,6 @@ case 'dock': case 'undock': { const n = this.ql ? 22 : 12; for (let i = 0; i < n
       for (const T of c.tops.values()) { const to = b[17] || T.to === undefined ? T.home : T.to - an; T.a += wrap(to - T.a) * Math.min(1, dt * 16); T.m.rotation.y = T.a; T.kick = Math.max(0, (T.kick || 0) - dt * 6); T.m.scale.z = T.m.scale.x * (1 - T.kick * 0.06); const r = -T.kick * T.kick * (T.k === 'mg' ? 0.03 : 0.1), [q, v, u] = T.m.at0; T.m.position.set(q + Math.sin(T.a) * r, v, u + Math.cos(T.a) * r); }   // 반동: 포신이 뒤로 밀렸다 돌아온다
       if (!lod && c.aura?.length) for (const [ax, ay, az, col, n] of c.aura) if (Math.random() < dt * n) { const s = Math.sin(an) * c.sz, k = Math.cos(an) * c.sz, w = Math.random() * 6.28, r = 0.9 * c.sz; this.fx.add({ x: x + k * ax + s * az + Math.cos(w) * r, y: this.floatAt(x, z) + ay * c.sz, z: z - s * ax + k * az + Math.sin(w) * r, vx: 0, vy: 1.3 + Math.random(), vz: 0, s: [0.32, 0.06], c: ['#ffffff', col], life: 0.8, add: 1, f: F.glow }); }   // 7등급부터 빛 알갱이가 피어오른다
       if (!lod) this.wake(c, x, z, vx, vz, f, dt);
-      if (b[8] & 1 && !far) this.jet(c, x, z, vx, vz, dt);
       if (!lod && b[8] & 768 && Math.random() < dt * 14) { const f = b[8] & 512 && (!(b[8] & 256) || Math.random() < 0.5), w = Math.random() * 6.28, r = (c.hl || 2) * c.sz * Math.random(); this.fx.add({ x: x + Math.cos(w) * r, y: this.floatAt(x, z) + 1.5, z: z + Math.sin(w) * r, vx: 0, vy: 1.2, vz: 0, s: [0.5, 0.2], c: f ? [EL.f.c2, EL.f.c] : ['#ffffff', EL.c.c], life: 0.8, a: 0.8, add: 0.6, er: 0.5 }); }
       if (b[8] & 2) this.p(x + (Math.random() - 0.5) * 5, 0.3, z + (Math.random() - 0.5) * 5, 0, 7, 0, 0.6, 0.3, '#ffe070', { g: 0 });
       if (b[5] < 0.5 && Math.random() < dt * 14) this.fx.smoke(x, (1.2 + c.top) * c.sz, z, 1, 1.5 * c.sz, b[5] < 0.25 ? ['#ff9a40', '#5a4a48', '#38343a'] : ['#8a8488', '#5a5458'], { up: 2.6, life: 1.6, at: 1 });
@@ -331,7 +320,7 @@ case 'dock': case 'undock': { const n = this.ql ? 22 : 12; for (let i = 0; i < n
     // 꾸러미: 칠 수 있는 레벨 범위만 쓴다. 내 레벨이 맞으면 초록, 아니면 빨강
     for (const o of S.O) { const k = OBJS[o[1]]; if (!BUNDLE[k] || !near(o[2], o[3], NEAR_TXT.bundle)) continue; const p = this.at(o[2], k === 'boss' ? 5.4 : 3.8, o[3]); if (p) txt(tierText(o[8]), p[0], p[1], 14, inTier(o[8], S.P[S.cam][12]) ? '#a8f0a0' : '#ff9a88'); }
     this.dropNames(S, txt);
-    for (const q of B.P) { const c = this.cars.get(q[0]); if (!c?.g.visible || !q[4]) continue; const p = this.at(c.g.position.x, (c.top + 4.4) * c.sz, c.g.position.z); if (!p) continue; const me = q[0] === S.cam; if (!me && !near(q[1], q[2], 90)) continue; bar(p[0], p[1], me ? 56 : 46, q[5], me ? '#6fe070' : '#ff7a60'); if (me && S.my.bg < 100) bar(p[0], p[1] - 10, 70, S.my.bg / 100, S.my.bg < RULES.boostMin ? '#ff8a60' : '#6fe8ff'); if (q[14] >= 0.01) bar(p[0], p[1] + 8, me ? 56 : 46, q[14], '#ffa030'); if (!me && near(q[1], q[2], NEAR_TXT.name)) txt(`${this.names[q[0]]?.name || ''} ${q[12]}`, p[0], p[1] - 13, 12, '#ffd8d0', 3); }
+    for (const q of B.P) { const c = this.cars.get(q[0]); if (!c?.g.visible || !q[4]) continue; const p = this.at(c.g.position.x, (c.top + 4.4) * c.sz, c.g.position.z); if (!p) continue; const me = q[0] === S.cam; if (!me && !near(q[1], q[2], 90)) continue; bar(p[0], p[1], me ? 56 : 46, q[5], me ? '#6fe070' : '#ff7a60'); if (q[14] >= 0.01) bar(p[0], p[1] + 8, me ? 56 : 46, q[14], '#ffa030'); if (!me && near(q[1], q[2], NEAR_TXT.name)) txt(`${this.names[q[0]]?.name || ''} ${q[12]}`, p[0], p[1] - 13, 12, '#ffd8d0', 3); }
     this.marks(S, x);
   }
   // 화면의 점에서 가장 가까운 공격 대상(몬스터, 상대 기지, 꾸러미)

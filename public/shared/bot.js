@@ -1,5 +1,5 @@
-// VERSION: v13.0.0 — 2027-01-01 — 돈으로 수리하고 나오기, 레벨이 맞는 꾸러미를 쏘아 깨우기(ai.isle), 스킬 칸
-import { PARTS, RULES, BUNDLE, bundleRec, DRAWS, DIR_A, wd, isGun, maxLvOf, matXp, gunMul, parseKey, ptsOf, trKeys, trN, canTrait, baseXp, baseCost, ABIL, abilCost, needXp } from './data.js';
+// VERSION: v14.0.0 — 2027-01-01 — 돌진·능력치·기지 능력 사용 삭제, 남는 돈을 무기·벽·기지 레벨에, 부품 일부를 기지 경험치로
+import { PARTS, RULES, BUNDLE, bundleRec, DRAWS, DIR_A, wd, isGun, maxLvOf, matXp, gunMul, parseKey, ptsOf, trKeys, trN, canTrait, baseXp, baseCost, needXp } from './data.js';
 
 // 정비(방벽 안): 벽이 모자라면 뽑고, 부품을 달고, 재료와 돈을 쓴다. 가장 먼저 돈으로 수리하고, 할 일이 끝나면 나온다
 function dock(g, p, A) {
@@ -24,18 +24,17 @@ function traits(g, p, q) {
     if (!e || !g.cmd(p.id, { c: 'trait', a: at, e })) return;
   }
 }
-// 돈과 재료를 쓴다: 능력치 점수 → 특성 → 재료를 가장 센 무기에(벽 재료는 선원실 옆 벽에) → 무기 경험치와 기지 능력. 정비 중에만
+// 돈과 재료를 쓴다: 특성 → 재료를 가장 센 무기에(벽 재료는 벽에, 일부는 기지 경험치로) → 무기와 벽의 경험치, 기지 레벨. 정비 중에만
 function invest(g, p) {
   const at = (q) => ({ x: q.x, y: q.y, z: q.z }), cmd = (o) => g.cmd(p.id, o);
-  while (p.sp > 0) if (!cmd({ c: 'stat', k: ['dmg', 'hull', 'dmg', 'hull', 'rate', 'crit', 'critd', 'regen', 'boss'][Math.floor(g.R() * 9)] })) break;
   const G = [...p.guns].sort((a, b) => b.lv - a.lv || (b.mx || '').length - (a.mx || '').length); for (const q of G) if (ptsOf(q.k, q.lv, q.mx) > 0) traits(g, p, q);
   const top = G.slice(0, 3).filter((q) => q.lv < maxLvOf(q.k)).sort((a, b) => a.lv - b.lv)[0], I = Object.keys(p.inv).map(parseKey), W = [...p.parts.values()].filter((q) => PARTS[q.k].type === 'block' && q.lv < maxLvOf(q.k)).sort((a, b) => a.lv - b.lv || Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; let n = 0;
   // 보관함에 남은 것은 달 자리가 없던 것이다. 단 것보다 약하면 재료로 쓴다
-  for (const o of I) { if (n++ > 5) break; const same = PARTS[o.k].type === 'util' && [...p.parts.values()].find((u) => u.k === o.k && u.lv < maxLvOf(u.k)); const t = same || (PARTS[o.k].type === 'block' && matXp(o.k, o.lv) < 15 && W && g.R() < 0.5 ? W : top); if (t && p.parts.get(`${t.x},${t.y},${t.z}`) === t && !(isGun(o.k) && G.length && o.lv > G.at(-1).lv && t !== G.at(-1))) cmd({ c: 'feed', a: at(t), b: o, all: true }); }
+  for (const o of I) { if (n++ > 5) break; if (PARTS[o.k].type !== 'block' && g.R() < 0.2) { const c = g.core(p); cmd({ c: 'feed', a: at(c), b: o }); continue; } const same = PARTS[o.k].type === 'util' && [...p.parts.values()].find((u) => u.k === o.k && u.lv < maxLvOf(u.k)); const t = same || (PARTS[o.k].type === 'block' && matXp(o.k, o.lv) < 15 && W && g.R() < 0.5 ? W : top); if (t && p.parts.get(`${t.x},${t.y},${t.z}`) === t && !(isGun(o.k) && G.length && o.lv > G.at(-1).lv && t !== G.at(-1))) cmd({ c: 'feed', a: at(t), b: o, all: true }); }
   for (let n = 0; n < 5; n++) {
     const spare = p.gold - 30 - g.age(p) * 8; if (spare <= 40) break;
-    if (top && g.R() < 0.6) cmd({ c: 'feed', a: at(top), b: { gold: Math.min(spare, Math.ceil((needXp(top.k, top.lv) - (top.xp || 0)) / RULES.goldXp)) } });
-    else { const L = Object.keys(ABIL).filter((k) => abilCost(k, p.ab[k] || 0) <= spare && (p.ab[k] || 0) < (ABIL[k].max ?? 99) && (k !== 'ram' || p.st.cells > RULES.ramCells)), k = L[Math.floor(g.R() * L.length)]; if (k) cmd({ c: 'abil', k }); }
+    const c = baseCost(p.n + 1, p.xp), r = g.R(), t = r < 0.55 ? top : r < 0.8 ? W : null, q = t && p.parts.get(`${t.x},${t.y},${t.z}`) === t && t.lv < maxLvOf(t.k) ? t : null;
+    if (q) cmd({ c: 'feed', a: at(q), b: { gold: Math.min(spare, Math.ceil((needXp(q.k, q.lv) - (q.xp || 0)) / RULES.goldXp)) } }); else if (c <= spare) cmd({ c: 'level' });
   }
 }
 // 0.12초마다 판단한다: ① 위험 피하기 ② 불리하면 후퇴·수리 ③ 이길 상대에게 집중 공격 ④ 꾸러미 ⑤ 돈이 많은 무리 사냥 ⑥ 전리품
@@ -51,8 +50,7 @@ export function think(g, p, dt) {
   const edge = p.rad;
 
   // ① 곧 떨어질 공격과 함정에서 비켜선다
-  let dodge = false;
-  for (const h of g.haz) { const a = wd(p.x - h.x), b = wd(p.z - h.z), d = Math.hypot(a, b) || 0.1, r = h.r + edge + 0.8; if (d < r) { const w = 5 * (1.3 - d / r); x += (a / d) * w; z += (b / d) * w; dodge = true; } }
+  for (const h of g.haz) { const a = wd(p.x - h.x), b = wd(p.z - h.z), d = Math.hypot(a, b) || 0.1, r = h.r + edge + 0.8; if (d < r) { const w = 5 * (1.3 - d / r); x += (a / d) * w; z += (b / d) * w; } }
   for (const o of g.objs) if (o.own !== p.id && o.t in HAZ) { const a = wd(p.x - o.x), b = wd(p.z - o.z), d = Math.hypot(a, b) || 0.1, r = (HAZ[o.t] || o.r) + edge; if (d < r + 3) { const w = 4 / Math.max(0.6, d - r + 2); x += (a / d + (b / d) * 0.7) * w; z += (b / d - (a / d) * 0.7) * w; } }
 
   // 가까운 몬스터와는 거리를 둔다
@@ -68,11 +66,11 @@ export function think(g, p, dt) {
   // 추격은 14초까지만. 상대가 크게 부서졌으면 끝까지 쫓고, 아니면 25초 동안 사냥으로 돌아간다
   if (foe) { A.hunt = (A.hunt || 0) + 0.12; if (A.hunt > 18 && g.wreck(foe) < 0.25) { A.hunt = 0; A.rest = g.time + 25; foe = null; } } else A.hunt = Math.max(0, (A.hunt || 0) - 0.06);
   // ② 후퇴: 센 상대나 무리에서 멀어지고 수리한다
-  if (big) { go(big, hurt ? -5 : -2); if (bd < 13 && hurt) g.cmd(p.id, { c: 'boost' }); }
+  if (big) { go(big, hurt ? -5 : -2); }
   const hit = g.time - p.hurtT < 2;
   if (hurt && hit) { if (p.items.repair) g.cmd(p.id, { c: 'item', k: 'repair' }); else if (p.items.safe && (cr < 0.4 || big)) g.cmd(p.id, { c: 'item', k: 'safe' }); if (big) for (const k of ['lava', 'mine']) if (p.items[k] && g.R() < 0.2) { g.cmd(p.id, { c: 'item', k }); break; } }
   // 정비: 다칠 만큼 다쳤거나 돈·재료가 쌓였고 가까이에 다른 배가 없을 때. 공격받은 지 5초가 지나야 시작된다
-  if (g.time > (A.cool || 0) && g.dockWait(p) <= 0 && p.ultOn <= 0 && (hurt || p.sp > 1 || (min > 0.7 && p.gold > 160 + min * 20) || Object.keys(p.inv).length > 2) && !g.players.some((q) => q !== p && q.state === 'alive' && !q.safe && far(p, q) < g.dockR(p) + q.br) && g.cmd(p.id, { c: 'build', on: true }) === true) { A.stay = 3; A.done = false; return; }
+  if (g.time > (A.cool || 0) && g.dockWait(p) <= 0 && p.ultOn <= 0 && (hurt || (min > 0.7 && p.gold > 160 + min * 20) || Object.keys(p.inv).length > 2) && !g.players.some((q) => q !== p && q.state === 'alive' && !q.safe && far(p, q) < g.dockR(p) + q.br) && g.cmd(p.id, { c: 'build', on: true }) === true) { A.stay = 3; A.done = false; return; }
 
   p.focus = null; A.isle = null;
   if (!hurt && !(big && bd < 24)) {
@@ -82,7 +80,6 @@ export function think(g, p, dt) {
       // ③ 사거리 끝에서 옆으로 돌며 약한 상대 하나만 노린다. 상대의 움직임을 앞질러 쫓는다
       const d = far(p, foe), want = reach * 0.75, lead = { x: foe.x + foe.vx * 0.5, z: foe.z + foe.vz * 0.5 }; face = foe; go(lead, d > want + 2 ? 3 : d < want - 3 ? -2 : 0.2);
       if (d < want + 6) { A.side ||= g.R() < 0.5 ? 1 : -1; if (g.R() < 0.02) A.side *= -1; const a = wd(foe.x - p.x) / d, b = wd(foe.z - p.z) / d; x += b * 1.5 * A.side; z -= a * 1.5 * A.side; if (d < reach + foe.rad) p.focus = foe; }
-      if ((p.st.cells >= RULES.ramCells && d < 14) || (d > want + 12 && d < 40)) g.cmd(p.id, { c: 'boost' });
     } else if (king) { const d = far(p, king); face = king; go(king, d > reach * 0.8 + 3 ? 3 : -1.5); if (d < reach + 3) p.focus = king; }
     else if (B && n < 25) { go(B.o, 2.4); A.isle = B.o; face = B.o; }   // 사거리에 들어오면 무기가 저절로 친다
     // ⑤ 가깝고, 돈이 많고, 이길 만한 몬스터부터
@@ -95,7 +92,6 @@ export function think(g, p, dt) {
 
   A.w = (A.w || g.R() * 6) + 0.03; x += Math.sin(A.w) * 0.4; z += Math.cos(A.w) * 0.4;
   const L = Math.hypot(x, z) || 1; p.inp = { mx: x / L, mz: z / L, ...(face ? { a: Math.atan2(wd(face.x - p.x), wd(face.z - p.z)) - (front ? DIR_A[front.dir] : 0) } : {}) };
-  if (close > 8 || (dodge && hurt)) g.cmd(p.id, { c: 'boost' });
   if (close > 6 && g.R() < 0.06) for (const k of ['turret', 'lava', 'mine']) if (p.items[k]) { g.cmd(p.id, { c: 'item', k }); break; }
   if (p.items.bundle && !hurt && p.power > bundleRec('boss', 0) * 1.2) g.cmd(p.id, { c: 'item', k: 'bundle' });
   if (g.ready(p) >= 0 && (n > 12 || (hurt && hit) || (foe && far(p, foe) < 12))) g.cmd(p.id, { c: 'ult' });

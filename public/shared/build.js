@@ -1,4 +1,4 @@
-// VERSION: v13.0.0 — 2027-01-01 — 벽 대각선 이음새(wallMask), 기본 벽 이름
+// VERSION: v14.0.0 — 2027-01-01 — 자동 배치가 자리가 있으면 부품 사이를 한 칸 띄운다(crowd)
 // 부품 지도: Map<"x,y,z", { x, y, z, k, lv, mx, hp }>. 여러 칸짜리 부품은 열쇠 칸 하나에 적고 나머지 칸은 partAt 으로 찾는다.
 // 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
 // 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 부품은 그 위 한 층(y=1)에, 전방향 바퀴는 밑면(y=-1)에 놓는다.
@@ -91,13 +91,18 @@ export function roomFor(parts, k, lv = 1, self = null, all = false) {
 export const touching = (a, b) => Math.abs(a.y - b.y) < 2 && footOf(a).some(([i, j]) => footOf(b).some(([u, w]) => Math.max(Math.abs(a.x + i - b.x - u), Math.abs(a.z + j - b.z - w)) <= 1));
 // 본체 가장자리인 정도: 본체 밖과 맞닿은 면의 수
 const rim = (parts, x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((n, [a, b]) => n + (inBody(parts, x + a, 0, z + b) ? 0 : 1), 0);
+// 바로 옆(앞뒤좌우)에 붙은 벽 아닌 부품의 수만큼 자리 점수를 깎는다: 자리가 넉넉하면 한 칸씩 띄워 놓고, 꽉 차면 그래도 붙여 놓는다. 포수석은 무기에 붙어야 하므로 세지 않는다
+const GAP = 1.1, crowd = (parts, k, lv, x, z) => {
+  const F = footOf({ k, lv }), S = new Set(); for (const [i, j] of F) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (F.some(([u, w]) => u === i + a && w === j + b)) continue; const o = partAt(parts, x + i + a, 1, z + j + b); if (o && PARTS[o.k].type !== 'block' && o.k !== 'crew') S.add(o); }
+  return S.size * GAP;
+};
 // 자동 장착 위치. 벽은 가장자리를 두르고, 무기는 가운데 가까이 고른다. 자리가 없으면 null
 export function autoSpot(parts, k, lv = 1, skip = null) {
   const t = PARTS[k].type, y = 1, C = cellsOf(parts); let best = null, bs = -Infinity;
   for (const [x, z] of C) {
     if (whyNot(parts, k, x, y, z, lv, skip)) continue; const m = midOf({ k, lv, x, z }); let s = -Math.hypot(m[0], m[1]);
     if (t === 'block') { const r = rim(parts, x, z); if (!r) continue; s = r + Math.abs(x) * 0.5 + z * 0.1 + (PARTS[parts.get(key(-x, 1, z))?.k]?.type === 'block' ? 3 : 0); }                       // 가장자리에만, 좌우 짝을 맞춰서
-    else { if (t === 'util') s += rim(parts, x, z) * 0.8; if (k === 'crew' || t === 'weapon') for (const q of parts.values()) if (q.y === 1 && (k === 'crew' ? isGun(q.k) : q.k === 'crew') && touching(q, { k, lv, x, y, z })) s += 0.7; }
+    else { if (t === 'util') s += rim(parts, x, z) * 0.8; if (k !== 'crew') s -= crowd(parts, k, lv, x, z); if (k === 'crew' || t === 'weapon') for (const q of parts.values()) if (q.y === 1 && (k === 'crew' ? isGun(q.k) : q.k === 'crew') && touching(q, { k, lv, x, y, z })) s += 0.7; }
     if (s > bs) { bs = s; best = [x, y, z]; }
   }
   return best;

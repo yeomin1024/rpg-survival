@@ -1,8 +1,8 @@
-// VERSION: v13.0.0 — 2027-01-01 — 패드를 바깥까지 밀면 돌진(push)
+// VERSION: v14.0.0 — 2027-01-01 — 패드 돌진 삭제
 // 화면 입력만 다룬다. 게임 규칙에는 영향이 없다.
 import { log } from '../shared/log.js';
 
-export const STICK = { R: 54, dash: [76, 64], dead: 8, zone: 104, x: 92, y: 96 };                   // 끝까지 미는 거리, 돌진이 시작되고 끝나는 거리, 반응하지 않는 거리, 패드로 받는 범위, 화면 오른쪽·아래에서 가운데까지(px)
+export const STICK = { R: 54, dead: 8, zone: 104, x: 92, y: 96 };                   // 끝까지 미는 거리, 반응하지 않는 거리, 패드로 받는 범위, 화면 오른쪽·아래에서 가운데까지(px)
 export const SENS = { slow: 0.65, mid: 1, fast: 1.5 };
 const MOVED = 9, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -14,13 +14,12 @@ export function followRate(mx) { const m = Math.abs(mx); return m < 0.3 ? 0 : Ma
 export const inStick = (x, y, cx, cy) => Math.hypot(x - cx, y - cy) < STICK.zone;
 
 export class Touch {
-  // o: { view, el 스틱 요소, opt() 설정값, zoom(k), dash(on) 패드 바깥까지 밀면 돌진 }
+  // o: { view, el 스틱 요소, opt() 설정값, zoom(k) }
   constructor(o) { Object.assign(this, o); this.look = new Map(); this.stick = null; this.mx = this.my = 0; this.v = this.f = 0; this.lookT = -1e9; this.draw(); }
   size() { return [innerWidth, innerHeight]; }
   // 패드의 가운데. 화면에 놓인 자리를 그대로 읽는다(가장자리 여백은 CSS 가 정한다)
   pad() { const r = this.el.getBoundingClientRect?.(); if (r?.width) return [r.left + r.width / 2, r.top + r.height / 2]; const [W, H] = this.size(); return [W - STICK.x, H - STICK.y]; }
-  steer(s, e) { s.x = e.clientX; s.y = e.clientY; [this.mx, this.my] = stickVec(s.x - s.bx, s.y - s.by); this.push(Math.hypot(s.x - s.bx, s.y - s.by) > STICK.dash[+!!this.far]); this.draw(); }
-  push(on) { if (on === !!this.far) return; this.far = on; this.el.classList.toggle('dash', on); this.dash?.(on); }
+  steer(s, e) { s.x = e.clientX; s.y = e.clientY; [this.mx, this.my] = stickVec(s.x - s.bx, s.y - s.by); this.draw(); }
   down(e) {
     const [cx, cy] = this.pad(), q = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false, axis: '' };
     if (!this.stick && inStick(q.x, q.y, cx, cy)) { this.stick = q; q.id = e.pointerId; q.bx = cx; q.by = cy; this.steer(q, e); } else { this.look.set(e.pointerId, q); this.v = 0; }
@@ -39,7 +38,7 @@ export class Touch {
   }
   // 짧게 누른 것이면 true (대상 고르기)
   up(e) {
-    const s = this.stick; if (s?.id === e.pointerId) { this.stick = null; this.mx = this.my = 0; this.push(false); this.draw(); return false; }
+    const s = this.stick; if (s?.id === e.pointerId) { this.stick = null; this.mx = this.my = 0; this.draw(); return false; }
     const q = this.look.get(e.pointerId); if (!q) return false; this.look.delete(e.pointerId); if (e.timeStamp - q.t > 60 || q.axis !== 'x') this.v = 0; this.v = clamp(this.v, -7, 7); return !q.moved && e.type === 'pointerup' && e.timeStamp - q.t < 400 && this.look.size === 0;
   }
   // 손을 떼면 돌던 시점이 부드럽게 멈추고, 옆으로 이동하면 시점이 천천히 따라온다
@@ -47,12 +46,12 @@ export class Touch {
     if (this.look.size) { this.f = 0; return; } if (this.v) { this.view.yaw += this.v * dt; this.v *= Math.exp(-dt * 7); if (Math.abs(this.v) < 0.03) this.v = 0; }
     const w = this.opt().follow === 'on' && !this.view.top && now - this.lookT > 500 ? followRate(this.mx) : 0; this.f += (w - this.f) * Math.min(1, dt * 5); if (Math.abs(this.f) > 0.002) this.view.yaw -= this.f * dt;
   }
-  reset() { this.push(false); this.stick = null; this.look.clear(); this.mx = this.my = this.v = this.f = 0; this.draw(); }
-  draw() { const s = this.stick, e = this.el; e.classList.toggle('idle', !s); let a = 0, b = 0; if (s) { a = s.x - s.bx; b = s.y - s.by; const k = Math.min(1, (this.far ? STICK.dash[1] : STICK.R) / (Math.hypot(a, b) || 1)); a *= k; b *= k; } e.firstElementChild.style.translate = s ? `${a}px ${b}px` : ''; }
+  reset() { this.stick = null; this.look.clear(); this.mx = this.my = this.v = this.f = 0; this.draw(); }
+  draw() { const s = this.stick, e = this.el; e.classList.toggle('idle', !s); let a = 0, b = 0; if (s) { a = s.x - s.bx; b = s.y - s.by; const k = Math.min(1, STICK.R / (Math.hypot(a, b) || 1)); a *= k; b *= k; } e.firstElementChild.style.translate = s ? `${a}px ${b}px` : ''; }
 }
 
 // 버튼. click 은 다른 손가락이 화면에 닿아 있으면 생기지 않을 수 있어 터치를 직접 받는다. 마우스와 키보드는 onclick 그대로
-// now: 누르는 순간 실행(돌진, 필살기, 아이템). 아니면 뗄 때 실행(창을 여는 버튼. 열린 창이 같은 손가락에 눌리지 않게 click 을 막는다)
+// now: 누르는 순간 실행(필살기, 아이템). 아니면 뗄 때 실행(창을 여는 버튼. 열린 창이 같은 손가락에 눌리지 않게 click 을 막는다)
 export function press(el, fn, now) {
   const off = () => { for (const b of el.querySelectorAll('.hit')) b.classList.remove('hit'); el.classList.remove('hit'); };
   el.addEventListener('touchstart', (e) => { (e.target.closest('button') || el).classList.add('hit'); if (now) { e.preventDefault(); fn(e); } }, { passive: false });

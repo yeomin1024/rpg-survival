@@ -1,4 +1,4 @@
-// VERSION: v13.0.0 — 2027-01-01 — 벽 한 종류에 맞춤
+// VERSION: v14.0.0 — 2027-01-01 — 부스터 삭제에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -42,10 +42,9 @@ test('10레벨이 되어 커질 때 막고 있는 부품을 다른 칸이나 보
   assert.ok(g.cmd(0, { c: 'feed', a: { x: s.x, y: s.y, z: s.z }, b: { gold: Math.ceil(needXp(s.k, 9) / RULES.goldXp) } })); assert.equal(s.lv, 10); assert.equal(footOf(s).length, 4); clean(p); assert.equal(total(p), n, '부품은 그대로');
 });
 
-test('부스터는 어떤 길로도 2레벨이 되지 않는다', () => {
-  assert.equal(maxLvOf('booster'), 1); for (const k of UTILS) if (k !== 'booster') assert.equal(maxLvOf(k), RULES.maxLv, k); assert.equal(maxLvOf('wall'), RULES.gunLv); const [g, p] = mk(1, { sandbox: true }); p.auto = false; p.inv = { 'booster:1': 3 }; const b = { k: 'booster', lv: 1, mx: '' };
-  assert.equal(g.cmd(0, { c: 'feed', a: b, b }), false); assert.equal(g.cmd(0, { c: 'feed', a: b, b: { gold: 50 } }), false); assert.deepEqual(p.inv, { 'booster:1': 3 }); p.pt.luck = 15; for (let i = 0; i < 6000; i++) { const q = g.rollPart(p, i % 2 ? 'util' : undefined, i % 3); assert.ok(q.lv <= maxLvOf(q.k), `${q.k} ${q.lv}`); }
-  g.cmd(0, { c: 'test', a: 'part', k: 'booster', lv: 5 }); assert.ok(!Object.keys(p.inv).some((h) => h.startsWith('booster') && h !== 'booster:1')); assert.equal(g.cmd(0, { c: 'place', k: 'booster', lv: 2, x: 0, y: 1, z: 2 }), false);
+test('부스터는 게임에서 사라졌고, 어떤 길로도 얻을 수 없다', () => {
+  assert.ok(!PARTS.booster); for (const k of UTILS) assert.equal(maxLvOf(k), RULES.maxLv, k); assert.equal(maxLvOf('wall'), RULES.gunLv); const [g, p] = mk(1, { sandbox: true }); p.auto = false; for (let i = 0; i < 6000; i++) { const q = g.rollPart(p, i % 2 ? 'util' : undefined, i % 3); assert.ok(PARTS[q.k] && q.lv <= maxLvOf(q.k), `${q.k} ${q.lv}`); }
+  assert.equal(g.cmd(0, { c: 'test', a: 'part', k: 'booster', lv: 1 }), false); assert.equal(g.cmd(0, { c: 'place', k: 'booster', lv: 1, x: 0, y: 1, z: 2 }), false); assert.equal(g.cmd(0, { c: 'boost', on: true }), false);
 });
 
 test('벽: 자동 장착은 가장자리에 두르고, 이웃한 벽끼리 이어지는 모양을 고른다', () => {

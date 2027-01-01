@@ -1,10 +1,10 @@
-// VERSION: v13.0.0 — 2027-01-01 — 공격 범위를 겹친 만큼 진한 빨강으로, 부품 체력 막대 대신 렌치 표시, 크게 볼 때 방벽까지
+// VERSION: v14.0.0 — 2027-01-01 — 부품 위 경험치 게이지, 선원실 단계별 높이와 끌 때 모습
 // 화면만 맡는다. 무엇을 고르고 어디에 놓을지는 dock.js 가 정하고, 놓을 수 있는지는 shared/build.js 의 규칙을 그대로 쓴다.
 // 좌표는 배의 칸 좌표(x 오른쪽, z 앞)다. 배의 크기·기울기는 vis 의 행렬이 맡는다.
 import * as THREE from '../vendor/three.module.min.js';
-import { geo, hasSlot, topMat, partMat, PART_MODEL } from './models.js';
+import { geo, hasSlot, topMat, partMat, coreTall, PART_MODEL } from './models.js';
 import { fit } from './arms.js';
-import { PARTS, RULES, footOf, midOf, isGun, ptsOf, canFeed, lvColor, EL, trKeys, DIR_A, allRound } from '../shared/data.js';
+import { PARTS, RULES, footOf, midOf, isGun, ptsOf, canFeed, lvColor, maxLvOf, needXp, shipStage, EL, trKeys, DIR_A, allRound } from '../shared/data.js';
 import { key, cellsOf } from '../shared/build.js';
 import { gunShape, heat } from './reach.js';
 import { TRAIT, WRENCH } from './ui.js';
@@ -35,9 +35,10 @@ export class Deck {
   lift(q, from) {
     const v = this.v, h = from ? key(...from) : null; this.ghost.clear(); this.gk = q; if (h !== (v.hide || null)) { v.hide = h; const c = this.car(); if (c?.raw) v.setCar(v.camId, ...c.raw); }
     if (!q) return; const M = PART_MODEL[q.k], add = (g, m, y = 0.5) => { const o = new THREE.Mesh(g, m); o.position.y = y; o.castShadow = true; this.ghost.add(o); return o; };
-    if (hasSlot(q.k, 'base')) add(geo(q.k, 'base', q.lv, 0, PARTS[q.k].type === 'block' ? 'rl' : q.mx), partMat); for (const s of ['top', 'spin']) if (hasSlot(q.k, s)) add(geo(q.k, s, q.lv, 0, q.mx), topMat(q.k)).turn = s === 'top'; if (M.ball) add(geo(q.k, 'ball'), partMat);
+    if (hasSlot(q.k, 'base')) add(geo(q.k, 'base', q.lv, this.evo(q), PARTS[q.k].type === 'block' ? 'rl' : q.mx), partMat); for (const s of ['top', 'spin']) if (hasSlot(q.k, s)) add(geo(q.k, s, q.lv, 0, q.mx), topMat(q.k)).turn = s === 'top'; if (M.ball) add(geo(q.k, 'ball'), partMat);
   }
-  tall(q) { return q.k === 'core' ? 1.9 : isGun(q.k) ? Math.max(1, Math.min(1.6, fit(q.k, q.lv, q.mx || '').h + 0.5)) : 1; }
+  evo(q) { const c = this.car(); return q.k === 'core' && c?.map.ship ? shipStage(c.lv) : 0; }
+  tall(q) { return q.k === 'core' ? coreTall(this.evo(q)) : isGun(q.k) ? Math.max(1, Math.min(1.6, fit(q.k, q.lv, q.mx || '').h + 0.5)) : 1; }
   // 화면의 점 → 배 안의 빛줄기
   line(px, py) { const v = this.v, c = this.car(); if (!c) return null; this.ray.setFromCamera(new THREE.Vector2((px / v.W) * 2 - 1, 1 - (py / v.H) * 2), v.cam); return this.ray.ray.clone().applyMatrix4(this.g.matrix.clone().invert()); }
   // 배 안의 자리(h: 갑판 위 높이) → 화면의 점
@@ -90,12 +91,18 @@ export class Deck {
     this.ghost.visible = !!D?.seen; if (D?.seen) { const [x, z] = midOf(D), g = this.ghost.position, f = g.y > 0 ? 0.45 : 1; g.set(g.x + (x - g.x) * f, TOP + 0.4, g.z + (z - g.z) * f); }
     else this.ghost.position.y = 0;
   }
-  // 부품 위의 표시: 레벨(Lv.3), 특성 그림, 쓸 점수(초록 점: 무기 특성, 선원실 능력치), 수리할 부품(렌치)
+  // 부품 위의 표시: 레벨(Lv.3), 특성 그림, 경험치 게이지, 쓸 특성 점수(초록 점), 수리할 부품(렌치)
   marks(x, B) {
     const c = this.car(); if (!c || !this.g.visible || this.far > 0.4) return; const u = this.unit * this.zoom, big = u > 54; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-    B.parts.forEach(([px, y, z, k, lv, , mx], i) => {
-      if (y !== 1 || key(px, y, z) === this.v.hide) return; const q = { x: px, z, k, lv, mx }, f = footOf(q).length > 1 ? 0.5 : 0, hp = B.hp?.[i] ?? 100, pts = k === 'core' ? B.sp > 0 : isGun(k) && ptsOf(k, lv, mx) > 0, [a, b] = this.px(px + f, z - 0.5, 0.1);
-      if (canFeed(k)) { x.font = `700 ${big ? 13 : 11}px sans-serif`; x.lineWidth = 4; x.strokeStyle = '#14202a'; x.strokeText(`Lv.${lv}`, a, b - 8); x.fillStyle = lvColor(k, lv); x.fillText(`Lv.${lv}`, a, b - 8); }
+    B.parts.forEach(([px, y, z, k, lv, , mx, xp = 0], i) => {
+      if (y !== 1 || key(px, y, z) === this.v.hide) return; const q = { x: px, z, k, lv, mx }, f = footOf(q).length > 1 ? 0.5 : 0, hp = B.hp?.[i] ?? 100, pts = isGun(k) && ptsOf(k, lv, mx) > 0, [a, b] = this.px(px + f, z - 0.5, 0.1);
+      // 레벨과 그 아래 경험치 게이지. 고른 부품과 크게 볼 때는 숫자도 쓴다. 선원실은 배의 레벨과 경험치
+      const core = k === 'core', n = core ? B.lv : lv, need = core ? B.my.xn : lv < maxLvOf(k) ? needXp(k, lv) : 0, now = core ? B.my.xp : xp;
+      if (core || canFeed(k)) {
+        const c = core ? '#ffe070' : lvColor(k, lv), me = B.sel && B.sel.x === px && B.sel.z === z, num = need && (me || u > 74 || (f && big)), h = num ? 11 : 4, w = num ? Math.max(u * 0.86, 52) : u * (f ? 1.1 : 0.72), y0 = b - (num ? 7 : 3);
+        x.font = `700 ${big ? 13 : 11}px sans-serif`; x.lineWidth = 4; x.strokeStyle = '#14202a'; x.strokeText(`Lv.${n}`, a, y0 - 7); x.fillStyle = c; x.fillText(`Lv.${n}`, a, y0 - 7);
+        if (need) { x.fillStyle = '#14202a'; x.fillRect(a - w / 2 - 1, y0, w + 2, h + 2); x.fillStyle = num ? '#2f8a3c' : '#6fe070'; x.fillRect(a - w / 2, y0 + 1, w * Math.min(1, now / need), h); if (num) { x.font = '700 9.5px sans-serif'; x.fillStyle = '#fff'; x.fillText(`${now}/${need}`, a, y0 + 1 + h / 2 + 0.5); } }
+      }
       if (isGun(k)) { const T = trKeys(mx), n = T.length, w = big ? 13 : 10, [A, E] = this.px(px + f, z + (f ? 1.5 : 0.5), 0.1); T.forEach((e, j) => { const X = A + (j - (n - 1) / 2) * (w + 1), Y = E + w * 0.4; x.beginPath(); x.arc(X, Y, w / 2 + 0.5, 0, 7); x.fillStyle = EL[e].c; x.fill(); x.save(); x.translate(X - w * 0.34, Y - w * 0.34); x.scale((w * 0.68) / 48, (w * 0.68) / 48); x.fillStyle = '#14202a'; x.fill((PATH[e] ??= new Path2D(TRAIT[e])), 'evenodd'); x.restore(); }); }
       if (hp < 97) { const X = a - (f ? u * 0.8 : u * 0.3), Y = b - 21, w = 15; x.beginPath(); x.arc(X, Y, w / 2 + 1.5, 0, 7); x.fillStyle = hp <= 50 ? '#e0301f' : '#d88a1c'; x.fill(); x.save(); x.translate(X - w * 0.36, Y - w * 0.36); x.scale((w * 0.72) / 48, (w * 0.72) / 48); x.fillStyle = '#fff'; x.fill((PATH.fix ??= new Path2D(WRENCH))); x.restore(); }
       if (pts) { const X = a + (f ? u * 0.8 : u * 0.38), Y = b - 9; x.beginPath(); x.arc(X, Y, 7, 0, 7); x.fillStyle = '#2faa50'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.fillRect(X - 3.5, Y - 1, 7, 2); x.fillRect(X - 1, Y - 3.5, 2, 7); }

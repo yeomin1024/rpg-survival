@@ -1,4 +1,4 @@
-// VERSION: v13.0.0 — 2027-01-01 — 방벽 크기, 돈 수리, 모두 해제, 스킬·아이템 4칸, 벽 한 종류와 대각선 이음새
+// VERSION: v14.0.0 — 2027-01-01 — 스킬 칸 해금, 패드 돌진 삭제에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -25,7 +25,7 @@ test('모두 해제: 선원실만 남고, 상한 부품을 떼었다 달아도 �
   assert.ok(g.cmd(0, { c: 'mountAll' }) !== false); assert.deepEqual(p.inv, {}); assert.deepEqual(p.wear, {}); const M = p.guns.filter((q) => q.k === 'mg').map((q) => +(q.hp / q.mhp).toFixed(3)).sort(); assert.deepEqual(M, [0.2, 1]); assert.ok([...p.parts.values()].some((q) => q.k === 'cannon' && q.xp === 5)); assert.ok(b);
 });
 test('스킬 4칸: 무기 종류마다 한 칸, 한 번에 한 칸씩 차고, 이어 쓸 때 사이를 둔다', () => {
-  const [g, p] = mk(); g.time = 50; g.growBody(p, 20); ['mg', 'cannon', 'rail', 'tesla', 'laser'].forEach((k, i) => put(g, p, k, i - 2, 2, { lv: 1 + i })); put(g, p, 'mg', 0, 1); assert.equal(RULES.ultSlots, 4); assert.deepEqual(p.us.map((u) => u.k), ['laser', 'tesla', 'rail', 'cannon'], '레벨이 높은 것부터');
+  const [g, p] = mk(); g.time = 50; p.n = RULES.ultLv[3] - 1; g.growBody(p, 20); ['mg', 'cannon', 'rail', 'tesla', 'laser'].forEach((k, i) => put(g, p, k, i - 2, 2, { lv: 1 + i })); put(g, p, 'mg', 0, 1); assert.equal(RULES.ultSlots, 4); assert.deepEqual(p.us.map((u) => u.k), ['laser', 'tesla', 'rail', 'cannon'], '레벨이 높은 것부터');
   assert.ok(g.cmd(0, { c: 'skill', s: 'ult', i: 1, k: 'mg' })); assert.deepEqual(p.us.map((u) => u.k), ['laser', 'mg', 'rail', 'cannon']); assert.ok(g.cmd(0, { c: 'skill', s: 'ult', i: 0, k: 'rail' })); assert.deepEqual(p.us.map((u) => u.k), ['rail', 'mg', 'laser', 'cannon'], '서로 바꾼다'); for (const m of [{ i: 4, k: 'mg' }, { i: -1, k: 'mg' }, { i: 0, k: 'mortar' }, { i: 0, k: '__proto__' }, { k: 'mg' }]) assert.equal(g.cmd(0, { c: 'skill', s: 'ult', ...m }), false);
   const sum = () => p.us.reduce((a, u) => a + (p.uc[u.k] || 0), 0); for (let i = 0; i < 25; i++) g.charge(p, 10); assert.equal(sum(), 250, '총량은 그대로'); assert.deepEqual(g.snapshot(0).my.ult, [100, 100, 50, 0]);
   assert.equal(g.cmd(0, { c: 'ult', i: 2 }), false); assert.ok(g.cmd(0, { c: 'ult', i: 1 }) !== false); assert.equal(p.ultS, 'mg'); assert.equal(g.cmd(0, { c: 'ult', i: 0 }), false, '쓰는 중'); g.charge(p, 50); assert.equal(sum(), 150); run(g, RULES.ultTime + 0.2); assert.equal(p.ultOn, 0); assert.equal(g.cmd(0, { c: 'ult', i: 0 }), false, '사이'); assert.ok(g.snapshot(0).my.uw > 0); run(g, RULES.ultGap); assert.ok(g.cmd(0, { c: 'ult' }) !== false); assert.equal(p.ultS, 'rail', '번호가 없으면 첫 칸부터'); run(g, 8);
@@ -52,7 +52,7 @@ test('사거리 층: 무기가 겹칠수록 안쪽에 진한 층이 생기고, �
   const { heat, NA, gunDps } = await import('../public/js/reach.js'), M = (...L) => new Map(L.map((q, i) => [i, { y: 1, lv: 1, mx: '', dir: 0, ...q }])), a = { k: 'mg', x: 0, z: 0 }, b = { k: 'cannon', x: 1, z: 0 }; assert.equal(heat(M(a), 1, 1).length, 1); const L = heat(M(a, b), 1, 1); assert.ok(L.length > 1);
   for (let j = 1; j < L.length; j++) for (let i = 0; i < NA; i++) assert.ok(L[j][i] <= L[j - 1][i] + 1e-4, '안쪽 층은 바깥 층을 넘지 않는다'); assert.ok(gunDps('mg', 5) > gunDps('mg', 1));
 });
-test('방향패드: 끝까지 밀면 돌진이 켜지고, 안쪽으로 돌아오거나 놓으면 꺼진다', async () => {
-  const { Touch, STICK } = await import('../public/js/touch.js'), L = [], el = { style: {}, classList: { toggle() {} }, firstElementChild: { style: {} } }, t = new Touch({ view: { yaw: 0 }, el, opt: () => ({}), zoom() {}, dash: (on) => L.push(on) }); t.size = () => [820, 380]; const [x, y] = t.pad(), e = (dx, type = 'pointermove') => ({ pointerId: 1, clientX: x + dx, clientY: y, type, timeStamp: 1 });
-  t.down(e(10, 'pointerdown')); t.move(e(STICK.dash[0] - 4)); assert.deepEqual(L, []); t.move(e(STICK.dash[0] + 2)); assert.deepEqual(L, [true]); t.move(e(STICK.dash[1] + 4)); assert.deepEqual(L, [true], '경계에서 깜박이지 않는다'); t.move(e(STICK.dash[1] - 4)); assert.deepEqual(L, [true, false]); t.move(e(120)); t.up(e(120, 'pointerup')); assert.deepEqual(L, [true, false, true, false]); assert.equal(t.mx, 0);
+test('방향패드: 끝까지 밀어도 이동만 한다(돌진은 없다)', async () => {
+  const { Touch, STICK } = await import('../public/js/touch.js'), el = { style: {}, classList: { toggle() {} }, firstElementChild: { style: {} } }, t = new Touch({ view: { yaw: 0 }, el, opt: () => ({}), zoom() {} }); t.size = () => [820, 380]; const [x, y] = t.pad(), e = (dx, type = 'pointermove') => ({ pointerId: 1, clientX: x + dx, clientY: y, type, timeStamp: 1 });
+  assert.equal(STICK.dash, undefined); t.down(e(10, 'pointerdown')); t.move(e(STICK.R)); const v = Math.hypot(t.mx, t.my); t.move(e(200)); assert.ok(Math.abs(Math.hypot(t.mx, t.my) - v) < 1e-6 && v <= 1 + 1e-6); t.up(e(200, 'pointerup')); assert.equal(t.mx, 0);
 });
