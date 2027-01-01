@@ -1,4 +1,4 @@
-// VERSION: v12.0.0 — 2027-01-01 — 방향별 사거리 칠하기(setReach), 불붙은 부품(flame)
+// VERSION: v13.0.0 — 2027-01-01 — 사거리를 겹친 층으로 나눠 그리도록 층 수를 늘림(RN)
 // 화면 전용이며 규칙에는 영향이 없다. 입자는 모두 한 번에 그린다(그리기 1회). 무늬는 코드로 만들어 그림 파일이 없다.
 import * as THREE from '../vendor/three.module.min.js';
 import { NA } from './reach.js';
@@ -6,7 +6,7 @@ import { NA } from './reach.js';
 const TAU = Math.PI * 2, R = Math.random, V3 = THREE.Vector3, tmp = new THREE.Color(), cc = new Map();
 const rgb = (h) => { let c = cc.get(h); if (!c) { tmp.set(h); cc.set(h, (c = [tmp.r, tmp.g, tmp.b])); } return c; };
 export const F = { glow: 0, puff: 1, star: 2, streak: 3, ring: 4, pillar: 5, beam: 6, swirl: 7 };
-const CAP = 2600, RN = 8;                                               // RN: 한 번에 그리는 사거리 수
+const CAP = 2600, RN = 28;                                              // RN: 한 번에 그리는 사거리 층 수
 
 // 무늬 8칸(4×2): 밝기만 쓴다
 function atlas() {

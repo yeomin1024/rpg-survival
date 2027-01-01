@@ -1,15 +1,15 @@
-// VERSION: v12.0.0 — 2027-01-01 — 정비(dock)에서만 부품·돈을 쓰고 상점 뽑기를 쓴다. 가장 센 무기가 대상을 보게 배를 돌린다
-import { PARTS, RULES, BUNDLE, bundleRec, bundleCap, DRAWS, DIR_A, wd, isGun, maxLvOf, matXp, gunMul, parseKey, ptsOf, trKeys, trN, canTrait, baseXp, baseCost, ABIL, abilCost, needXp } from './data.js';
+// VERSION: v13.0.0 — 2027-01-01 — 돈으로 수리하고 나오기, 레벨이 맞는 꾸러미를 쏘아 깨우기(ai.isle), 스킬 칸
+import { PARTS, RULES, BUNDLE, bundleRec, DRAWS, DIR_A, wd, isGun, maxLvOf, matXp, gunMul, parseKey, ptsOf, trKeys, trN, canTrait, baseXp, baseCost, ABIL, abilCost, needXp } from './data.js';
 
-// 정비(방벽 안): 벽이 모자라면 뽑고, 부품을 달고, 재료와 돈을 쓴다. 수리가 끝나면 나온다
+// 정비(방벽 안): 벽이 모자라면 뽑고, 부품을 달고, 재료와 돈을 쓴다. 가장 먼저 돈으로 수리하고, 할 일이 끝나면 나온다
 function dock(g, p, A) {
   p.inp = { mx: 0, mz: 0 }; if (!A.done) {
-    A.done = true; const room = p.parts.size < Math.min(RULES.maxParts - 4, 14 + g.age(p) * 4); let n = 0;
+    A.done = true; if (g.fixAll(p)) g.cmd(p.id, { c: 'fix' }); const room = p.parts.size < Math.min(RULES.maxParts - 4, 14 + g.age(p) * 4); let n = 0;
     for (const k of ['p3', 'p2', 'p1']) while (n < 3 && p.gold > DRAWS[k].cost * (room ? 1.1 : 1.6) && g.cmd(p.id, { c: 'buy', k })) n++;
     if (!p.items.repair && p.gold > 200 && g.R() < 0.4) g.cmd(p.id, { c: 'buy', k: 'i1' });
     if (Object.keys(p.inv).length) g.cmd(p.id, { c: 'mountAll' }); invest(g, p);
   }
-  if ((A.stay -= 0.12) <= 0 && ![...p.parts.values()].some((q) => q.hp < q.mhp * 0.95)) { A.cool = g.time + 45 + g.R() * 30; A.run = false; g.cmd(p.id, { c: 'build', on: false }); }
+  if ((A.stay -= 0.12) <= 0) { if (g.fixAll(p) && p.gold >= 1) g.cmd(p.id, { c: 'fix' }); A.cool = g.time + 45 + g.R() * 30; A.run = false; g.cmd(p.id, { c: 'build', on: false }); }
 }
 
 const far = (a, b) => { const x = wd(a.x - b.x), z = wd(a.z - b.z); return Math.sqrt(x * x + z * z); };
@@ -72,19 +72,19 @@ export function think(g, p, dt) {
   const hit = g.time - p.hurtT < 2;
   if (hurt && hit) { if (p.items.repair) g.cmd(p.id, { c: 'item', k: 'repair' }); else if (p.items.safe && (cr < 0.4 || big)) g.cmd(p.id, { c: 'item', k: 'safe' }); if (big) for (const k of ['lava', 'mine']) if (p.items[k] && g.R() < 0.2) { g.cmd(p.id, { c: 'item', k }); break; } }
   // 정비: 다칠 만큼 다쳤거나 돈·재료가 쌓였고 가까이에 다른 배가 없을 때. 공격받은 지 5초가 지나야 시작된다
-  if (g.time > (A.cool || 0) && g.dockWait(p) <= 0 && p.ultOn <= 0 && (hurt || p.sp > 1 || (min > 0.7 && p.gold > 160 + min * 20) || Object.keys(p.inv).length > 2) && !g.players.some((q) => q !== p && q.state === 'alive' && !q.safe && far(p, q) < 30) && g.cmd(p.id, { c: 'build', on: true }) === true) { A.stay = 3; A.done = false; return; }
+  if (g.time > (A.cool || 0) && g.dockWait(p) <= 0 && p.ultOn <= 0 && (hurt || p.sp > 1 || (min > 0.7 && p.gold > 160 + min * 20) || Object.keys(p.inv).length > 2) && !g.players.some((q) => q !== p && q.state === 'alive' && !q.safe && far(p, q) < g.dockR(p) + q.br) && g.cmd(p.id, { c: 'build', on: true }) === true) { A.stay = 3; A.done = false; return; }
 
-  p.focus = null;
+  p.focus = null; A.isle = null;
   if (!hurt && !(big && bd < 24)) {
     const king = g.king && p.power > 1500 && far(p, g.king) < 180 ? g.king : null;
-    const B = g.objs.reduce((b, o) => { if (!BUNDLE[o.t] || hr < 0.8 || p.power < bundleRec(o.t, o.g) * (o.t === 'mid' ? 0.9 : 1.2) || p.power > bundleCap(o.t, o.g)) return b; const d = far(p, o) - (o.t === 'boss' ? 25 : 0); return d < 70 && (!b || d < b.d) ? { o, d } : b; }, null);
+    const B = g.objs.reduce((b, o) => { if (!BUNDLE[o.t] || hr < 0.8 || p.power < bundleRec(o.t, o.g) * (o.t === 'mid' ? 0.9 : 1.2) || !g.canHit(p, o)) return b; const d = far(p, o) - (o.t === 'boss' ? 25 : 0); return d < 70 && (!b || d < b.d) ? { o, d } : b; }, null);
     if (foe) {
       // ③ 사거리 끝에서 옆으로 돌며 약한 상대 하나만 노린다. 상대의 움직임을 앞질러 쫓는다
       const d = far(p, foe), want = reach * 0.75, lead = { x: foe.x + foe.vx * 0.5, z: foe.z + foe.vz * 0.5 }; face = foe; go(lead, d > want + 2 ? 3 : d < want - 3 ? -2 : 0.2);
       if (d < want + 6) { A.side ||= g.R() < 0.5 ? 1 : -1; if (g.R() < 0.02) A.side *= -1; const a = wd(foe.x - p.x) / d, b = wd(foe.z - p.z) / d; x += b * 1.5 * A.side; z -= a * 1.5 * A.side; if (d < reach + foe.rad) p.focus = foe; }
       if ((p.st.cells >= RULES.ramCells && d < 14) || (d > want + 12 && d < 40)) g.cmd(p.id, { c: 'boost' });
     } else if (king) { const d = far(p, king); face = king; go(king, d > reach * 0.8 + 3 ? 3 : -1.5); if (d < reach + 3) p.focus = king; }
-    else if (B && n < 25) { if (go(B.o, 2.4) < 5 + edge && g.nearBundle(p)) g.cmd(p.id, { c: 'use' }); }
+    else if (B && n < 25) { go(B.o, 2.4); A.isle = B.o; face = B.o; }   // 사거리에 들어오면 무기가 저절로 친다
     // ⑤ 가깝고, 돈이 많고, 이길 만한 몬스터부터
     let t = null, tv = 0; for (const m of g.mobs) if (!m.dead && m.k !== 'king') { const ax = wd(m.x - p.x); if (ax > 90 || ax < -90) continue; const d = far(m, p); if (d > 90 || ((m.d.boss || m.elite) && p.power < m.atk * (m.d.boss ? 7 : 5))) continue; const v = (m.d.xp + 1.5) * (m.elite ? 6 : 1) / (d + 9) ** 1.6; if (v > tv) { tv = v; t = m; } }
     if (t && !foe) { const d = far(t, p); if (d > reach * 0.7) go(t, 1.6); face ||= t; if (t.d.boss && d < reach + t.r) p.focus = t; }
@@ -98,5 +98,5 @@ export function think(g, p, dt) {
   if (close > 8 || (dodge && hurt)) g.cmd(p.id, { c: 'boost' });
   if (close > 6 && g.R() < 0.06) for (const k of ['turret', 'lava', 'mine']) if (p.items[k]) { g.cmd(p.id, { c: 'item', k }); break; }
   if (p.items.bundle && !hurt && p.power > bundleRec('boss', 0) * 1.2) g.cmd(p.id, { c: 'item', k: 'bundle' });
-  if (p.ult >= 100 && (n > 12 || (hurt && hit) || (foe && far(p, foe) < 12))) g.cmd(p.id, { c: 'ult' });
+  if (g.ready(p) >= 0 && (n > 12 || (hurt && hit) || (foe && far(p, foe) < 12))) g.cmd(p.id, { c: 'ult' });
 }

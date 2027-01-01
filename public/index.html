@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- VERSION: v12.0.0 — 2027-01-01 — 안전구역 버튼과 상점 창 삭제 -->
+<!-- VERSION: v13.0.0 — 2027-01-01 — 톱니·렌치 버튼, 부서져 가는 부품 아이콘, 스킬·아이템 칸 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -45,17 +45,13 @@
   <div id="xp"><i></i><span></span></div>
   <div id="stat"></div>
   <ul id="score"></ul>
-  <button id="menu" title="메뉴 (Esc)">메뉴<sup hidden></sup></button>
+  <div id="tools"><button id="fix" title="기지 정비 (B)" aria-label="정비"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M31 3a13 13 0 0 0-12 17L4 35a6 6 0 0 0 9 9l15-15A13 13 0 0 0 44 13l-8 7-7-1-1-7 7-8a13 13 0 0 0-4-1z" fill="currentColor"/></svg><sup hidden></sup></button><button id="menu" title="메뉴 (Esc)" aria-label="메뉴"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M19.1 8.2L19.8 2.4L28.2 2.4L28.9 8.2L31.7 9.4L36.3 5.8L42.2 11.7L38.6 16.3L39.8 19.1L45.6 19.8L45.6 28.2L39.8 28.9L38.6 31.7L42.2 36.3L36.3 42.2L31.7 38.6L28.9 39.8L28.2 45.6L19.8 45.6L19.1 39.8L16.3 38.6L11.7 42.2L5.8 36.3L9.4 31.7L8.2 28.9L2.4 28.2L2.4 19.8L8.2 19.1L9.4 16.3L5.8 11.7L11.7 5.8L16.3 9.4zM24 16a8 8 0 1 0 .1 0z" fill="currentColor" fill-rule="evenodd"/></svg></button></div>
+  <ul id="broke" aria-label="부서져 가는 부품"></ul>
   <ul id="feed" aria-live="polite"></ul>
   <div id="banner"></div>
   <button id="gate" hidden></button>
-  <div id="items" hidden></div>
-  <div id="quick">
-    <button id="qboost" title="돌진 (Space)"><i></i><img alt=""><b>돌진</b><kbd>Space</kbd></button>
-    <button id="qult" title="필살기 (R)"><i></i><img alt=""><b>필살기</b><kbd>R</kbd></button>
-    <button id="qitem" title="아이템 (1~6)" aria-expanded="false"><img alt=""><b>아이템</b><kbd>1~6</kbd><sup hidden></sup></button>
-  </div>
-  <div id="stick" class="idle"><i></i></div>
+  <div id="quick"><div id="it" class="slots"></div><div id="sk" class="slots"></div></div>
+  <div id="stick" class="idle"><i></i><u></u></div>
 </div>
 
 <div id="build" hidden></div>

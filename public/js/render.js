@@ -1,17 +1,18 @@
-// VERSION: v12.0.0 — 2027-01-01 — 방향별 사거리, 체력 절반 이하 부품의 체력바와 불(hurt), 가까운 몬스터 체력바, 정비 방벽(fence). 항구 화면 삭제
+// VERSION: v13.0.0 — 2027-01-01 — 화살표와 부품 체력바 삭제, 사거리 겹침 층, 대각선 벽, 꾸러미 레벨 범위와 클릭
 import * as THREE from '../vendor/three.module.min.js';
 import { hasSlot, topMat, mesh, merge, bake, simple, geo, partMat, hotMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, bodyGeo } from './models.js';
 import { Fx, F } from './fx.js';
 import { ARMS, fit } from './arms.js';
 import { Deck } from './deck.js';
-import { carShape } from './reach.js';
-import { EL, formOf, lvColor, partName, midOf, OBJS, BUNDLE, NEAR_TXT, bundleRec, bundleCap, sizeAt, BOXES, ITEMS, ITEM_KEYS, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, DIR_A, wd } from '../shared/data.js';
+import { heat } from './reach.js';
+import { EL, formOf, lvColor, partName, midOf, footOf, OBJS, BUNDLE, NEAR_TXT, inTier, tierText, sizeAt, BOXES, ITEMS, ITEM_KEYS, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, DIR_A, wd } from '../shared/data.js';
 import { key, inBody, cellsOf, wallMask } from '../shared/build.js';
 import { log } from '../shared/log.js';
 import { tx } from './text.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t, wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
-const REACH_ME = '#ffffff', REACH_FOE = '#ff4040';                       // 사거리 색: 나, 상대
+// 사거리 층의 색 [나, 상대]: 바깥은 옅고, 무기가 겹쳐 공격력이 오르는 안쪽일수록 진하다
+const REACH_ME = ['#ffffff', '#ffffff', '#ffffff', '#ffffff'], REACH_FOE = ['#ff5040', '#ff3020', '#e81408', '#b80000'];
 export const Y0 = 1.5;                                                  // 부품 칸 y = 0 의 화면 높이
 const O = new THREE.Object3D(), C = new THREE.Color(), SPAN = RULES.half * 2, near0 = (v) => v - Math.round(v / SPAN) * SPAN, MAXP = 1400, FW = V(0, 0, 1), AX = V(1, 0, 0), Q1 = new THREE.Quaternion();
 
@@ -131,10 +132,10 @@ export class View {
     let c = this.cars.get(id); if (!c) { c = { g: new THREE.Group(), vis: new THREE.Group(), tilt: 0, roll: 0, f: 0, spin: 0 }; c.g.add(c.vis); this.s.add(c.g); this.cars.set(id, c); }
     c.vis.clear(); c.aura = []; c.tops = new Map(); c.spins = []; c.balls = []; c.bq ??= new THREE.Quaternion(); c.map = new Map(); c.map.body = body; c.map.ship = this.ship; c.lv = lv; c.raw = [L, body, lv]; c.sz = this.ship ? sizeAt(lv - 1) : 1; c.by = []; c.pos = []; c.rs = null; c.low = ''; const color = PLAYER_COLORS[id]; let top = 1;
     const add = (g, x, y, z, M = partMat) => { const m = new THREE.Mesh(g, M); m.mat0 = M; m.position.set(x, y + Y0, z); m.castShadow = m.receiveShadow = true; c.vis.add(m); return m; };
-    const cl = cellsOf(c.map), walls = new Set(L.filter((q) => PARTS[PART_KEYS[q[3]]].type === 'block').map((q) => `${q[0]},${q[2]}`)), has = (x, z) => walls.has(`${x},${z}`), out = (x, z) => !inBody(c.map, x, 0, z); c.stat?.geometry.dispose(); const fix = [[this.hull(cl, color, lv), 0, Y0, 0]]; c.base = []; c.hots = []; c.hl = Math.max(...cl.map((q) => Math.abs(q[1]))); this.fit?.(c, cl, color, lv); if (c.lod) { c.g.remove(c.lod); c.lod.geometry.dispose(); c.lod = null; }
+    const cl = cellsOf(c.map), walls = new Set(L.filter((q) => PARTS[PART_KEYS[q[3]]].type === 'block').map((q) => `${q[0]},${q[2]}`)), has = (x, z) => walls.has(`${x},${z}`), full = new Set(L.flatMap((q) => { const k = PART_KEYS[q[3]], t = PARTS[k].type; return t === 'block' || t === 'lift' ? [] : footOf({ k, lv: q[4] }).map(([a, b]) => `${q[0] + a},${q[2] + b}`); })), busy = (x, z) => full.has(`${x},${z}`), out = (x, z) => !inBody(c.map, x, 0, z); c.stat?.geometry.dispose(); const fix = [[this.hull(cl, color, lv), 0, Y0, 0]]; c.base = []; c.hots = []; c.hl = Math.max(...cl.map((q) => Math.abs(q[1]))); this.fit?.(c, cl, color, lv); if (c.lod) { c.g.remove(c.lod); c.lod.geometry.dispose(); c.lod = null; }
     for (const [px, py, pz, ki, lv, evo, mx = '', dir = 0] of L) {
       const k = PART_KEYS[ki], M = PART_MODEL[k], [sx, y, sz] = this.spot(c, k, px, py, pz), mid = midOf({ k, lv, x: px, z: pz }), x = sx + mid[0] - px, z = sz + mid[1] - pz, T = PARTS[k].type; const from = c.vis.children.length; top = Math.max(top, T === 'weapon' ? 1 + Math.max(0, fit(k, lv, mx).h - 0.5) : k === 'core' ? 1.9 : 1); c.map.set(key(px, py, pz), { x: px, y: py, z: pz, k, lv, evo, mx, dir, at: [x, y, z] }); c.pos.push([x, y + Y0 + (k === 'core' ? 1.5 : T === 'weapon' ? 0.8 : 0.6), z]); if (this.hide && id === this.camId && this.hide === key(px, py, pz)) { c.base.push(null); c.by.push([]); continue; }   // 정비에서 끌고 있는 부품
-      const b0 = hasSlot(k, 'base') ? [geo(k, 'base', lv, evo, T === 'block' ? wallMask(has, out, px, pz) : mx), x, y + Y0, z] : null; c.base.push(b0); if (b0) fix.push(b0);
+      const b0 = hasSlot(k, 'base') ? [geo(k, 'base', lv, evo, T === 'block' ? wallMask(has, out, px, pz, busy) : mx), x, y + Y0, z] : null; c.base.push(b0); if (b0) fix.push(b0);
       if (M.ball) { const m = add(geo(k, 'ball'), x, y - 0.02, z); m.quaternion.copy(c.bq); c.balls.push(m); }
       if (hasSlot(k, 'top')) { const m = add(geo(k, 'top', lv, 0, mx), x, y, z, topMat(k)); m.at0 = [x, y + Y0, z]; m.rotation.order = 'YXZ'; c.tops.set(key(px, py, pz), { m, a: DIR_A[dir], home: DIR_A[dir], k, tip: fit(k, lv, mx).tip }); }
       if (hasSlot(k, 'spin')) { const m = add(geo(k, 'spin', lv, 0, mx), x, y, z, topMat(k)); c.spins.push([m, 2]); }
@@ -176,15 +177,15 @@ export class View {
     }
   }
   // 배마다 무기 전부가 닿는 곳을 테두리 없이 옅게 칠한다. 무기 자리와 방향에 따라 모양이 다르다. 나는 하얀색, 상대는 모두 빨간색
-  shape(c, mul) { if (!c.rs || c.rm !== mul) { c.rs = carShape(c.map, mul, c.sz); c.rm = mul; } return c.rs; }
+  shape(c, mul) { if (!c.rs || c.rm !== mul) { c.rs = heat(c.map, mul, c.sz); c.rm = mul; } return c.rs; }
   reach(B, S) {
-    const L = []; for (const b of B.P) { const c = this.cars.get(b[0]); if (!b[4] || !b[15] || b[17] || !c?.g.visible) continue; const p = c.g.position, d = Math.hypot(p.x - this.look.x, p.z - this.look.z), me = b[0] === S.cam; if (d < 75) L.push([p.x, p.z, c.g.rotation.y, this.shape(c, b[16]), me ? REACH_ME : REACH_FOE, (me ? 0.18 : 0.16) * Math.min(1, (75 - d) / 20), me ? -1 : d]); }
+    const L = []; for (const b of B.P) { const c = this.cars.get(b[0]); if (!b[4] || !b[15] || b[17] || !c?.g.visible) continue; const p = c.g.position, d = Math.hypot(p.x - this.look.x, p.z - this.look.z), me = b[0] === S.cam; if (d < 75) this.shape(c, b[16]).slice(0, 2 + this.ql).forEach((s, i) => L.push([p.x, p.z, c.g.rotation.y, s, (me ? REACH_ME : REACH_FOE)[i], (i ? 0.1 : me ? 0.16 : 0.15) * Math.min(1, (75 - d) / 20), (me ? -1 : d) + i * 1e-3])); }
     this.fx.setReach(L.sort((a, b) => a[6] - b[6]));
   }
-  // 체력이 절반 이하인 부품: 불이 붙고, 가까우면 체력바가 보인다. H: [번호, 남은 %, …]
-  hurt(b, c, x, z, dt, mine) {
+  // 체력이 절반 이하인 부품에는 불이 붙는다(남은 체력은 오른쪽 위 아이콘이 알린다). H: [번호, 남은 %, …]
+  hurt(b, c, x, z, dt) {
     const H = b[18]; if (!H || !c.g.visible || !c.vis.visible) return; const d = Math.hypot(x - this.look.x, z - this.look.z), n = H.length / 2, M = c.vis.matrixWorld, rate = ([10, 15, 22][this.ql] * Math.min(1, 9 / n)) * dt; if (d > 60) return;
-    for (let i = 0; i < H.length; i += 2) { const q = c.pos[H[i]]; if (!q) continue; const v = H[i + 1] / 100; if (Math.random() < rate * (1.4 - v)) { const p = V(q[0], q[1] - 0.05, q[2]).applyMatrix4(M); this.fx.flame(p.x, p.y, p.z, c.sz, 1 - v * 2); } if (mine || d < NEAR_TXT.part) this.pbars.push([V(q[0], q[1] + 0.45, q[2]).applyMatrix4(M), v]); }
+    for (let i = 0; i < H.length; i += 2) { const q = c.pos[H[i]]; if (!q) continue; const v = H[i + 1] / 100; if (Math.random() < rate * (1.4 - v)) { const p = V(q[0], q[1] - 0.05, q[2]).applyMatrix4(M); this.fx.flame(p.x, p.y, p.z, c.sz, 1 - v * 2); } }
   }
   // 가까운 전리품의 이름
   dropNames(S, txt) {
@@ -246,7 +247,7 @@ case 'dock': case 'undock': { const n = this.ql ? 22 : 12; for (let i = 0; i < n
     const L = this.snaps, S = L.at(-1); if (!S) { this.r.render(this.s, this.cam); return; }
     const gap = L.length > 1 ? Math.max(0.02, (S.time - L[0].time) / (L.length - 1)) : 0.05, late = S.time + (now - S.at) / 1000 - gap * 1.25; this.rt = this.rt === undefined || Math.abs(late - this.rt) > 0.4 ? late : lerp(this.rt + dt, late, 0.08);
     let A = L[0], B = L[0]; for (const s of L) { if (s.time <= this.rt) A = s; B = s; if (s.time > this.rt) break; } const k = B.time > A.time ? Math.min(1, Math.max(0, (this.rt - A.time) / (B.time - A.time))) : 1;
-    this.camId = S.cam; this.pbars = [];
+    this.camId = S.cam;
     // 차량
     let cx = 0, cz = 0, cy = 0, my = 0; const hv = 0.5 + 0.5 * Math.sin(now / 90); hotMat.color.setRGB(1, 1 - hv * 0.75, 1 - hv * 0.75); hotMat.emissive.setRGB(hv * 0.9, 0, 0);
     for (const b of B.P) {
@@ -258,7 +259,7 @@ case 'dock': case 'undock': { const n = this.ql ? 22 : 12; for (let i = 0; i < n
       const vx = (b[1] - a[1]) / Math.max(0.02, B.time - A.time), vz = (b[2] - a[2]) / Math.max(0.02, B.time - A.time), fw = far ? 0 : vx * Math.sin(an) + vz * Math.cos(an), sd = far ? 0 : vx * Math.cos(an) - vz * Math.sin(an);
       const sw = this.sway(x, z, an, c, b[0] === S.cam); if (sw && this.build && b[0] === S.cam) sw[1] = sw[2] = 0;   /* 정비 중에는 배치도가 기울지 않는다 */ c.g.scale.setScalar(c.sz); c.g.position.set(x, sw ? sw[0] : 0, z); c.g.rotation.y = an; c.f = f; c.tilt = lerp(c.tilt, Math.max(-0.16, Math.min(0.16, fw * 0.009)), Math.min(1, dt * 6)); c.roll = lerp(c.roll, Math.max(-0.16, Math.min(0.16, -sd * 0.009)), Math.min(1, dt * 6));   // 가는 쪽으로 기운다
       c.vis.rotation.set(c.tilt + (sw ? sw[1] : 0), 0, c.roll + (sw ? sw[2] : 0)); c.vis.position.y = Math.abs(Math.sin(now / 55 + b[0])) * 0.03 * Math.min(1, Math.abs(f) / 6);
-      this.fence(c, b[17] || 0, x, z, dt); c.g.updateMatrixWorld(); this.hurt(b, c, x, z, dt, b[0] === S.cam);
+      this.fence(c, b[17] || 0, x, z, dt); c.g.updateMatrixWorld(); this.hurt(b, c, x, z, dt);
       { const v = Math.hypot(fw, sd); if (v > 0.2 && !lod) { Q1.setFromAxisAngle(AX.set(fw / v, 0, -sd / v), (v * dt) / 0.46); c.bq.premultiply(Q1); for (const w of c.balls) w.quaternion.copy(c.bq); } }   // 공 바퀴는 가는 방향으로 구른다
       for (const [m, v] of c.spins) m.rotation.y += v * dt;
       for (const T of c.tops.values()) { const to = b[17] || T.to === undefined ? T.home : T.to - an; T.a += wrap(to - T.a) * Math.min(1, dt * 16); T.m.rotation.y = T.a; T.kick = Math.max(0, (T.kick || 0) - dt * 6); T.m.scale.z = T.m.scale.x * (1 - T.kick * 0.06); const r = -T.kick * T.kick * (T.k === 'mg' ? 0.03 : 0.1), [q, v, u] = T.m.at0; T.m.position.set(q + Math.sin(T.a) * r, v, u + Math.cos(T.a) * r); }   // 반동: 포신이 뒤로 밀렸다 돌아온다
@@ -287,6 +288,7 @@ case 'dock': case 'undock': { const n = this.ql ? 22 : 12; for (let i = 0; i < n
     this.cp = { x: cx, z: cz };
     this.env(S, now, dt, cx, cz);
     this.pickL.length = 0; for (const b of B.P) if (b[4] && !b[17] && b[0] !== S.cam) { const c = this.cars.get(b[0]); if (c?.g.visible) this.pickL.push(['car', b[0], c.g.position.x, (1.5 + c.top * 0.5) * c.sz, c.g.position.z, 1.6 + (c.pr ?? c.hl ?? 1) * c.sz, (c.top + 3.2) * c.sz]); }
+    for (const [id, g] of this.objs) if (BUNDLE[g.k]) this.pickL.push(['obj', id, g.position.x, g.position.y + 1.4, g.position.z, g.k === 'boss' ? 2.8 : 2, 4]);
     // 몬스터
     const n = new Array(MOB_KEYS.length).fill(0), px = cx, pz = cz; this.bars = []; if (this.bites) for (const [i, t] of this.bites) { if (t <= dt) this.bites.delete(i); else this.bites.set(i, t - dt); }
     for (const b of B.M) {
@@ -326,17 +328,13 @@ case 'dock': case 'undock': { const n = this.ql ? 22 : 12; for (let i = 0; i < n
     if (this.build) { this.deck.marks(x, this.build); return; }          // 정비 중에는 내 배만 본다
     const near = (a, b, d) => Math.hypot(a - this.look.x, b - this.look.z) < d;   // 글씨는 가까이 갔을 때만 짧게 쓴다
     for (const [a, b, c, v, n, w] of this.bars) { const p = this.at(a, b, c); if (p) { bar(p[0], p[1], w, v, '#ff5a48'); if (w > 40 && near(a, c, NEAR_TXT.mob)) txt(tx(n), p[0], p[1] - 13, 12, '#ffd0a0', 3); } }
-    for (const [p, v] of this.pbars) { const q = this.at(p.x, p.y, p.z); if (!q) continue; x.fillStyle = '#1c1018'; x.fillRect(q[0] - 14, q[1] - 3, 28, 6); x.fillStyle = v < RULES.lowHp ? '#ff4a38' : '#ffb030'; x.fillRect(q[0] - 13, q[1] - 2, 26 * v, 4); }   // 부서져 가는 부품
-    // 꾸러미: 단계만 쓴다. 지금 전투력으로 풀 수 없으면 회색, 버거우면 빨간색
-    for (const o of S.O) { const k = OBJS[o[1]]; if (!BUNDLE[k] || !near(o[2], o[3], NEAR_TXT.bundle)) continue; const p = this.at(o[2], k === 'boss' ? 5.4 : 3.8, o[3]), pw = S.P[S.cam][6]; if (p) txt(`${o[8] + 1}단계`, p[0], p[1], 14, pw > bundleCap(k, o[8]) ? '#b8b0b8' : pw >= bundleRec(k, o[8]) ? '#a8f0a0' : '#ff9a88'); }
+    // 꾸러미: 칠 수 있는 레벨 범위만 쓴다. 내 레벨이 맞으면 초록, 아니면 빨강
+    for (const o of S.O) { const k = OBJS[o[1]]; if (!BUNDLE[k] || !near(o[2], o[3], NEAR_TXT.bundle)) continue; const p = this.at(o[2], k === 'boss' ? 5.4 : 3.8, o[3]); if (p) txt(tierText(o[8]), p[0], p[1], 14, inTier(o[8], S.P[S.cam][12]) ? '#a8f0a0' : '#ff9a88'); }
     this.dropNames(S, txt);
     for (const q of B.P) { const c = this.cars.get(q[0]); if (!c?.g.visible || !q[4]) continue; const p = this.at(c.g.position.x, (c.top + 4.4) * c.sz, c.g.position.z); if (!p) continue; const me = q[0] === S.cam; if (!me && !near(q[1], q[2], 90)) continue; bar(p[0], p[1], me ? 56 : 46, q[5], me ? '#6fe070' : '#ff7a60'); if (me && S.my.bg < 100) bar(p[0], p[1] - 10, 70, S.my.bg / 100, S.my.bg < RULES.boostMin ? '#ff8a60' : '#6fe8ff'); if (q[14] >= 0.01) bar(p[0], p[1] + 8, me ? 56 : 46, q[14], '#ffa030'); if (!me && near(q[1], q[2], NEAR_TXT.name)) txt(`${this.names[q[0]]?.name || ''} ${q[12]}`, p[0], p[1] - 13, 12, '#ffd8d0', 3); }
     this.marks(S, x);
-    // 화면 밖 위협 화살표: 폐허의 왕과 가장 가까운 상대 3명
-    const arrow = (tx, tz, c) => { const a = tx - this.look.x, b = tz - this.look.z, d = Math.hypot(a, b); if (d < 24) return; const y = this.yaw, r = a * Math.cos(y) - b * Math.sin(y), f = -a * Math.sin(y) - b * Math.cos(y), L = Math.hypot(r, f) || 1, R = Math.min(this.W, this.H) * 0.36, X = this.W / 2 + (r / L) * R, Y2 = this.H / 2 - (f / L) * R; x.save(); x.translate(X, Y2); x.rotate(Math.atan2(r, f)); x.fillStyle = c; x.strokeStyle = '#2a1426'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -11); x.lineTo(9, 7); x.lineTo(-9, 7); x.closePath(); x.stroke(); x.fill(); x.restore(); };
-    { if (S.king) arrow(S.king[0], S.king[1], '#d080ff'); const dist = (q) => Math.hypot(q[1] - this.look.x, q[2] - this.look.z); for (const q of S.P.filter((o) => o[0] !== S.cam && o[4] && !o[7]).sort((a, b) => dist(a) - dist(b)).slice(0, 3)) arrow(q[1], q[2], '#ff8a7a'); }
   }
-  // 화면의 점에서 가장 가까운 공격 대상(몬스터, 상대 기지)
+  // 화면의 점에서 가장 가까운 공격 대상(몬스터, 상대 기지, 꾸러미)
   pick(px, py, pad = 16) {
     let best = null, bv = 1; const f = this.H / 2 / Math.tan((this.cam.fov * Math.PI) / 360);
     for (const q of this.pickL) { const p = this.at(q[2], q[3], q[4]); if (!p) continue; const D = Math.hypot(q[2] - this.cam.position.x, q[3] - this.cam.position.y, q[4] - this.cam.position.z), v = Math.hypot(p[0] - px, p[1] - py) / ((q[5] * f) / D + pad); if (D < RULES.focusR + 20 && v < bv) { bv = v; best = q; } }
@@ -344,7 +342,7 @@ case 'dock': case 'undock': { const n = this.ql ? 22 : 12; for (let i = 0; i < n
   }
   marks(S, x) {
     const T = S.my?.tg, box = (q, c, w) => { const p = this.at(q[2], q[3], q[4]); if (!p) return; const D = Math.hypot(q[2] - this.cam.position.x, q[3] - this.cam.position.y, q[4] - this.cam.position.z), r = Math.max(15, (q[5] * 1.15 * (this.H / 2 / Math.tan((this.cam.fov * Math.PI) / 360))) / D), k = r * 0.45; for (const [lw, lc] of [[w + 3, '#2a1426'], [w, c]]) { x.lineWidth = lw; x.strokeStyle = lc; x.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { x.moveTo(p[0] + a * r, p[1] + b * (r - k)); x.lineTo(p[0] + a * r, p[1] + b * r); x.lineTo(p[0] + a * (r - k), p[1] + b * r); } x.stroke(); } };
-    const id = (q) => T && q[0] === (T[0] ? 'car' : 'mob') && q[1] === T[1], h = this.mouse && this.pick(...this.mouse);
+    const id = (q) => T && q[0] === ['mob', 'car', 'obj'][T[0]] && q[1] === T[1], h = this.mouse && this.pick(...this.mouse);
     if (h && !id(h)) box(h, '#fff6e0', 2); const t = this.pickL.find(id); if (t) box(t, '#ff4a3a', 4);
   }
 

@@ -1,15 +1,13 @@
-// VERSION: v12.0.0 — 2027-01-01 — 동력원·대형 부력통·항구 용어 삭제, 무게 없는 벽 설명
+// VERSION: v13.0.0 — 2027-01-01 — 벽 한 종류의 구간별 이름(WALL)
 // 규칙과 수치는 그대로 두고 이름·설명·화면 문구만 바다로 바꾼다. 이 파일은 바다판(2D·3D)에서만 불러온다.
-import { PARTS, MOBS, ITEMS, BOXES, BUNDLE, CLASSES, ULTS, DASHES } from '../shared/data.js';
+import { PARTS, WALLS, MOBS, ITEMS, BOXES, BUNDLE, CLASSES, ULTS, DASHES } from '../shared/data.js';
 import { setText } from '../js/text.js';
 import { log } from '../shared/log.js';
 
 // [이름, 설명]
 const PART = {
   core: ['선원실', '배의 중심. 4칸을 차지한다. 체력이 다하면 배가 가라앉는다. 갑판 위에서 옮길 수 있다'],
-  frame: ['널빤지 벽', '값싼 기본 벽'], iron: ['철판 벽', '튼튼한 벽'], steel: ['강철 벽', '아주 튼튼한 벽'],
-  stone: ['암초석 벽', '값싸고 단단한 벽'], alloy: ['유목 벽', '철보다 튼튼한 벽'], obsid: ['흑진주 벽', '가장 튼튼한 벽'],
-  spike: ['성게 벽', '물어뜯는 바다 괴물에게 피해를 되돌려 준다'], regrow: ['산호벽', '맞는 중에도 초당 4%씩 스스로 자란다'], boom: ['화약 벽', '부서질 때 크게 터져 주위 적을 날린다'],
+  wall: ['벽', '레벨이 오를수록 더 좋은 벽으로 바뀐다'],
   hover: ['부력통', '뱃전의 장식'],
   cannon: ['함포', '묵직한 한 발로 하나를 부순다'], ballista: ['작살포', '굵은 작살이 여럿을 꿰뚫는다. 뒤로 갈수록 약해진다'], rail: ['해룡포', '가장 느리고 가장 센 한 발'],
   mg: ['속사포', '약한 탄을 쉬지 않고 쏟아붓는다'], laser: ['등대 광선', '끊기지 않는 광선으로 한 줄을 태운다'],
@@ -20,6 +18,8 @@ const PART = {
   vamp: ['흡수 장치', '적을 잡을 때마다 가장 약한 부품 수리 +1.2'], layer: ['기뢰 투하기', '9초마다 뒤쪽에 기뢰를 떨어뜨린다'], mint: ['보물 감정사', '줍는 돈 +12%'], heart: ['선장실', '선원실 최대 체력 +20%'],
   magnet: ['갈고리 밧줄', '줍는 거리 +3'], booster: ['큰 돛', '돌진 게이지를 20% 덜 쓰고 20% 빨리 채운다. 돌진 속도도 오른다. 강화되지 않는다'],
 };
+// 벽의 레벨 구간별 이름(data.js WALLS 와 같은 차례)
+const WALL = [['널빤지 벽', '값싼 기본 벽'], ['암초석 벽', '단단한 벽'], ['철판 벽', '튼튼한 벽'], ['강철 성게벽', '물어뜯는 바다 괴물에게 피해를 되돌려 준다'], ['산호벽', '반격하고, 맞는 중에도 초당 3%씩 스스로 자란다'], ['흑진주 벽', '반격하고 스스로 자라며, 부서질 때 크게 터진다']];
 const ULT = { ballista: ['천 개의 작살', '여덟 방향으로 꿰뚫는 작살을 쏜다'], rail: ['해룡의 숨결', '보는 방향으로 굵은 빛줄기를 뿜는다'], laser: ['등대 폭주', '광선 네 줄기가 둘레를 돈다'], missile: ['어뢰 군단', '어뢰가 쉬지 않고 흩어져 터진다'], drone: ['갈매기 습격', '갈매기 떼가 가까운 적을 덮친다'], gravity: ['대해류', '둘레의 적을 끌어모아 짓누른다'] };
 const DASH = { engine: ['불꽃 항적', '지나간 자리에 불길을 남긴다'], layer: ['기뢰 항적', '돌진하며 뒤에 기뢰를 떨어뜨린다'], booster: ['순풍 돌진', '돌진 속도가 35% 더 빠르다'], heart: ['선장의 투지', '돌진하는 동안 선원실이 초당 5% 낫는다'] };
 const MOB = { slime: '해파리', goblin: '집게발 게', wolf: '상어', skeleton: '유령 사수', orc: '바다악어', imp: '날치', ogre: '대왕게', gslime: '대왕 해파리', lich: '유령 선장', king: '크라켄' };
@@ -51,6 +51,7 @@ const fixJosa = (word, josa) => {
 export function applyTheme(edition = 'sea2d') {
   const dict = { ...TERMS }, put = (obj, name) => { if (obj.name && obj.name !== name) dict[obj.name] = name; dict[name] = name; obj.name = name; };
   for (const [k, [name, d]] of Object.entries(PART)) { put(PARTS[k], name); PARTS[k].d = d; }
+  WALL.forEach(([name, d], i) => { put(WALLS[i], name); WALLS[i].d = d; });
   for (const [T, L] of [[ULTS, ULT], [DASHES, DASH]]) for (const [k, [name, d]] of Object.entries(L)) { dict[name] = name; T[k].name = name; T[k].d = d; }
   for (const [k, name] of Object.entries(MOB)) put(MOBS[k], name);
   for (const [k, [name, d]] of Object.entries(ITEM)) { put(ITEMS[k], name); ITEMS[k].d = d; }

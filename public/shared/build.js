@@ -1,4 +1,4 @@
-// VERSION: v12.0.0 — 2027-01-01 — 동력원 규칙 삭제, 차지한 칸 수(usedN), 무기가 바라보는 쪽(autoDir·dirOf)
+// VERSION: v13.0.0 — 2027-01-01 — 벽 대각선 이음새(wallMask), 기본 벽 이름
 // 부품 지도: Map<"x,y,z", { x, y, z, k, lv, mx, hp }>. 여러 칸짜리 부품은 열쇠 칸 하나에 적고 나머지 칸은 partAt 으로 찾는다.
 // 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
 // 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 부품은 그 위 한 층(y=1)에, 전방향 바퀴는 밑면(y=-1)에 놓는다.
@@ -53,7 +53,7 @@ export const inBody = (parts, x, y, z) => y === 0 && ((parts.ship ? SI : CI).get
 export const coreOf = (parts) => { for (const q of parts.values()) if (q.k === 'core') return q; return null; };
 export const CORE_AT = [0, 1, -1];                                       // 선원실(2×2칸)의 처음 자리. 가운데 칸을 포함한다
 // 기본으로 갖추는 선원실 양옆의 벽 4칸과 전방향 바퀴 4개
-export const baseOf = () => [...[-2, 2].flatMap((x) => [-1, 0].map((z) => ['frame', x, 1, z])), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => ['hover', x, -1, z]))];
+export const baseOf = () => [...[-2, 2].flatMap((x) => [-1, 0].map((z) => ['wall', x, 1, z])), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => ['hover', x, -1, z]))];
 export const usedN = (parts) => { let n = 0; for (const q of parts.values()) if (q.y === 1) n += FOOT[footStep(q.k, q.lv)].length; return n; };   // 부품이 차지한 칸 수(무게 대신 쓴다)
 // 무기가 저절로 바라보는 쪽: 뱃머리와 가운데는 앞, 고물 쪽은 뒤, 양옆은 바깥. 정비에서 직접 돌리면 그쪽을 지킨다(q.f)
 export const autoDir = (parts, q) => {
@@ -102,8 +102,12 @@ export function autoSpot(parts, k, lv = 1, skip = null) {
   }
   return best;
 }
-// 이웃한 벽을 보고 뻗을 쪽을 정한다. 혼자 있으면 본체 가장자리를 따라, 한쪽만 이어지면 반대쪽까지 곧게 뻗는다
-export const wallMask = (has, out, x, z) => {
+// 이웃한 벽을 보고 뻗을 쪽을 정한다. r l f b = 네 방향, 1~4 = 대각선(DIAG 차례). 사이의 두 칸 가운데 하나라도 벽이면 이미 그쪽으로 이어졌으므로 대각선은 긋지 않는다
+// 사이의 두 칸에 다른 부품이 있으면(busy) 그 칸을 침범하지 않도록 모서리까지만 뻗는 5~8 을 쓴다
+// 혼자 있으면 본체 가장자리를 따라, 한쪽만 이어지면 반대쪽까지 곧게 뻗는다
+export const DIAG = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+export const wallMask = (has, out, x, z, busy = () => false) => {
   const D = [['r', 1, 0], ['l', -1, 0], ['f', 0, 1], ['b', 0, -1]]; let m = D.filter(([, a, b]) => has(x + a, z + b)).map((d) => d[0]).join('');
-  if (!m) m = out(x + 1, z) || out(x - 1, z) ? 'fb' : 'rl'; else if (m.length === 1) m = m === 'r' || m === 'l' ? 'rl' : 'fb'; return m;
+  const g = DIAG.map(([a, b], i) => (has(x + a, z + b) && !has(x + a, z) && !has(x, z + b) ? i + (busy(x + a, z) || busy(x, z + b) ? 5 : 1) : '')).join('');
+  if (!g) { if (!m) m = out(x + 1, z) || out(x - 1, z) ? 'fb' : 'rl'; else if (m.length === 1) m = m === 'r' || m === 'l' ? 'rl' : 'fb'; } return m + g;
 };

@@ -1,9 +1,9 @@
-// VERSION: v12.0.0 — 2027-01-01 — 가벼움은 빈칸으로, 상점 대기 시간 삭제
+// VERSION: v13.0.0 — 2027-01-01 — 꾸러미는 레벨 범위로 바로 친다
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
 import { docked } from './dock.js';
-import { PARTS, WEAPONS, RULES, REACH, TIERS, BUNDLE, bundleRec, bundleCap, reachCap, sizeAt, lightOf, rangeAt, bodyGain, wd } from '../public/shared/data.js';
+import { PARTS, WEAPONS, RULES, REACH, TIERS, inTier, tierText, reachCap, sizeAt, lightOf, rangeAt, bodyGain, wd } from '../public/shared/data.js';
 import { cellsOf, hullLines, key } from '../public/shared/build.js';
 import { setLogLevel } from '../public/shared/log.js';
 
@@ -23,13 +23,14 @@ test('배끼리, 배와 보물섬은 겹치지 않는다', () => {
   for (const [a0, a1, off] of [[0, 0, 0.3], [1.2, 0, 2], [0.4, 2.9, 1], [Math.PI / 2, 0, 3]]) {
     const g = mk(); const [p, q] = g.players; level(g, p, 9); level(g, q, 4); p.x = p.z = 0; q.x = off; q.z = 1; p.a = a0; q.a = a1; assert.ok(g.overlap(p, q)); g.bump(); run(g, 0.5); const o = g.overlap(p, q); assert.ok(!o || o[0] < 0.05, `남은 겹침 ${o?.[0]}`); assert.ok(Math.hypot(wd(p.x - q.x), wd(p.z - q.z)) < 40);
   }
-  const g = mk(1), p = g.players[0]; const o = g.addObj('mid', { x: p.x, z: p.z + 12, g: 0 }); p.fuel = 100; for (let i = 0; i < 90; i++) { g.mobs = []; g.setInput(0, { mx: 0, mz: 1 }); g.step(); } assert.ok(g.edge(p, o.x, o.z) >= RULES.solid.mid - 0.05); assert.equal(g.nearBundle(p), o, '멈춘 자리에서 풀 수 있다');
+  const g = mk(1), p = g.players[0]; const o = g.addObj('mid', { x: p.x, z: p.z + 12, g: 0 }); p.fuel = 100; for (let i = 0; i < 90; i++) { g.mobs = []; g.setInput(0, { mx: 0, mz: 1 }); g.step(); } assert.ok(g.edge(p, o.x, o.z) >= RULES.solid.mid - 0.05);
 });
-test('낮은 단계 꾸러미는 전투력이 높으면 풀 수 없다', () => {
-  for (const t of ['mid', 'boss']) { for (let i = 0; i < TIERS.length - 1; i++) { assert.ok(bundleCap(t, i) > bundleRec(t, i + 1), '다음 단계 권장까지는 풀 수 있다'); assert.ok(bundleCap(t, i + 1) > bundleCap(t, i)); } assert.equal(bundleCap(t, TIERS.length - 1), Infinity); }
-  const g = mk(1), p = g.players[0], put = (tier) => { g.objs = []; return g.addObj('mid', { x: p.x + p.br, z: p.z, g: tier }); }, use = () => g.cmd(0, { c: 'use' });
-  let o = put(0); p.power = bundleCap('mid', 0) + 1; assert.ok(!use()); assert.ok(g.objs.includes(o)); assert.equal(g.snapshot(0, true).my.bu[1], 1); assert.ok(g.events.some((e) => e.e === 'msg' && /전투력/.test(e.m)));
-  p.power = bundleCap('mid', 0); assert.ok(use()); assert.ok(!g.objs.includes(o)); o = put(4); p.power = 1e6; assert.ok(use(), '마지막 단계는 제한 없음');
+test('꾸러미: 레벨 범위가 맞으면 쏘는 즉시 대장이 나와 맞고, 범위 밖이면 저절로도 눌러서도 치지 못한다', () => {
+  for (let lv = 1; lv <= 60; lv++) assert.ok(TIERS.some((_, i) => inTier(i, lv)), `Lv.${lv} 가 칠 수 있는 꾸러미가 있다`); for (let i = 1; i < TIERS.length; i++) assert.ok(TIERS[i].lv[0] > TIERS[i - 1].lv[0] && TIERS[i].lv[1] > TIERS[i - 1].lv[1]); assert.equal(tierText(0), 'Lv.1~4'); assert.equal(tierText(4), 'Lv.15+');
+  const go = (g) => { for (let i = 0; i < 20; i++) g.step(); g.events = []; }, set = (lv, tier, t = 'mid') => { const g = mk(1), p = g.players[0]; level(g, p, lv); for (const [h, q] of p.parts) if (PARTS[q.k].type === 'weapon') p.parts.delete(h); p.parts.set('0,1,2', { x: 0, y: 1, z: 2, k: 'mg', lv: 1, hp: 1 }); g.recalc(p); p.x = p.z = p.a = 0; return [g, p, g.addObj(t, { x: 0, z: p.br + 6, g: tier })]; };
+  for (const t of ['mid', 'boss']) { const [g, p, o] = set(2, 0, t); go(g); assert.ok(!g.objs.includes(o), '저절로 친다'); assert.ok(g.mobs.length >= 13); const m = g.mobs.find((q) => q.bundle === t); assert.ok(m.hp < m.mhp, '나오자마자 맞는다'); assert.ok(p.state === 'alive'); }
+  for (const [lv, tier] of [[9, 0], [1, 2]]) { const [g, p, o] = set(lv, tier); go(g); assert.ok(g.objs.includes(o)); g.events = []; assert.equal(g.cmd(0, { c: 'target', k: 'obj', id: o.id }), false); assert.ok(g.events.some((e) => e.e === 'msg' && e.m.includes(tierText(tier)))); assert.equal(p.focus, null); }
+  const [g, p, o] = set(7, 2); assert.ok(g.cmd(0, { c: 'target', k: 'obj', id: o.id })); assert.deepEqual(g.snapshot(0).my.tg, [2, o.id]); go(g); assert.equal(p.focus.bundle, 'mid', '대장을 이어서 노린다'); assert.equal(g.cmd(0, { c: 'use' }), false);
 });
 test('돌진 게이지: 누르는 동안 줄고 쉬면 찬다. 바닥나면 다시 찰 때까지 못 쓴다', () => {
   const g = mk(1), p = g.players[0], go = () => g.setInput(0, { mx: 0, mz: 1 }); go(); run(g, 1, go); const v0 = Math.hypot(p.vx, p.vz); assert.ok(g.cmd(0, { c: 'boost', on: true })); run(g, 0.5, go); assert.ok(p.fuel < 95 && Math.hypot(p.vx, p.vz) > v0 * 1.2); g.cmd(0, { c: 'boost', on: false }); run(g, 0.4, go); assert.ok(p.boost <= 0); const f = p.fuel; run(g, 2, go); assert.ok(p.fuel > f + 10);

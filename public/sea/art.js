@@ -1,4 +1,4 @@
-// VERSION: v9.1.0 — 2026-12-31 — 이어지는 벽, 3×2칸 선원실 그림
+// VERSION: v13.0.0 — 2027-01-01 — 벽 부품 열쇠 wall 추가(2D 화면이 깨지지 않게만)
 // 부품·바다 생물·보물섬을 모두 캔버스 도형으로 그린다. 길이 단위는 '칸'이며 부르는 쪽에서 크기를 맞춘다.
 import { EL, subOf, PARTS, PART_KEYS, ITEM_KEYS, BOXES, LV_COLORS } from '../shared/data.js';
 
@@ -9,7 +9,7 @@ const box = (g, x, y, w, h, fill, stroke = INK, lw = 0.07) => { g.fillStyle = fi
 const poly = (g, pts, fill, stroke = INK, lw = 0.07) => { g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); } };
 const line = (g, pts, color, lw) => { g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.strokeStyle = color; g.lineWidth = lw; g.lineCap = 'round'; g.stroke(); };
 
-const BLOCK = { frame: ['#b9854f', '#8a5a30'], iron: ['#9aa4b0', '#6a7480'], steel: ['#c4d0dc', '#7d8a9a'], stone: ['#8d9288', '#636a60'], alloy: ['#d8c9a0', '#a8946a'], obsid: ['#3a2f55', '#191228'], spike: ['#7b4a7e', '#4a2450'], regrow: ['#ee7f72', '#b8463e'], boom: ['#8a4a2a', '#5a2a18'] };
+const BLOCK = { wall: ['#b9854f', '#8a5a30'], frame: ['#b9854f', '#8a5a30'], iron: ['#9aa4b0', '#6a7480'], steel: ['#c4d0dc', '#7d8a9a'], stone: ['#8d9288', '#636a60'], alloy: ['#d8c9a0', '#a8946a'], obsid: ['#3a2f55', '#191228'], spike: ['#7b4a7e', '#4a2450'], regrow: ['#ee7f72', '#b8463e'], boom: ['#8a4a2a', '#5a2a18'] };
 const UTIL = { engine: '#c8653a', crew: '#c9a15e', radar: '#4a86b8', battery: '#5a4a42', repair: '#a9783c', shield: '#3fb6d8', lens: '#d8c8f0', plate: '#4f9a80', vamp: '#a0405a', layer: '#4a5560', mint: '#d8a830', heart: '#b84a48', magnet: '#8a8f98', booster: '#e8e0cc' };
 
 // 무기: (0,0) 가운데, +y 가 조준 방향
@@ -41,7 +41,7 @@ function utilIcon(g, k) {
 export function drawPart(g, k, lv = 1, o = {}) {
   const t = PARTS[k].type;
   if (t === 'block') {   // 벽: 기둥에서 이웃한 벽 쪽(o.m)으로 뻗는다
-    const [a, b] = BLOCK[k], M = o.m || 'rl', D = { r: [1, 0], l: [-1, 0], f: [0, 1], b: [0, -1] };
+    const [a, b] = BLOCK[k], M = (o.m || 'rl').replace(/\d/g, ''), D = { r: [1, 0], l: [-1, 0], f: [0, 1], b: [0, -1] };
     for (const q of M) { const [x, y] = D[q]; box(g, x * 0.31, y * 0.31, x ? 0.38 : 0.3, y ? 0.38 : 0.3, a, INK, 0.05); if (k === 'spike') disc(g, x * 0.35, y * 0.35, 0.08, '#e4e9f0'); else if (k === 'boom') disc(g, x * 0.35, y * 0.35, 0.1, '#ff6a30'); else line(g, x ? [x * 0.36, -0.1, x * 0.36, 0.1] : [-0.1, y * 0.36, 0.1, y * 0.36], b, 0.06); }
     box(g, 0, 0, 0.42, 0.42, b); box(g, 0, 0, 0.2, 0.2, a, null);
   }

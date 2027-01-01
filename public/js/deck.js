@@ -1,4 +1,4 @@
-// VERSION: v12.0.0 — 2027-01-01 — 뱃머리를 위로 세운 화면, 두 색 잔디 격자, 방향별 공격 범위, Lv. 과 특성 그림
+// VERSION: v13.0.0 — 2027-01-01 — 공격 범위를 겹친 만큼 진한 빨강으로, 부품 체력 막대 대신 렌치 표시, 크게 볼 때 방벽까지
 // 화면만 맡는다. 무엇을 고르고 어디에 놓을지는 dock.js 가 정하고, 놓을 수 있는지는 shared/build.js 의 규칙을 그대로 쓴다.
 // 좌표는 배의 칸 좌표(x 오른쪽, z 앞)다. 배의 크기·기울기는 vis 의 행렬이 맡는다.
 import * as THREE from '../vendor/three.module.min.js';
@@ -6,10 +6,11 @@ import { geo, hasSlot, topMat, partMat, PART_MODEL } from './models.js';
 import { fit } from './arms.js';
 import { PARTS, RULES, footOf, midOf, isGun, ptsOf, canFeed, lvColor, EL, trKeys, DIR_A, allRound } from '../shared/data.js';
 import { key, cellsOf } from '../shared/build.js';
-import { gunShape, carShape } from './reach.js';
-import { TRAIT } from './ui.js';
+import { gunShape, heat } from './reach.js';
+import { TRAIT, WRENCH } from './ui.js';
 
 const TOP = 2, FOV = 24, PITCH = 1.24, TURF = ['#8fc14e', '#79ab3e', '#47682a'], V = (x, y, z) => new THREE.Vector3(x, y, z), O = new THREE.Object3D(), K = new THREE.Color(), MIN = 47, R2D = 180 / Math.PI;
+const HEAT = ['#ff5a38', '#ff2a14', '#e00c08', '#a00000'];                // 겹친 층의 색
 // 바닥은 갑판과 다른 재질(잔디)의 두 색 격자(TURF: 밝은 칸, 어두운 칸, 테두리). 아래는 그 위에 덮는 칸 색: 보호막·병사가 덮는 칸, 고른 부품, 놓을 수 있음, 없음
 const TILE = { sh: ['#4a6cff', 0.5], sel: ['#ffe060', 0.8], ok: ['#eaffea', 0.8], no: ['#ff3020', 0.85] };
 
@@ -62,18 +63,18 @@ export class Deck {
     put('sh', show && s.k === 'shield' ? near(RULES.bubR) : show && s.k === 'crew' ? near(1) : null); this.T.sh.material.depthTest = false;   // 범위는 부품 위로도 비쳐 보인다
     const F = show ? footOf(s).map(([i, j]) => [s.x + i, s.z + j]) : null; put('sel', D ? null : F); put('ok', D && D.ok ? F : null); put('no', D && !D.ok ? F : null);
   }
-  // 공격 범위(맵 좌표): 무기 전부를 합친 모양은 옅게, 고른 무기는 진하게
+  // 공격 범위(맵 좌표): 무기가 겹쳐 공격력이 오르는 곳일수록 진한 빨강, 고른 무기는 노란색
   reach(B) {
-    const c = this.car(), D = B.drag; if (!c) return []; const s = D ? D.seen && D : B.sel && c.map.get(key(B.sel.x, B.sel.y, B.sel.z)), a = c.g.rotation.y, p = c.g.position; if (!c.all || this.am0 !== c.map || this.ar !== B.range) { c.all = carShape(c.map, B.range, c.sz); this.am0 = c.map; this.ar = B.range; }
-    const L = [[p.x, p.z, a, c.all, '#ffffff', B.wide ? 0.15 : 0.06]]; if (s && isGun(s.k)) { const [x, z] = midOf(s), q = V(x, TOP, z).applyMatrix4(this.g.matrix); L.push([q.x, q.z, a, gunShape(s.k, B.range, s.dir || 0), '#fff2a0', B.wide ? 0.34 : 0.13]); } return L;
+    const c = this.car(), D = B.drag; if (!c) return []; const s = D ? D.seen && D : B.sel && c.map.get(key(B.sel.x, B.sel.y, B.sel.z)), a = c.g.rotation.y, p = c.g.position; if (!c.all || this.am0 !== c.map || this.ar !== B.range) { c.heat = heat(c.map, B.range, c.sz); c.all = c.heat[0]; this.am0 = c.map; this.ar = B.range; }
+    const L = c.heat.map((s, i) => [p.x, p.z, a, s, HEAT[i], (B.wide ? 0.3 : 0.1) + i * (B.wide ? 0.08 : 0.02)]); if (s && isGun(s.k)) { const [x, z] = midOf(s), q = V(x, TOP, z).applyMatrix4(this.g.matrix); L.push([q.x, q.z, a, gunShape(s.k, B.range, s.dir || 0), '#fff2a0', B.wide ? 0.26 : 0.16]); } return L;
   }
   // 카메라: 배가 버튼을 뺀 화면(pad = [왼쪽, 위, 오른쪽, 아래] px) 가운데에 꽉 차게. 뱃머리는 언제나 위쪽이라 칸이 비뚤어지지 않는다. 칸이 너무 작아질 만큼 배가 길면 크게 보이고 끌어서 민다
   cam(c, B, dt, an) {
     const v = this.v, { W, H } = v, [l, t, r, b] = B.pad, th = Math.PI, s = Math.sin(th), k = Math.cos(th), sp = Math.sin(PITCH), cp = Math.cos(PITCH); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
     for (const [x, z] of cellsOf(c.map)) for (const [i, j] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const u = (x + i) * k - (z + j) * s, w = -((x + i) * s + (z + j) * k) * sp; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, w + TOP * cp); v1 = Math.max(v1, w + (TOP + 1.1) * cp); }
     const tan = Math.tan(FOV / 2 / R2D), lim = (px) => (H * c.sz) / (2 * tan * px), uw = Math.max(0.3, (W - l - r) / W), uh = Math.max(0.3, (H - t - b) / H), d = Math.max(lim(H / 5.4), Math.min(lim(MIN), Math.max((u1 - u0 + 0.6) / (2 * tan * (W / H) * uw), (v1 - v0 + 0.3) / (2 * tan * uh)) * c.sz)); this.in = Math.min(1, this.in + dt * 3); const ease = 1 + 0.5 * (1 - this.in) ** 3;
-    // 공격 범위 크게 보기: 모든 무기의 범위가 화면에 다 들어올 만큼 물러난다
-    const R = B.wide ? Math.max(8, ...(c.all || [])) : 0; if (R) this.wd = (R * 1.02 * (sp + cp * 0.25)) / (tan * uh); this.far += ((R ? 1 : 0) - this.far) * Math.min(1, dt * 7);
+    // 공격 범위 크게 보기: 모든 무기의 범위와 방벽이 화면에 다 들어올 만큼 물러난다
+    const R = B.wide ? Math.max(8, (B.wall || 0) + 1.2, ...(c.all || [])) : 0; if (R) this.wd = (R * 1.02 * (sp + cp * 0.25)) / (tan * uh); this.far += ((R ? 1 : 0) - this.far) * Math.min(1, dt * 7);
     // 화면을 밀 수 있는 거리: 배가 화면 밖으로 나가지 않을 만큼
     const mu = ((u1 - u0) / 2) * this.zoom, mv = ((v1 - v0) / 2) * this.zoom; this.pan[0] = Math.max(-mu, Math.min(mu, this.pan[0])); this.pan[1] = Math.max(-mv, Math.min(mv, this.pan[1])); this.unit = (H / (2 * tan * (d / this.zoom))) * c.sz;
     const u = (u0 + u1) / 2 + this.pan[0], w = ((v0 + v1) / 2 + this.pan[1] - (TOP + 0.4) * cp) / sp, x = u * k - w * s, z = -u * s - w * k, y0 = an + th, e = (d / this.zoom) * ease * (1 - this.far) + this.far * (this.wd || d);
@@ -89,14 +90,14 @@ export class Deck {
     this.ghost.visible = !!D?.seen; if (D?.seen) { const [x, z] = midOf(D), g = this.ghost.position, f = g.y > 0 ? 0.45 : 1; g.set(g.x + (x - g.x) * f, TOP + 0.4, g.z + (z - g.z) * f); }
     else this.ghost.position.y = 0;
   }
-  // 부품 위의 표시: 레벨(Lv.3), 특성 그림, 부서진 정도(막대), 쓸 특성 점수(초록 점)
+  // 부품 위의 표시: 레벨(Lv.3), 특성 그림, 쓸 점수(초록 점: 무기 특성, 선원실 능력치), 수리할 부품(렌치)
   marks(x, B) {
     const c = this.car(); if (!c || !this.g.visible || this.far > 0.4) return; const u = this.unit * this.zoom, big = u > 54; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     B.parts.forEach(([px, y, z, k, lv, , mx], i) => {
-      if (y !== 1 || key(px, y, z) === this.v.hide) return; const q = { x: px, z, k, lv, mx }, f = footOf(q).length > 1 ? 0.5 : 0, hp = B.hp?.[i] ?? 100, pts = isGun(k) && ptsOf(k, lv, mx) > 0, [a, b] = this.px(px + f, z - 0.5, 0.1);
+      if (y !== 1 || key(px, y, z) === this.v.hide) return; const q = { x: px, z, k, lv, mx }, f = footOf(q).length > 1 ? 0.5 : 0, hp = B.hp?.[i] ?? 100, pts = k === 'core' ? B.sp > 0 : isGun(k) && ptsOf(k, lv, mx) > 0, [a, b] = this.px(px + f, z - 0.5, 0.1);
       if (canFeed(k)) { x.font = `700 ${big ? 13 : 11}px sans-serif`; x.lineWidth = 4; x.strokeStyle = '#14202a'; x.strokeText(`Lv.${lv}`, a, b - 8); x.fillStyle = lvColor(k, lv); x.fillText(`Lv.${lv}`, a, b - 8); }
       if (isGun(k)) { const T = trKeys(mx), n = T.length, w = big ? 13 : 10, [A, E] = this.px(px + f, z + (f ? 1.5 : 0.5), 0.1); T.forEach((e, j) => { const X = A + (j - (n - 1) / 2) * (w + 1), Y = E + w * 0.4; x.beginPath(); x.arc(X, Y, w / 2 + 0.5, 0, 7); x.fillStyle = EL[e].c; x.fill(); x.save(); x.translate(X - w * 0.34, Y - w * 0.34); x.scale((w * 0.68) / 48, (w * 0.68) / 48); x.fillStyle = '#14202a'; x.fill((PATH[e] ??= new Path2D(TRAIT[e])), 'evenodd'); x.restore(); }); }
-      const [A, E] = this.px(px + f, z + (f ? 1.5 : 0.5), 0.5); if (hp <= 85) { x.fillStyle = '#1c2a34'; x.fillRect(A - 16, E + 7, 32, 7); x.fillStyle = hp < 35 ? '#ff4a38' : '#ffb030'; x.fillRect(A - 15, E + 8, (30 * hp) / 100, 5); }
+      if (hp < 97) { const X = a - (f ? u * 0.8 : u * 0.3), Y = b - 21, w = 15; x.beginPath(); x.arc(X, Y, w / 2 + 1.5, 0, 7); x.fillStyle = hp <= 50 ? '#e0301f' : '#d88a1c'; x.fill(); x.save(); x.translate(X - w * 0.36, Y - w * 0.36); x.scale((w * 0.72) / 48, (w * 0.72) / 48); x.fillStyle = '#fff'; x.fill((PATH.fix ??= new Path2D(WRENCH))); x.restore(); }
       if (pts) { const X = a + (f ? u * 0.8 : u * 0.38), Y = b - 9; x.beginPath(); x.arc(X, Y, 7, 0, 7); x.fillStyle = '#2faa50'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.fillRect(X - 3.5, Y - 1, 7, 2); x.fillRect(X - 1, Y - 3.5, 2, 7); }
     });
   }

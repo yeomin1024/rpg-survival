@@ -1,4 +1,4 @@
-// VERSION: v12.0.0 — 2027-01-01 — 바퀴는 얻을 수 없다
+// VERSION: v13.0.0 — 2027-01-01 — 스킬 칸에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -51,7 +51,7 @@ test('얻기: 모든 부품·아이템·상자를 얻고, 모르는 이름은 �
   for (const k of ITEM_KEYS) { const n = p.items[k] || 0; assert.ok(T(g, { a: 'item', k })); assert.equal(p.items[k], n + 1, k); }
   for (const k of Object.keys(BOXES)) assert.ok(T(g, { a: 'box', k }), k);
   for (const o of [{ a: 'part', k: '__proto__' }, { a: 'part', k: 'nope' }, { a: 'item', k: 'constructor' }, { a: 'box', k: 'x' }, { a: 'zzz' }, {}]) assert.equal(T(g, o), false, JSON.stringify(o));
-  const gold = p.gold, n = p.n; T(g, { a: 'gold' }); assert.equal(p.gold, gold + 1000); T(g, { a: 'level' }); assert.equal(p.n, n + 1); T(g, { a: 'ult' }); assert.equal(p.ult, 100);
+  const gold = p.gold, n = p.n; T(g, { a: 'gold' }); assert.equal(p.gold, gold + 1000); T(g, { a: 'level' }); assert.equal(p.n, n + 1); T(g, { a: 'ult' }); assert.ok(p.us.every((u) => !u || p.uc[u.k] === 100));
   const c = [...p.parts.values()].find((q) => q.k === 'core'), foe = g.players[1]; foe.x = p.x + 6; foe.z = p.z;
   T(g, { a: 'heal' }); T(g, { a: 'god', on: true }); const h = c.hp; g.hitCar(p, 1e6, foe, c); assert.equal(c.hp, h); assert.equal(p.state, 'alive'); T(g, { a: 'god', on: false }); assert.ok(!p.god); assert.ok(g.tested);
 });
