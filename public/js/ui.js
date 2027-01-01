@@ -1,14 +1,21 @@
-// VERSION: v11.0.0 — 2026-12-31 — 정비 화면을 dock.js 로 옮김
-import { SAFE, ITEMS, ITEM_KEYS, BOXES, BUNDLE, bundleCap, shopCd, OBJS, LOUNGE, partCost, PARTS, PART_KEYS, baseCost, RULES, lvColor, PLAYER_COLORS, fmtTime, isGun, gunMul, partMass, partName, partHp, footOf, trN, ptsOf, formOf, FORM_MUL, ultOf, parseKey, DASHES } from '../shared/data.js';
+// VERSION: v12.0.0 — 2027-01-01 — 경험치 막대, Lv. 표시, 특성 그림(TRAIT·traits). 항구 상점과 무게 삭제
+import { ITEMS, ITEM_KEYS, BOXES, DRAWS, BUNDLE, bundleCap, OBJS, PARTS, PART_KEYS, RULES, lvColor, PLAYER_COLORS, isGun, gunMul, partName, trN, trKeys, ptsOf, EL, formOf, FORM_MUL, ultOf, parseKey, mixOf, DASHES } from '../shared/data.js';
 import { sfx } from './audio.js';
 import { tx } from './text.js';
 
 export const $ = (i) => document.getElementById(i);
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-// 상태줄 아이콘: 무기 수, 전투력, 돈, 무게 초과, 남은 시간
-const SI = { gun: 'M4 20h26v-6h6v6h8v8h-8v4H22l-4 10H8l3-12H4z', pow: 'M30 4 14 26h9l-5 18 18-24H26z', gold: 'M24 5a19 19 0 1 0 .1 0zM24 12a12 12 0 1 1-.1 0zM21 17h6v14h-6z', load: 'M24 4a7 7 0 0 0-6.7 9H11L5 42h38l-6-29h-6.300A7 7 0 0 0 24 4zM24 8a3 3 0 1 1-.1 0z', time: 'M24 4a20 20 0 1 0 .1 0zM24 10a14 14 0 1 1-.1 0zM22 14h4v9l7 5-3 3-8-6z' };
+// 상태줄 아이콘: 전투력, 돈, 배 레벨, 칸 수, 남은 시간
+const SI = { pow: 'M30 4 14 26h9l-5 18 18-24H26z', gold: 'M24 5a19 19 0 1 0 .1 0zM24 12a12 12 0 1 1-.1 0zM21 17h6v14h-6z', lv: 'M24 3l6 14 15 1-11 10 3 15-13-8-13 8 3-15L3 18l15-1z', cell: 'M5 5h17v17H5zM26 5h17v17H26zM5 26h17v17H5zM26 26h17v17H26z', time: 'M24 4a20 20 0 1 0 .1 0zM24 10a14 14 0 1 1-.1 0zM22 14h4v9l7 5-3 3-8-6z' };
 export const si = (k, v, t, c = '') => `<span class="${k}${c}" title="${t}"><svg viewBox="0 0 48 48" aria-label="${t}"><path d="${SI[k]}" fill="currentColor" fill-rule="evenodd"/></svg>${v}</span>`;
-export const BUY = PART_KEYS.filter((k) => PARTS[k].cost);
+// 특성 그림(48×48): 공격력 칼, 내구도 방패, 둔화 모래시계, 지속 불꽃, 범위 과녁, 탄 개수 탄환 셋, 공격속도 겹화살표, 관통 화살, 무력화 금지
+export const TRAIT = {
+  p: 'M40 3 45 8 25 28l5 5-4 4-6-5-10 12-6-6 12-10-5-6 4-4 5 5z', h: 'M24 3 42 9v13c0 12-8 19-18 23C14 41 6 34 6 22V9z', c: 'M9 3h30v8L28 24l11 13v8H9v-8l11-13L9 11z', f: 'M24 2c3 11 15 16 15 28a15 15 0 0 1-30 0c0-7 4-10 6-15 2 3 3 5 4 8 3-6 5-12 5-21z',
+  a: 'M24 3a21 21 0 1 0 .1 0zM24 9a15 15 0 1 1-.1 0zM24 16a8 8 0 1 0 .1 0z', b: 'M4 20a6 6 0 0 1 12 0v22H4zM18 11a6 6 0 0 1 12 0v31H18zM32 20a6 6 0 0 1 12 0v22H32z', s: 'M5 6h11l17 18-17 18H5l16-18zM24 6h6l17 18-17 18h-6l16-18z', r: 'M2 19h24V7l20 17-20 17V29H2z', d: 'M24 2a22 22 0 1 0 .1 0zM24 10a14 14 0 0 1 11 22L16 13a14 14 0 0 1 8-3zM13 16l19 19a14 14 0 0 1-19-19z',
+};
+// 특성 줄: 작은 그림마다 단계 수. one 이면 단계가 1 이어도 쓴다
+export const traits = (mx, num = true) => `<span class="tis">${trKeys(mx).map((e) => { const n = trN(mx, e); return `<i class="ti" style="--c:${EL[e].c}" title="${EL[e].name} ${n}단계"><svg viewBox="0 0 48 48" aria-label="${EL[e].name} ${n}단계"><path d="${TRAIT[e]}" fill="currentColor" fill-rule="evenodd"/></svg>${num && n > 1 ? `<b>${n}</b>` : ''}</i>`; }).join('')}</span>`;
+const ORD = { weapon: 0, util: 1, block: 2, lift: 3, core: 4 };
 
 export class UI {
   constructor(cmd) {
@@ -19,40 +26,35 @@ export class UI {
   img(k, lv = 1, mx = '') { return (isGun(k) && (mx || lv >= RULES.wideLv) && this.thumb?.(k, lv, mx)) || this.th[k]; }
   // 아이템 창: 버튼 하나로 열고, 고르면 쓰고 닫힌다
   bag(on = $('items').hidden) { $('items').hidden = !on; $('qitem').setAttribute('aria-expanded', on); if (on) sfx('ui'); }
-  reset() { this.me = null; $('feed').innerHTML = ''; $('banner').className = ''; $('loot').innerHTML = ''; $('shop').hidden = true; $('items').hidden = true; this.hk = this.ik = this.st = this.skk = ''; this.bh = {}; }
-  partText(k, lv, mx = '') {
-    const d = PARTS[k]; if (!isGun(k)) return `${d.d}. 무게 ${d.m}${DASHES[k] ? `. 돌진 스킬 ${DASHES[k].name}: ${DASHES[k].d}` : ''}`;
-    const q = { k, lv, mx }, f = formOf(mx), dmg = this.dmg(q), foot = footOf(q).length, u = ultOf(k, f);
-    return `${d.d}. 피해 ${dmg < 10 ? dmg.toFixed(1) : Math.round(dmg)}, 초당 ${((1 + 0.08 * trN(mx, 's')) / d.cd).toFixed(1)}회, 체력 ${Math.round(partHp(k, lv, mx))}, 무게 ${partMass(k, lv).toFixed(1)}${foot > 1 ? `, ${foot}칸` : ''}. 필살기 ${u.name}: ${u.d}`;
-  }
+  reset() { this.me = null; $('feed').innerHTML = ''; $('banner').className = ''; $('loot').innerHTML = ''; $('items').hidden = true; this.hk = this.ik = this.st = this.skk = ''; this.bh = {}; }
   dmg(q) { return PARTS[q.k].dmg * gunMul(q.lv, q.mx) * (formOf(q.mx) ? FORM_MUL : 1); }
   // 정비 화면에서 할 일의 수: 보관함 부품 + 쓰지 않은 점수
   todo() { const me = this.me; return Object.values(me.inv).reduce((a, b) => a + b, 0) + me.sp + me.parts.reduce((a, q) => a + ptsOf(q[3], q[4], q[6]), 0); }
-  full(me, names) { this.me = me; if (names) this.names = names; this.items(); if (!$('shop').hidden) this.shop(); }
+  full(me, names) { this.me = me; if (names) this.names = names; this.items(); }
   items() {
     const L = ITEM_KEYS.filter((k) => this.me.items[k]), h = JSON.stringify(this.me.items); if (h === this.ik) return; this.ik = h; this.itemList = L; const n = L.reduce((a, k) => a + this.me.items[k], 0), sup = document.querySelector('#qitem sup'); sup.hidden = !n; sup.textContent = n; $('qitem').querySelector('img').src = this.th[`i_${L[0] || ITEM_KEYS[0]}`]; $('qitem').classList.toggle('none', !n);
-    $('items').innerHTML = tx(L.length ? L.map((k, i) => `<button data-k="${k}" title="${ITEMS[k].d}"><img src="${this.th[`i_${k}`]}" alt=""><b>${ITEMS[k].name}</b><sup>${this.me.items[k]}</sup><kbd>${i + 1}</kbd></button>`).join('') : '<p>가진 아이템이 없습니다. 상자와 상점에서 얻습니다.</p>');
+    $('items').innerHTML = tx(L.length ? L.map((k, i) => `<button data-k="${k}" title="${ITEMS[k].d}"><img src="${this.th[`i_${k}`]}" alt=""><b>${ITEMS[k].name}</b><sup>${this.me.items[k]}</sup><kbd>${i + 1}</kbd></button>`).join('') : '<p>가진 아이템이 없습니다. 상자와 정비 화면의 상점에서 얻습니다.</p>');
   }
   useItem(i) { const k = this.itemList?.[i]; if (k) { this.cmd({ c: 'item', k }); this.bag(false); } }
   update(s) {
     if (s.names) this.ship = !!s.ship; const m = s.my, me = this.me; this.core = `${m.cr} / ${m.cm}`; if (!me) return; const bar = (q, v, t) => { const b = document.querySelector(q); b.firstElementChild.style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; b.lastElementChild.textContent = tx(t); };
-    bar('#xp', m.xp, m.xp >= 1 ? `레벨 ${me.n + 1}, 눌러서 레벨업` : `레벨 ${me.n + 1}, 돈 ${m.gold} / ${baseCost(me.n + 1)}`); $('xp').classList.toggle('on', m.xp >= 1); const hall = s.P[this.you][7] === SAFE, st = me.st;
-    { const h = si('pow', me.power, '전투력') + si('gold', m.gold, '돈') + (st.over > 0 ? si('load', '초과', `무게 ${Math.floor(st.mass)} / ${st.load}. 바퀴를 늘리세요`, ' warn') : '') + (hall && m.lt > 0 ? si('time', fmtTime(m.lt), '안전구역에 머물 수 있는 시간') : ''); if (h !== this.st) $('stat').innerHTML = tx(this.st = h); }
-    const sk = s.P.map((p) => [p[4], p[6], p[7], p[12]].join()).join('|'); if (sk !== this.sk) { this.sk = sk; const L = [...s.P].sort((a, b) => b[4] - a[4] || b[6] - a[6]), top = L.slice(0, 3); if (!top.some((p) => p[0] === this.you)) top[3] = s.P[this.you]; $('score').innerHTML = `<li class="n"><span>${tx('생존')}</span><b>${L.filter((p) => p[4]).length} / ${L.length}</b></li>` + top.map((p) => `<li class="${p[4] ? '' : 'dead'}${p[0] === this.you ? ' me' : ''}" style="--c:${PLAYER_COLORS[p[0]]}"><i></i><span>${esc(this.names[p[0]]?.name || '')}${p[0] === this.you ? ' (나)' : ''}</span><b>${!p[4] || !p[7] ? '' : tx('안전구역 ')}Lv.${p[12]} ${p[6]}</b></li>`).join(''); }
+    const can = m.gold >= m.lc; bar('#xp', m.xp / m.xn, can ? `Lv.${me.n + 1}  돈 ${m.lc} 내고 바로 레벨업` : `Lv.${me.n + 1}  경험치 ${m.xp} / ${m.xn}`); $('xp').classList.toggle('on', can);
+    { const h = si('pow', me.power, '전투력') + si('gold', m.gold, '돈'); if (h !== this.st) $('stat').innerHTML = tx(this.st = h); }
+    const sk = s.P.map((p) => [p[4], p[6], p[7], p[12]].join()).join('|'); if (sk !== this.sk) { this.sk = sk; const L = [...s.P].sort((a, b) => b[4] - a[4] || b[6] - a[6]), top = L.slice(0, 3); if (!top.some((p) => p[0] === this.you)) top[3] = s.P[this.you]; $('score').innerHTML = `<li class="n"><span>${tx('생존')}</span><b>${L.filter((p) => p[4]).length} / ${L.length}</b></li>` + top.map((p) => `<li class="${p[4] ? '' : 'dead'}${p[0] === this.you ? ' me' : ''}" style="--c:${PLAYER_COLORS[p[0]]}"><i></i><span>${esc(this.names[p[0]]?.name || '')}${p[0] === this.you ? ' (나)' : ''}</span><b>Lv.${p[12]} ${p[6]}</b></li>`).join(''); }
     const inv = this.todo(), sup = document.querySelector('#menu sup'); if (sup.hidden !== !inv || +sup.textContent !== inv) { sup.hidden = !inv; sup.textContent = inv; }
-    { const q = $('qwarp'), cd = hall ? 0 : Math.max(m.cw, m.sc), t = tx(hall ? '나가기' : m.sc > 0 ? `안전구역 ${Math.ceil(m.sc)}초` : '안전구역'), b = q.querySelector('b'); if (b.textContent !== t) b.textContent = t; q.firstElementChild.style.transform = `scaleX(${m.wp > 0 ? m.wp / RULES.warpT : cd ? Math.min(1, Math.max(m.cw / RULES.calm, m.sc / (shopCd(me.n) || 1))) : 0})`; }
     // 스킬 버튼: 단 부품에 따라 그림과 이름이 바뀐다
-    const kk = `${me.sk}/${me.sf}/${me.dk}/${hall}`; if (kk !== this.skk) { this.skk = kk; const put = (id, k, d, dk) => { const b = $(id), im = b.querySelector('img'); im.hidden = !k; if (k) im.src = this.th[k]; b.querySelector('b').textContent = tx(d.name); b.title = tx(`${d.name}: ${d.d}${dk}`); }; put('qult', me.sk, ultOf(me.sk, me.sf), ' (R)'); put('qboost', hall || me.dk === 'base' ? '' : me.dk, hall ? { name: '점프', d: '뛰어오른다' } : DASHES[me.dk], ' (Space)'); }
-    $('qult').hidden = $('qitem').hidden = hall; if (hall && !$('items').hidden) this.bag(false); $('qult').firstElementChild.style.transform = `scaleY(${1 - m.ult / 100})`; $('qult').classList.toggle('on', m.ult >= 100); { const g = hall ? 100 : m.bg; $('qboost').firstElementChild.style.transform = `scaleY(${1 - g / 100})`; $('qboost').classList.toggle('low', g < RULES.boostMin); }
+    const kk = `${me.sk}/${me.sf}/${me.dk}`; if (kk !== this.skk) { this.skk = kk; const put = (id, k, d, dk) => { const b = $(id), im = b.querySelector('img'); im.hidden = !k; if (k) im.src = this.th[k]; b.querySelector('b').textContent = tx(d.name); b.title = tx(`${d.name}: ${d.d}${dk}`); }; put('qult', me.sk, ultOf(me.sk, me.sf), ' (R)'); put('qboost', me.dk === 'base' ? '' : me.dk, DASHES[me.dk], ' (Space)'); }
+    $('qult').firstElementChild.style.transform = `scaleY(${1 - m.ult / 100})`; $('qult').classList.toggle('on', m.ult >= 100); { const g = m.bg; $('qboost').firstElementChild.style.transform = `scaleY(${1 - g / 100})`; $('qboost').classList.toggle('low', g < RULES.boostMin); }
   }
-  gate(s) {
-    const p = s.P[this.you], z = p[7]; let t = '', no = 0; if (p[4]) { if (z === SAFE) { const at = ([x, y], r) => Math.hypot(p[1] - LOUNGE.cx - x, p[2] - y) < r; t = at(LOUNGE.shop, 5.5) ? '상점 열기' : at(LOUNGE.pads[this.you], 6) ? '기지 정비하기' : ''; } else if (s.my.wp > 0) t = `안전구역으로 이동 중 ${Math.ceil(s.my.wp)}초, 누르면 취소`; else { const o = s.my.bu && s.O.find((q) => q[0] === s.my.bu[0]); if (o) { const b = OBJS[o[1]]; t = s.my.bu[1] ? `전투력 ${bundleCap(b, o[8])}까지만 풀 수 있음` : `${o[8] + 1}단계 ${BUNDLE[b].name} 풀기`; no = s.my.bu[1]; } } }
-    if (t !== this.gt) { this.gt = t; $('gate').hidden = !t; $('gate').classList.toggle('no', !!no); $('gate').textContent = tx(t && !no && !matchMedia('(pointer:coarse)').matches ? `${s.my.wp > 0 ? 'T' : 'F'}  ${t}` : t); }
+  // 가운데 아래 버튼: 꾸러미 풀기, 또는 정비를 기다리는 시간(누르면 취소)
+  gate(s, wait = 0) {
+    const p = s.P[this.you]; let t = '', no = 0, key = 'F'; if (p[4]) { const o = s.my.bu && s.O.find((q) => q[0] === s.my.bu[0]); if (wait > 0) { t = `기지 정비까지 ${Math.ceil(wait)}초, 누르면 취소`; key = 'B'; } else if (o) { const b = OBJS[o[1]]; t = s.my.bu[1] ? `전투력 ${bundleCap(b, o[8])}까지만 풀 수 있음` : `${o[8] + 1}단계 ${BUNDLE[b].name} 풀기`; no = s.my.bu[1]; } }
+    if (t !== this.gt) { this.gt = t; $('gate').hidden = !t; $('gate').classList.toggle('no', !!no); $('gate').textContent = tx(t && !no && !matchMedia('(pointer:coarse)').matches ? `${key}  ${t}` : t); }
   }
   event(e) {
     if (e.e === 'loot') return this.loot(e);
-    if (e.e === 'lvup' && !$('build').hidden) { sfx('level'); return this.event({ e: 'msg', k: 'good', m: `레벨 ${e.n}! 칸 +${e.b}, 능력치 점수 +1${e.g ? ', 동력원 +1' : ''}` }); }
-    if (e.e === 'lvup') return this.pop('up', `<b>레벨 ${e.n}</b><p><span style="--c:#ffe08a">칸 +${e.b}</span><span style="--c:#ffe08a">능력치 점수 +1</span>${e.g ? `<span style="--c:#8ff0ff"><img src="${this.th.gen}" alt="">동력원 +1</span>` : ''}</p>`, 'level');
+    if (e.e === 'lvup' && !$('build').hidden) { sfx('level'); return this.event({ e: 'msg', k: 'good', m: `Lv.${e.n}! 칸 +${e.b}, 능력치 점수 +1` }); }
+    if (e.e === 'lvup') return this.pop('up', `<b>Lv.${e.n}</b><p><span style="--c:#ffe08a">칸 +${e.b}</span><span style="--c:#ffe08a">능력치 점수 +1</span></p>`, 'level');
     if (e.e === 'msg') {
       const text = tx(e.m);
       if (!$('build').hidden) { const b = $('bmsg'); b.textContent = text; b.className = `${e.k} on`; clearTimeout(this.mt); this.mt = setTimeout(() => { b.className = ''; }, 2400); return; }
@@ -61,20 +63,11 @@ export class UI {
       if (e.k === 'big' || e.k === 'warn') { const b = $('banner'); b.textContent = text; b.className = 'on'; clearTimeout(this.bt); this.bt = setTimeout(() => { b.className = ''; }, 2600); if (e.k === 'warn') sfx('horn'); }
     } else if (e.e === 'feed') sfx(e.up ? 'forge' : 'gear'); else if (e.e === 'trait') sfx(e.form ? 'level' : 'forge'); else if (e.e === 'get') sfx(e.k === 'coin' ? 'gold' : 'gear'); else if (e.e === 'deny') sfx('deny');
   }
-  // 랜덤상자 결과
-  loot(e) {
-    this.pop(BOXES[e.box].hi ? 'hi' : '', `<p>${e.L.map((q) => (q.t === 'part' ? `<span style="--c:${lvColor(q.k, q.lv)}"><img src="${this.img(q.k, q.lv)}" alt="">${partName(q.k, q.lv)}${q.n > 1 ? ` ×${q.n}` : ''}</span>` : q.t === 'item' ? `<span style="--c:#7fd0c0"><img src="${this.th[`i_${q.k}`]}" alt="">${ITEMS[q.k].name}${q.n > 1 ? ` ×${q.n}` : ''}</span>` : `<span style="--c:#ffd860"><img src="${this.th.coin}" alt="">돈 ${q.n}</span>`)).join('')}</p>`, 'forge');
-  }
+  // 상자와 뽑기 결과
+  row(L) { return L.map((q) => (q.t === 'part' ? `<span style="--c:${lvColor(q.k, q.lv)}"><img src="${this.img(q.k, q.lv, q.mx || '')}" alt="">${partName(q.k, q.lv, q.mx || '')}${q.n > 1 ? ` ×${q.n}` : ''}${isGun(q.k) ? traits(mixOf(q.k, q.lv, q.mx || '')) : ''}</span>` : q.t === 'item' ? `<span style="--c:#7fd0c0"><img src="${this.th[`i_${q.k}`]}" alt="">${ITEMS[q.k].name}${q.n > 1 ? ` ×${q.n}` : ''}</span>` : `<span style="--c:#ffd860"><img src="${this.th.coin}" alt="">돈 ${q.n}</span>`)).join(''); }
+  loot(e) { this.pop((BOXES[e.box] ?? DRAWS[e.box]).hi ? 'hi' : '', `<p>${this.row(e.L)}</p>`, 'forge'); }
   pop(cls, html, snd) { const d = document.createElement('div'); d.className = cls; d.innerHTML = tx(html); $('loot').prepend(d); while ($('loot').children.length > 2) $('loot').lastChild.remove(); setTimeout(() => d.remove(), 3600); sfx(snd); }
-  shop() {
-    const me = this.me, g = this.gold ?? 0, row = (a, img, n, d, c) => `<button ${a} ${g < c ? 'class="no"' : ''}><img src="${img}" alt=""><b>${n}</b><small>${d}</small><em>${c}</em></button>`, sc = $('shop').firstElementChild?.scrollTop || 0;
-    $('shop').innerHTML = tx(`<section class="frame"><header><h2>상점</h2><b>돈 ${g}</b><button data-s="close" class="big">닫기</button></header>
-<h3>오늘의 부품</h3><div>${me.stock.map((q, i) => (q ? row(`data-s="part" data-i="${i}"`, this.img(q.k, q.lv), partName(q.k, q.lv), this.partText(q.k, q.lv), partCost(q.k, q.lv)) : '<p class="sold">팔림</p>')).join('')}</div>
-<h3>상자와 1회용 아이템</h3><div>${Object.keys(BOXES).map((k) => row(`data-s="box" data-k="${k}"`, this.th[k], BOXES[k].name, BOXES[k].d, BOXES[k].cost)).join('')}${ITEM_KEYS.map((k) => row(`data-s="item" data-k="${k}"`, this.th[`i_${k}`], `${ITEMS[k].name}${me.items[k] ? ` (${me.items[k]})` : ''}`, ITEMS[k].d, ITEMS[k].cost)).join('')}</div>
-<h3>재료</h3><div>${BUY.map((k) => row(`data-s="mat" data-k="${k}"`, this.th[k], `${PARTS[k].name} (${me.inv[`${k}:1`] || 0})`, PARTS[k].d, PARTS[k].cost)).join('')}</div>
-${this.inv().length ? `<h3>보관함 팔기</h3><div>${this.inv().filter((q) => q.k !== 'gen').map((q) => `<button data-s="sell" ${this.ref(q)}><img src="${this.img(q.k, q.lv, q.mx)}" alt=""><b>${partName(q.k, q.lv, q.mx)} (${q.n})</b><small>한 개 팔기</small><em>+${Math.floor(partCost(q.k, q.lv, q.xp) * RULES.sell)}</em></button>`).join('')}</div>` : ''}</section>`); $('shop').firstElementChild.scrollTop = sc;
-  }
-  // 보관함: 동력원, 레벨 높은 것부터
-  inv() { return Object.entries(this.me.inv).map(([h, n]) => ({ ...parseKey(h), n })).sort((a, b) => (b.k === 'gen') - (a.k === 'gen') || b.lv - a.lv || PART_KEYS.indexOf(a.k) - PART_KEYS.indexOf(b.k)); }
+  // 보관함: 무기, 유틸, 벽 순서. 같은 종류는 레벨 높은 것부터
+  inv() { return Object.entries(this.me.inv).map(([h, n]) => ({ ...parseKey(h), n })).sort((a, b) => ORD[PARTS[a.k].type] - ORD[PARTS[b.k].type] || b.lv - a.lv || PART_KEYS.indexOf(a.k) - PART_KEYS.indexOf(b.k)); }
   ref(q) { return `data-k="${q.k}" data-lv="${q.lv}" data-mx="${q.mx || ''}" data-xp="${q.xp || 0}"`; }
 }

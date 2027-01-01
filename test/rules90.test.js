@@ -1,13 +1,14 @@
-// VERSION: v11.0.0 — 2026-12-31 — 보관함 열쇠에 타고난 특성
+// VERSION: v12.0.0 — 2027-01-01 — 정비 중 명령
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
+import { docked } from './dock.js';
 import { key, autoSpot } from '../public/shared/build.js';
 import { PARTS, EL, ULTS, DASHES, FORMS, MOB_KEYS } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 const GUNS = Object.keys(PARTS).filter((k) => PARTS[k].type === 'weapon');
-const mk = (n = 1) => { const g = new Game(Array.from({ length: n }, (_, i) => ({ name: `P${i}`, cls: 'archer' })), { seed: 7 }), p = g.players[0]; g.mobs = []; g.objs = []; g.spawn = g.fillMap = () => {}; for (const [h, q] of p.parts) if (['weapon', 'util', 'block'].includes(PARTS[q.k].type)) p.parts.delete(h); p.inv = {}; p.auto = false; g.recalc(p); return [g, p]; };
+const mk = (n = 1) => { const g = new Game(Array.from({ length: n }, (_, i) => ({ name: `P${i}`, cls: 'archer' })), { seed: 7 }), p = g.players[0]; g.mobs = []; g.objs = []; g.spawn = g.fillMap = () => {}; for (const [h, q] of p.parts) if (['weapon', 'util', 'block'].includes(PARTS[q.k].type)) p.parts.delete(h); p.inv = {}; p.auto = false; g.recalc(p); docked(g); return [g, p]; };
 const run = (g, s) => { for (let i = 0; i < s * 30; i++) { g.step(); g.flushEvents(); } };
 const put = (g, p, k, lv = 1, mx = '') => { const c = autoSpot(p.parts, k, lv); assert.ok(c, `${k} ${lv}`); const q = { x: c[0], y: c[1], z: c[2], k, lv, mx, hp: 1 }; p.parts.set(key(...c), q); g.recalc(p); q.hp = q.mhp; return q; };
 

@@ -1,8 +1,9 @@
-// VERSION: v11.0.0 — 2026-12-31 — 속사포의 타고난 공격속도 +8%
+// VERSION: v12.0.0 — 2027-01-01 — 동력원 삭제, 사라진 용어
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PARTS, MOBS, WEAPONS } from '../public/shared/data.js';
 import { Game } from '../public/shared/sim.js';
+import { docked } from './dock.js';
 import { key } from '../public/shared/build.js';
 import { setLogLevel } from '../public/shared/log.js';
 import { applyTheme } from '../public/sea/theme.js';
@@ -11,7 +12,7 @@ setLogLevel('SILENT');
 
 test('발사 간격: 30Hz 틱에 잘려도 정해진 간격대로 쏜다', () => {
   const g = new Game([{ name: 'a', cls: 'warrior' }], { seed: 3 }); g.objs = []; g.fillMap = g.spawn = () => {}; g.mobs = [];
-  const p = g.players[0]; for (const [h, q] of [...p.parts]) if (!['core', 'hover', 'frame', 'gen'].includes(q.k)) p.parts.delete(h);
+  const p = g.players[0]; for (const [h, q] of [...p.parts]) if (!['core', 'hover', 'frame'].includes(q.k)) p.parts.delete(h);
   p.parts.delete(key(1, 1, 1)); p.parts.set(key(1, 1, 1), { x: 1, y: 1, z: 1, k: 'mg', lv: 1, hp: 1 }); g.recalc(p); p.x = p.z = 0;
   const m = g.addMob('orc', 0, 6, 0); m.hp = m.mhp = 1e9; m.atk = 0; m.d = { ...m.d, spd: 0, boss: true };
   let shots = 0; for (let i = 0; i < 1800; i++) { m.x = m.wx = 0; m.z = m.wz = 6; g.step(); shots += g.events.filter((e) => e.e === 'shot').length; g.flushEvents(); }
@@ -24,7 +25,7 @@ test('바다 테마: 이름과 문장 속 용어가 바뀌고 조사가 맞으�
   assert.equal(PARTS.hover.name, '부력통'); assert.equal(MOBS.king.name, '크라켄');
   for (const [a, b] of [
     ['기지의 선원실이 파괴되었습니다', '배의 선원실이 파괴되었습니다'], ['나무 벽을 달았습니다', '널빤지 벽을 달았습니다'], ['가까운 꾸러미가 없습니다', '가까운 보물섬이 없습니다'], ['꾸러미를 풀었습니다', '보물섬을 풀었습니다'],
-    ['바퀴를 늘리세요', '부력통을 늘리세요'], ['지뢰, 용암, 감전탑은 범위 피해', '기뢰, 불기름, 번개 부표는 범위 피해'], [`${old.king}까지 1:00`, '크라켄까지 1:00'], ['엔진 옆에', '증기 기관 옆에'], ['몬스터나 상대', '바다 괴물이나 상대'],
+    ['지뢰, 용암, 감전탑은 범위 피해', '기뢰, 불기름, 번개 부표는 범위 피해'], [`${old.king}까지 1:00`, '크라켄까지 1:00'], ['엔진 옆에', '증기 기관 옆에'], ['몬스터나 상대', '바다 괴물이나 상대'],
   ]) { assert.equal(sea(a), b); assert.equal(sea(sea(a)), b); }
   // 엔진이 실제로 내보내는 알림에 옛 용어가 남지 않는다
   const g = new Game(Array.from({ length: 20 }, (_, i) => ({ name: `B${i}`, cls: ['warrior', 'mage', 'archer'][i % 3], bot: true })), { seed: 7 }), L = new Set();

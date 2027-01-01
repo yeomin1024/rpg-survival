@@ -1,8 +1,9 @@
-// VERSION: v8.5.0 — 2026-12-30 — 사거리 상한, 겹침, 레벨별 크기, 꾸러미 제한, 돌진 게이지, 상점 대기 시간
+// VERSION: v12.0.0 — 2027-01-01 — 가벼움은 빈칸으로, 상점 대기 시간 삭제
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
-import { PARTS, WEAPONS, RULES, REACH, TIERS, BUNDLE, bundleRec, bundleCap, reachCap, sizeAt, lightLim, lightOf, shopCd, rangeAt, bodyGain, wd } from '../public/shared/data.js';
+import { docked } from './dock.js';
+import { PARTS, WEAPONS, RULES, REACH, TIERS, BUNDLE, bundleRec, bundleCap, reachCap, sizeAt, lightOf, rangeAt, bodyGain, wd } from '../public/shared/data.js';
 import { cellsOf, hullLines, key } from '../public/shared/build.js';
 import { setLogLevel } from '../public/shared/log.js';
 
@@ -34,12 +35,8 @@ test('돌진 게이지: 누르는 동안 줄고 쉬면 찬다. 바닥나면 다�
   const g = mk(1), p = g.players[0], go = () => g.setInput(0, { mx: 0, mz: 1 }); go(); run(g, 1, go); const v0 = Math.hypot(p.vx, p.vz); assert.ok(g.cmd(0, { c: 'boost', on: true })); run(g, 0.5, go); assert.ok(p.fuel < 95 && Math.hypot(p.vx, p.vz) > v0 * 1.2); g.cmd(0, { c: 'boost', on: false }); run(g, 0.4, go); assert.ok(p.boost <= 0); const f = p.fuel; run(g, 2, go); assert.ok(p.fuel > f + 10);
   p.fuel = 100; g.cmd(0, { c: 'boost', on: true }); run(g, 6, go); assert.equal(p.hold, false); assert.ok(p.boost <= 0 && p.fuel < 100); p.fuel = RULES.boostMin - 1; assert.equal(g.cmd(0, { c: 'boost', on: true }), false); assert.ok(!('bc' in g.snapshot(0, true).my));
 });
-test('기준보다 가벼울수록 빠르고 돌진을 오래 쓴다. 부스터도 게이지를 아낀다', () => {
-  for (const n of [0, 5, 12]) { const m = lightLim(n); assert.equal(lightOf(n, m), 0); assert.equal(lightOf(n, m + 20), 0); assert.ok(lightOf(n, m * 0.7) > lightOf(n, m * 0.9)); assert.equal(lightOf(n, m * 0.3), 1); }
+test('빈칸이 많을수록 빠르고 돌진을 오래 쓴다. 부스터도 게이지를 아낀다', () => {
+  for (const n of [21, 60, 121]) { assert.equal(lightOf(n, n), 0); assert.ok(lightOf(n * 0.6, n) > lightOf(n * 0.8, n)); assert.equal(lightOf(n * 0.3, n), 1); }
   const g = mk(1), p = g.players[0], burn = (light, boost) => { p.st.light = light; p.st.boost = boost; p.fuel = 100; p.hold = true; p.boost = 0.1; p.dash = [0, 1]; let t = 0; while (p.hold && t < 900) { g.stepBoost(p, 1, 1 / 30); t++; } return t / 30; };
   const a = burn(0, 0), b = burn(1, 0), c = burn(0, 0.4); assert.ok(a > 1.2 && b > a * 1.8 && c > a * 1.3, `${a} ${b} ${c}`);
-});
-test('상점 대기: 낮은 레벨은 없고 레벨이 오를수록 길어지며 45초를 넘지 않는다', () => {
-  assert.deepEqual([0, 1, 2].map(shopCd), [0, 0, 0]); for (let n = 3; n < 40; n++) assert.ok(shopCd(n) >= shopCd(n - 1) && shopCd(n) <= 45); assert.equal(shopCd(39), 45);
-  const g = mk(1), p = g.players[0]; g.enterLounge(p); g.leaveLounge(p); assert.ok(p.shopT <= g.time); assert.ok(g.cmd(0, { c: 'warp' })); p.warp = 0; level(g, p, 10); g.enterLounge(p); g.leaveLounge(p); assert.ok(!g.cmd(0, { c: 'warp' })); assert.ok(g.snapshot(0, true).my.sc > 0); p.shopT = 0; assert.ok(g.cmd(0, { c: 'warp' }));
 });

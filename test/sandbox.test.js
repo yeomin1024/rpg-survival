@@ -1,7 +1,8 @@
-// VERSION: v10.0.0 — 2026-12-31 — 동력원, 특성을 채운 무기 얻기
+// VERSION: v12.0.0 — 2027-01-01 — 바퀴는 얻을 수 없다
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
+import { docked } from './dock.js';
 import { PARTS, PART_KEYS, MOBS, ITEM_KEYS, BOXES } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
@@ -45,7 +46,7 @@ test('몬스터: 정지하면 제자리, 없음이면 0마리로 유지되고, �
 test('얻기: 모든 부품·아이템·상자를 얻고, 모르는 이름은 거절하며, 무적이면 피해를 받지 않는다', () => {
   const g = mk({ test: { foes: 1, foeMove: 'stop', mobs: 'none' } }), p = g.players[0]; g.objs = []; p.auto = false;
   const have = (k) => Object.entries(p.inv).filter(([h]) => h.startsWith(`${k}:`)).reduce((a, b) => a + b[1], 0) + [...p.parts.values()].filter((q) => q.k === k).length;
-  for (const k of PART_KEYS) { if (k === 'core' || k === 'gen') { assert.equal(T(g, { a: 'part', k }), false); continue; } const n = have(k); assert.ok(T(g, { a: 'part', k, lv: 1 }), k); assert.ok(have(k) > n, k); }
+  for (const k of PART_KEYS) { if (k === 'core' || k === 'hover') { assert.equal(T(g, { a: 'part', k }), false); continue; } const n = have(k); assert.ok(T(g, { a: 'part', k, lv: 1 }), k); assert.ok(have(k) > n, k); }
   T(g, { a: 'part', k: 'cannon', lv: 7, mx: 'pr' }); assert.ok(p.inv['cannon:7:ppprrr'] || p.guns.some((q) => q.form === 'pr'));
   for (const k of ITEM_KEYS) { const n = p.items[k] || 0; assert.ok(T(g, { a: 'item', k })); assert.equal(p.items[k], n + 1, k); }
   for (const k of Object.keys(BOXES)) assert.ok(T(g, { a: 'box', k }), k);
@@ -60,5 +61,4 @@ test('바다 3D 모델: 모든 부품·괴물·맵 요소·아이템에 올바�
   const ok = (L, n) => { assert.ok(L?.length, n); for (const b of L) { assert.ok(b.length >= 7 && b.length <= 8, n); for (const v of b.slice(0, 6)) assert.ok(Number.isFinite(v), n); assert.match(b[6], /^#[0-9a-f]{3}([0-9a-f]{3})?$/i, n); } };
   for (const k of PART_KEYS) { const m = M.PART_MODEL[k]; assert.ok(m, k); ok([...(m.base || []), ...(m.top || []), ...(m.spin || [])], k); }
   for (const k of Object.keys(MOBS)) ok(M.MOB_MODEL[k], k); for (const k of land) ok(M.OBJ_MODEL[k], k); for (const k of items) assert.ok(M.ITEM_MODEL[k], k);
-  ok(S.harborBoxes(), 'harbor');
 });

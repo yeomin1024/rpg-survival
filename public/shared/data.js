@@ -1,22 +1,22 @@
-// VERSION: v11.0.0 — 2026-12-31 — 무기마다 타고난 특성 1단계(mixOf), 특성 자리 1·3·8·14레벨, 선원실 2×2칸, 유도탄 6발 → 3발
+// VERSION: v12.0.0 — 2027-01-01 — 배 경험치(baseXp), 뽑기 상점(DRAWS), 방향별 사거리(arc·off·min, reachAt), 벽 20레벨, 무작위 특성(rollMix). 무게·동력원·적재량 삭제
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 부품 1칸, 시간 단위는 초.
-export const VERSION = 'v11.0.0';
+export const VERSION = 'v12.0.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
   maxPlayers: 20, half: 320,            // 필드는 한 변 640칸의 평지. 양쪽 끝이 이어져 계속 갈 수 있다
-  ramMass: 80,                          // 기지가 이 무게 이상이어야 들이받아 피해를 준다(시작 기지는 약 20)
+  ramCells: 40,                         // 부품이 차지한 칸이 이만큼 이상이어야 들이받아 피해를 준다(시작할 때는 11칸)
   kingAt: 720, kingEvery: 480,          // 폐허의 왕 첫 등장 시각과, 쓰러진 뒤 더 강해져 돌아오기까지의 시간
   botBack: 10,                          // 파괴된 AI가 처음부터 다시 시작하기까지의 시간(초)
   lowHp: 0.35,                          // 체력이 이 비율 아래인 부품은 빨갛게 깜박인다
   maxLv: 5, lvDmg: 1.9, lvHp: 1.5,      // 유틸 최고 레벨과 레벨마다의 전투력·체력 배율
-  gunLv: 20, gunUp: 0.12, gunHpUp: 0.1, // 무기 최고 레벨, 레벨마다 기본으로 오르는 피해·체력(처음 값의 비율)
+  wallHpUp: 0.15, wallXp: 0.5,          // 벽: 레벨마다 오르는 체력(처음 값의 비율), 필요한 경험치(무기의 절반)
+  gunLv: 20, gunUp: 0.12, gunHpUp: 0.1, // 무기와 벽의 최고 레벨, 레벨마다 기본으로 오르는 피해·체력(처음 값의 비율)
   traitMax: 5, wideLv: 10,              // 특성 하나의 최고 단계, 무기가 2×2 칸이 되는 레벨
-  genStart: 2, genMax: 10, genR: 2, genGuns: 2, genCost: 40,   // 동력원: 처음 개수, 최대 개수, 무기를 둘 수 있는 거리(칸), 하나가 감당하는 무기 수, 부서진 것을 다시 놓는 값
   domeCd: 12, bubR: 2,                  // 보호막이 깨진 뒤 다시 켜지기까지(초), 보호막 부품이 덮는 거리(칸)
   offT: 3, offWait: 3,                  // 무력화된 무기가 멈추는 시간, 풀린 뒤 다시 걸리지 않는 시간
-  goldXp: 0.4, matXp: 0.5, gearXp: 0.8, // 무기 경험치 효율: 돈 1당, 벽·바퀴·아이템 값 1당, 재료 무기·유틸에 쌓인 경험치 1당
-  baseBody: 21, maxBody: 121, cellMass: 0.35,   // 본체 시작 칸 수(5×5 에서 귀퉁이를 뺀 모양)와 최대 칸 수(11×11), 한 칸의 무게
+  goldXp: 0.4, matXp: 0.5, gearXp: 0.8, // 무기 경험치 효율: 돈 1당, 벽·아이템 값 1당, 재료 부품에 쌓인 경험치 1당
+  baseBody: 21, maxBody: 121,        // 본체 시작 칸 수(5×5 에서 귀퉁이를 뺀 모양)와 최대 칸 수(11×11)
   maxParts: 150, startGuns: 3,          // 처음에 받는 서로 다른 무작위 무기 수
   gapCut: 0.06, gapMin: 0.35,           // 레벨이 낮은 상대에게 주는 피해: 1레벨 차이마다 -6%, 최소 35%
   focusR: 100,                          // 클릭해 지정한 대상이 이보다 멀어지면 지정이 풀린다
@@ -26,16 +26,17 @@ export const RULES = {
   placeHp: 0.5,                         // 새로 단 부품은 체력 50%로 시작 → 전투 중 떼었다 붙이기 방지
   mids: 100, bosses: 42, mines: 75, lavas: 38, towers: 26,   // 맵에 유지되는 꾸러미와 함정 수
   boostMul: 1.7, boostUse: 62, boostFill: 12.5, boostWait: 0.6, boostMin: 12,   // 돌진 게이지(0~100): 속도 배율, 초당 소모, 초당 회복, 쓴 뒤 회복이 시작되기까지, 시작에 필요한 양
-  lightTop: 0.25, lightUse: 0.5, lightFill: 0.8,   // 가장 가벼울 때: 이동 속도 +25%, 게이지 소모 -50%, 회복 +80%
+  lightAt: 0.6, lightTop: 0.25, lightUse: 0.5, lightFill: 0.8,   // 빈칸 비율이 lightAt 이상이면 가장 가볍다. 그때 이동 속도 +25%, 게이지 소모 -50%, 회복 +80%
   solid: { mid: 2.2, boss: 3 },   // 꾸러미의 단단한 반지름
-  calm: 8, warpT: 3,                    // 다른 유저와 8초 동안 싸우지 않아야 안전구역으로 이동할 수 있고, 이동에는 3초가 걸린다
-  loungeT: 120,                         // 안전구역에 한 번에 머무는 최대 시간
-  sell: 0.4, maxProj: 4,
+  calm: 5,                              // 다른 유저에게 5초 동안 공격받지 않아야 정비를 시작할 수 있다
+  dockT: 120, dockGap: 3.5, dockHeal: 0.1,   // 정비: 다른 사람이 함께하는 판에서 한 번에 머무는 최대 시간, 배와 방벽 사이 거리, 초당 수리(최대 체력의 비율)
+  maxProj: 4,
   farm: 1.8,                              // 몬스터가 쫓아오지 않아 줄어든 사냥량을 채우는 일반몹 보상 배율(돈·전리품 확률)
   koStep: 100, koWait: 5, hitWait: 2.5,
   // 연사를 올린 만큼 '맞을 때마다' 생기는 효과를 줄인다: 필살기 충전(1타당), 무기의 밀치기·띄우기 기절 배율
   ultHit: 0.085, ultPvpHit: 0.24, ccMul: 0.6,
-  coinMul: 1.5,                         // 주운 금화 한 개의 값 배율. 레벨도 돈으로 올리므로 0.68 에서 올렸다
+  coinMul: 1.5,                         // 주운 금화 한 개의 값 배율
+  shipXp: 0.5, carXp: 0.6,                // 기지 경험치: 몬스터가 주는 양의 배율, 상대를 격파했을 때(그 상대가 다음 레벨에 필요한 양의 비율)
 };
 // 레벨업 n번째에 늘어나는 본체 칸 수: 6, 5, 4, 3, 2, 이후 1(bodyGain)
 // 배의 단계(배 모양 본체에서만): 이 레벨부터 다음 모양이 된다. 모양과 이름만 바뀌고 수치는 그대로다
@@ -50,77 +51,79 @@ export const REACH = { soft: 18, k: 0.35, max: 28 };
 export const reachCap = (r) => (r <= REACH.soft ? r : Math.min(REACH.max, REACH.soft + (r - REACH.soft) * REACH.k));
 // 배 전체 크기 배율(배 모양 본체에서만): 레벨마다 +2%, 최대 1.6배. 선체, 부품, 충돌 범위가 함께 커진다
 export const sizeAt = (n) => 1 + 0.02 * Math.min(30, n);
-// 가벼움 0~1: 기준 무게(레벨 1은 45, 레벨마다 +7)보다 가벼울수록 커지고, 기준의 40% 무게에서 최대가 된다
-export const lightLim = (n) => 45 + 7 * n;
-export const lightOf = (n, mass) => Math.max(0, Math.min(1, (lightLim(n) - mass) / (lightLim(n) * 0.6)));
-// 상점(안전구역) 재입장 대기: 레벨 3까지 없음, 이후 레벨마다 +4초, 최대 45초
-export const shopCd = (n) => Math.min(45, Math.max(0, n - 2) * 4);
-export const baseCost = (n) => Math.round(40 + n * 45 + n * n * 14);         // n레벨 기지를 한 레벨 올리는 값(돈)
-export const gensAt = (n) => Math.min(RULES.genMax, RULES.genStart + n);    // 레벨마다 가질 수 있는 동력원 수
+// 가벼움 0~1: 갑판에 빈칸이 많을수록 커진다. 무게는 없고 부품이 차지한 칸만 센다
+export const lightOf = (used, body) => Math.max(0, Math.min(1, (1 - used / body) / RULES.lightAt));
+export const baseXp = (n) => Math.round(40 + n * 45 + n * n * 14);           // n레벨 기지가 다음 레벨까지 필요한 경험치. 몬스터와 상대를 잡아 채운다
+export const baseCost = (n, xp = 0) => Math.max(1, Math.ceil(baseXp(n) * (1 - xp / baseXp(n))));   // 남은 만큼을 돈으로 내면 바로 오른다(경험치 1 = 돈 1)
 export const mobHpMul = (min) => 1 + min * 0.45 + min * min * 0.12;       // 시간(분)에 따른 몬스터 강화
 export const mobAtkMul = (min) => 1 + min * 0.3;
 export const mobTotal = (min) => Math.min(3000, 2400 + min * 50);           // 필드 전체의 목표 몬스터 수(유저 위치와 무관)
 
 export const DIFF = { easy: { mob: 0.75, bot: 0.75 }, normal: { mob: 1, bot: 1 }, hard: { mob: 1.25, bot: 1.2 } };
 
-// type: core(선원실)·block(벽)·weapon·util 은 본체 위 한 층에 놓고, lift(전방향 바퀴)는 본체 밑면에 단다. 한 칸에는 부품 하나만.
+// type: core(선원실)·block(벽)·weapon·util 은 본체 위 한 층에 놓는다. 한 칸에는 부품 하나만. lift(바퀴)는 밑면의 장식으로, 얻거나 옮길 수 없다. cost = 재료로 넣을 때의 값
 export const PARTS = {
-  core:     { type: 'core', name: '선원실', hp: 420, m: 4, d: '기지의 중심. 4칸을 차지한다. 체력이 다하면 기지가 부서진다. 본체 위에서 옮길 수 있다' },
-  frame:    { type: 'block', name: '나무 벽', hp: 80, m: 1, cost: 6, d: '가볍고 싸다' },
-  iron:     { type: 'block', name: '철벽', hp: 200, m: 2.2, cost: 18, d: '튼튼하지만 무겁다' },
-  steel:    { type: 'block', name: '강철 벽', hp: 460, m: 3.4, cost: 48, d: '아주 튼튼하고 아주 무겁다' },
-  stone:    { type: 'block', name: '돌벽', hp: 150, m: 2, cost: 10, d: '값싸고 단단하지만 무거운 벽' },
-  alloy:    { type: 'block', name: '합금 벽', hp: 240, m: 1.2, cost: 62, d: '철보다 튼튼하고 나무만큼 가볍다' },
-  obsid:    { type: 'block', name: '흑요석 벽', hp: 950, m: 5.2, cost: 120, d: '가장 튼튼하고 가장 무겁다' },
-  spike:    { type: 'block', name: '가시벽', hp: 190, m: 2.3, cost: 40, d: '물어뜯는 몬스터에게 피해를 되돌려 준다' },
-  regrow:   { type: 'block', name: '재생벽', hp: 200, m: 1.8, cost: 55, d: '맞는 중에도 초당 4%씩 스스로 낫는다' },
-  boom:     { type: 'block', name: '폭발벽', hp: 110, m: 1.6, cost: 34, d: '부서질 때 크게 터져 주위 적을 날린다' },
-  hover:    { type: 'lift', name: '전방향 바퀴', hp: 130, m: 1, load: 9, cost: 14, d: '본체 밑면에 단다. 무게 9를 버티고 부서지지 않는다' },
-  grav:     { type: 'lift', name: '대형 전방향 바퀴', hp: 320, m: 2, load: 21, cost: 55, d: '본체 밑면에 단다. 무게 21을 버티고 부서지지 않는다' },
+  core:     { type: 'core', name: '선원실', hp: 420, d: '기지의 중심. 4칸을 차지한다. 체력이 다하면 기지가 부서진다. 본체 위에서 옮길 수 있다' },
+  frame:    { type: 'block', name: '나무 벽', hp: 80, cost: 6, d: '값싼 기본 벽' },
+  iron:     { type: 'block', name: '철벽', hp: 200, cost: 18, d: '튼튼한 벽' },
+  steel:    { type: 'block', name: '강철 벽', hp: 460, cost: 48, d: '아주 튼튼한 벽' },
+  stone:    { type: 'block', name: '돌벽', hp: 150, cost: 10, d: '값싸고 단단한 벽' },
+  alloy:    { type: 'block', name: '합금 벽', hp: 240, cost: 62, d: '철보다 튼튼한 벽' },
+  obsid:    { type: 'block', name: '흑요석 벽', hp: 950, cost: 120, d: '가장 튼튼한 벽' },
+  spike:    { type: 'block', name: '가시벽', hp: 190, cost: 40, d: '물어뜯는 몬스터에게 피해를 되돌려 준다' },
+  regrow:   { type: 'block', name: '재생벽', hp: 200, cost: 55, d: '맞는 중에도 초당 4%씩 스스로 낫는다' },
+  boom:     { type: 'block', name: '폭발벽', hp: 110, cost: 34, d: '부서질 때 크게 터져 주위 적을 날린다' },
+  hover:    { type: 'lift', name: '전방향 바퀴', hp: 130, d: '본체 밑면의 장식' },
+  // 사거리는 무기가 놓인 자리에서 잰다. arc = 바라보는 쪽에서 좌우로 이만큼(도)까지 range 가 다 나오고, 벗어나면 off 배로 줄어든다. min = 이보다 가까우면 못 쏜다
   // 무기는 타고난 특성(el) 하나를 1단계로 갖고 시작한다. p 공격력, s 공격속도, b 탄 개수, a 범위. 탄 수 n 에는 타고난 탄 개수 특성의 한 발이 더해진다
-  cannon:   { type: 'weapon', el: 'p', name: '대포', hp: 100, m: 3, dmg: 48, cd: 1.6, range: 20, r: 1.5, d: '묵직한 한 발로 하나를 부순다' },
-  ballista: { type: 'weapon', el: 'p', name: '노포', hp: 80, m: 1.8, dmg: 26, cd: 0.95, range: 22, d: '굵은 화살이 여럿을 꿰뚫는다. 뒤로 갈수록 약해진다' },
-  rail:     { type: 'weapon', el: 'p', name: '레일건', hp: 80, m: 2.8, dmg: 80, cd: 2.8, range: 30, d: '가장 느리고 가장 센 한 발' },
-  mg:       { type: 'weapon', el: 's', name: '기관총', hp: 70, m: 1.2, dmg: 3.5, cd: 0.1, range: 17, d: '약한 탄을 쉬지 않고 쏟아붓는다' },
-  laser:    { type: 'weapon', el: 's', name: '레이저', hp: 60, m: 1.5, dmg: 2.1, cd: 0.1, range: 15, d: '끊기지 않는 광선으로 한 줄을 태운다' },
-  missile:  { type: 'weapon', el: 'b', name: '유도탄', hp: 70, m: 1.8, dmg: 12, cd: 1, range: 26, n: 2, r: 1.8, d: '유도탄 세 발이 흩어져 터진다' },
-  drone:    { type: 'weapon', el: 'b', name: '드론 격납고', hp: 70, m: 1.7, dmg: 4.2, cd: 0.7, range: 21, n: 4, d: '드론 다섯 대가 저마다 다른 적을 쫀다' },
-  mortar:   { type: 'weapon', el: 'a', name: '박격포', hp: 100, m: 3.4, dmg: 22, cd: 1.6, range: 28, r: 5.6, d: '멀리, 가장 넓게 터진다' },
-  tesla:    { type: 'weapon', el: 'a', name: '번개 코일', hp: 70, m: 1.6, dmg: 11, cd: 0.5, range: 13, n: 6, d: '번개가 적 여섯을 옮겨 다닌다' },
-  poison:   { type: 'weapon', el: 'a', name: '독 분사기', hp: 70, m: 1.4, dmg: 3, cd: 1.8, range: 14, r: 4.4, d: '4초간 남는 넓은 독구름을 던진다' },
-  gravity:  { type: 'weapon', el: 'a', name: '중력포', hp: 80, m: 2.2, dmg: 15, cd: 1.9, range: 17, r: 7.5, d: '넓은 범위의 적을 한곳으로 끌어모은다' },
-  gen:      { type: 'gen', name: '동력원', hp: 260, m: 1, d: '둘레 2칸 안에만 무기를 둘 수 있다. 하나마다 무기 2개까지 감당한다. 레벨이 오르면 늘어난다' },
-  engine:   { type: 'util', name: '엔진', hp: 90, m: 1.8, v: 11, d: '버티는 무게 +11, 가속이 빨라진다' },
-  crew:     { type: 'util', name: '병사 숙소', hp: 80, m: 0.8, v: 0.25, d: '병사가 옆 칸 무기의 발사 속도를 25% 올린다' },
-  radar:    { type: 'util', name: '조준기', hp: 60, m: 0.6, v: 0.05, d: '치명타 확률 +5%' },
-  battery:  { type: 'util', name: '축전지', hp: 70, m: 1.2, v: 0.07, d: '모든 무기 발사 속도 +7%, 필살기 충전 +20%' },
-  repair:   { type: 'util', name: '수리 로봇', hp: 80, m: 1, v: 5, d: '가장 많이 부서진 부품을 초당 5 수리' },
-  shield:   { type: 'util', name: '보호막', hp: 80, m: 1.4, v: 90, d: '둘레 2칸 안의 부품이 받을 피해 90을 대신 막는다. 깨지면 12초 뒤에 다시 켜진다' },
-  lens:     { type: 'util', name: '증폭 수정', hp: 60, m: 0.8, v: 0.06, d: '모든 무기 피해 +6%' },
-  plate:    { type: 'util', name: '반응 장갑', hp: 160, m: 1.8, v: 0.04, d: '기지 전체가 받는 피해 -4%' },
-  vamp:     { type: 'util', name: '흡수 장치', hp: 70, m: 1, v: 1.2, d: '적을 잡을 때마다 가장 약한 부품 수리 +1.2' },
-  layer:    { type: 'util', name: '지뢰 살포기', hp: 80, m: 1.4, v: 1, d: '9초마다 뒤쪽에 지뢰를 떨어뜨린다' },
-  mint:     { type: 'util', name: '금화 압착기', hp: 60, m: 1, v: 0.12, d: '줍는 돈 +12%' },
-  heart:    { type: 'util', name: '선원실 보강재', hp: 90, m: 1.4, v: 0.2, d: '선원실 최대 체력 +20%' },
-  magnet:   { type: 'util', name: '자석', hp: 60, m: 0.8, v: 3, d: '줍는 거리 +3' },
-  booster:  { type: 'util', name: '부스터', hp: 70, m: 1, v: 0.2, d: '돌진 게이지를 20% 덜 쓰고 20% 빨리 채운다. 돌진 속도도 오른다. 강화되지 않는다' },
+  cannon:   { type: 'weapon', el: 'p', name: '대포', hp: 100, dmg: 48, cd: 1.6, range: 20, arc: 60, off: 0.5, r: 1.5, d: '묵직한 한 발로 하나를 부순다' },
+  ballista: { type: 'weapon', el: 'p', name: '노포', hp: 80, dmg: 26, cd: 0.95, range: 24, arc: 30, off: 0.4, d: '굵은 화살이 여럿을 꿰뚫는다. 뒤로 갈수록 약해진다' },
+  rail:     { type: 'weapon', el: 'p', name: '레일건', hp: 80, dmg: 80, cd: 2.8, range: 32, arc: 22, off: 0.35, d: '가장 느리고 가장 센 한 발' },
+  mg:       { type: 'weapon', el: 's', name: '기관총', hp: 70, dmg: 3.5, cd: 0.1, range: 15, arc: 180, off: 1, d: '약한 탄을 쉬지 않고 쏟아붓는다' },
+  laser:    { type: 'weapon', el: 's', name: '레이저', hp: 60, dmg: 2.1, cd: 0.1, range: 17, arc: 50, off: 0.5, d: '끊기지 않는 광선으로 한 줄을 태운다' },
+  missile:  { type: 'weapon', el: 'b', name: '유도탄', hp: 70, dmg: 12, cd: 1, range: 26, arc: 90, off: 0.55, n: 2, r: 1.8, d: '유도탄 세 발이 흩어져 터진다' },
+  drone:    { type: 'weapon', el: 'b', name: '드론 격납고', hp: 70, dmg: 4.2, cd: 0.7, range: 19, arc: 180, off: 1, n: 4, d: '드론 다섯 대가 저마다 다른 적을 쫀다' },
+  mortar:   { type: 'weapon', el: 'a', name: '박격포', hp: 100, dmg: 22, cd: 1.6, range: 28, arc: 180, off: 1, min: 7, r: 5.6, d: '멀리, 가장 넓게 터진다. 너무 가까운 적은 쏘지 못한다' },
+  tesla:    { type: 'weapon', el: 'a', name: '번개 코일', hp: 70, dmg: 11, cd: 0.5, range: 13, arc: 180, off: 1, n: 6, d: '번개가 적 여섯을 옮겨 다닌다' },
+  poison:   { type: 'weapon', el: 'a', name: '독 분사기', hp: 70, dmg: 3, cd: 1.8, range: 16, arc: 65, off: 0.5, r: 4.4, d: '4초간 남는 넓은 독구름을 던진다' },
+  gravity:  { type: 'weapon', el: 'a', name: '중력포', hp: 80, dmg: 15, cd: 1.9, range: 18, arc: 80, off: 0.5, r: 7.5, d: '넓은 범위의 적을 한곳으로 끌어모은다' },
+  engine:   { type: 'util', name: '엔진', hp: 90, v: 0.25, d: '가속과 방향 전환 +25%' },
+  crew:     { type: 'util', name: '병사 숙소', hp: 80, v: 0.25, d: '병사가 옆 칸 무기의 발사 속도를 25% 올린다' },
+  radar:    { type: 'util', name: '조준기', hp: 60, v: 0.05, d: '치명타 확률 +5%' },
+  battery:  { type: 'util', name: '축전지', hp: 70, v: 0.07, d: '모든 무기 발사 속도 +7%, 필살기 충전 +20%' },
+  repair:   { type: 'util', name: '수리 로봇', hp: 80, v: 5, d: '가장 많이 부서진 부품을 초당 5 수리' },
+  shield:   { type: 'util', name: '보호막', hp: 80, v: 90, d: '둘레 2칸 안의 부품이 받을 피해 90을 대신 막는다. 깨지면 12초 뒤에 다시 켜진다' },
+  lens:     { type: 'util', name: '증폭 수정', hp: 60, v: 0.06, d: '모든 무기 피해 +6%' },
+  plate:    { type: 'util', name: '반응 장갑', hp: 160, v: 0.04, d: '기지 전체가 받는 피해 -4%' },
+  vamp:     { type: 'util', name: '흡수 장치', hp: 70, v: 1.2, d: '적을 잡을 때마다 가장 약한 부품 수리 +1.2' },
+  layer:    { type: 'util', name: '지뢰 살포기', hp: 80, v: 1, d: '9초마다 뒤쪽에 지뢰를 떨어뜨린다' },
+  mint:     { type: 'util', name: '금화 압착기', hp: 60, v: 0.12, d: '줍는 돈 +12%' },
+  heart:    { type: 'util', name: '선원실 보강재', hp: 90, v: 0.2, d: '선원실 최대 체력 +20%' },
+  magnet:   { type: 'util', name: '자석', hp: 60, v: 3, d: '줍는 거리 +3' },
+  booster:  { type: 'util', name: '부스터', hp: 70, v: 0.2, d: '돌진 게이지를 20% 덜 쓰고 20% 빨리 채운다. 돌진 속도도 오른다. 강화되지 않는다' },
 };
 export const PART_KEYS = Object.keys(PARTS);
 export const WEAPONS = PART_KEYS.filter((k) => PARTS[k].type === 'weapon');
 export const UTILS = PART_KEYS.filter((k) => PARTS[k].type === 'util');
 export const lvMul = (lv) => RULES.lvDmg ** (lv - 1);
-export const isGun = (k) => PARTS[k].type === 'weapon';
+export const isGun = (k) => PARTS[k].type === 'weapon', isWall = (k) => PARTS[k].type === 'block';
+// 무기가 바라보는 쪽 f: 0 앞, 1 왼쪽, 2 뒤, 3 오른쪽. 배의 앞을 0 으로 하는 각도
+export const DIRS = ['앞', '왼쪽', '뒤', '오른쪽'], DIR_A = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+const D2R = Math.PI / 180, SOFT = 0.3;
+// 무기가 a(바라보는 쪽에서 벗어난 각도, -π~π) 쪽으로 닿는 거리. 부채꼴 가장자리는 부드럽게 줄어든다. mul = 기지의 사거리 배율
+export const reachAt = (k, mul, a) => { const d = PARTS[k], R = reachCap(d.range * mul), t = (Math.abs(a) - d.arc * D2R) / SOFT; return t <= 0 ? R : R * (t >= 1 ? d.off : 1 + (d.off - 1) * t * t * (3 - 2 * t)); };
+export const allRound = (k) => PARTS[k].arc >= 180;                        // 사방으로 똑같이 쏘는 무기
 // 무기 능력치: 레벨마다 처음 값의 12%씩, 공격력 특화는 단계 × 무기 레벨 × 2.5% 를 더 곱한다. 체력은 10%씩, 내구도 특화는 단계 × 레벨 × 3%
 export const gunMul = (lv, mx = '') => (1 + RULES.gunUp * (lv - 1)) * (1 + 0.025 * lv * trN(mx, 'p'));
-export const partHp = (k, lv, mx = '') => PARTS[k].hp * (isGun(k) ? (1 + RULES.gunHpUp * (lv - 1)) * (1 + 0.03 * lv * trN(mx, 'h')) : RULES.lvHp ** (lv - 1));
+export const partHp = (k, lv, mx = '') => PARTS[k].hp * (isGun(k) ? (1 + RULES.gunHpUp * (lv - 1)) * (1 + 0.03 * lv * trN(mx, 'h')) : isWall(k) ? 1 + RULES.wallHpUp * (lv - 1) : RULES.lvHp ** (lv - 1));
 
-// ── 강화: 무기와 유틸은 저마다 레벨과 경험치가 있다. 돈, 재료, 다른 장비를 넣어 경험치를 채운다. 실패는 없다
-export const needXp = (k, lv) => (isGun(k) ? Math.round(40 * 1.22 ** (lv - 1)) : Math.round(90 * 1.9 ** (lv - 1)));       // lv 에서 다음 레벨까지
+// ── 강화: 무기와 벽, 유틸은 저마다 레벨과 경험치가 있다. 돈, 재료, 다른 장비를 넣어 경험치를 채운다. 실패는 없다
+export const needXp = (k, lv) => (PARTS[k].type !== 'util' ? Math.round(40 * 1.22 ** (lv - 1) * (isGun(k) ? 1 : RULES.wallXp)) : Math.round(90 * 1.9 ** (lv - 1)));       // lv 에서 다음 레벨까지
 export const sumXp = (k, lv, xp = 0) => { let n = xp; for (let i = 1; i < lv; i++) n += needXp(k, i); return n; };       // 지금까지 쌓인 경험치
-export const maxLvOf = (k) => (PARTS[k].type === 'weapon' ? RULES.gunLv : PARTS[k].type === 'util' && k !== 'booster' ? RULES.maxLv : 1);   // 부스터와 동력원은 강화되지 않는다
+export const maxLvOf = (k) => (isGun(k) || isWall(k) ? RULES.gunLv : PARTS[k].type === 'util' && k !== 'booster' ? RULES.maxLv : 1);   // 부스터는 강화되지 않는다
 export const canFeed = (k) => maxLvOf(k) > 1;
 // 재료로 넣었을 때의 경험치. 좋은 장비일수록 많다
-export const matXp = (k, lv = 1, xp = 0) => { const d = PARTS[k]; return d.type === 'weapon' || d.type === 'util' ? Math.round((d.type === 'weapon' ? 100 : 75) + sumXp(k, lv, xp) * RULES.gearXp) : Math.round((d.cost || 0) * RULES.matXp); };
+export const matXp = (k, lv = 1, xp = 0) => Math.round((isGun(k) ? 100 : isWall(k) ? (PARTS[k].cost || 0) * RULES.matXp : 75) + sumXp(k, lv, xp) * RULES.gearXp);
 export const itemXp = (k) => Math.round(ITEMS[k].cost * RULES.matXp);
 // 경험치 v 를 넣은 뒤의 [레벨, 남은 경험치]
 export const addXp = (k, lv, xp, v) => { xp += v; while (lv < maxLvOf(k) && xp >= needXp(k, lv)) xp -= needXp(k, lv++); return [lv, lv >= maxLvOf(k) ? 0 : Math.floor(xp)]; };
@@ -129,7 +132,6 @@ export const footStep = (k, lv) => (k === 'core' || (isGun(k) && lv >= RULES.wid
 export const FOOT = [[[0, 0]], [[0, 0], [1, 0], [0, 1], [1, 1]]];
 export const footOf = (q) => FOOT[footStep(q.k, q.lv || 1)];
 export const midOf = (q) => { const f = footStep(q.k, q.lv || 1); return [q.x + f * 0.5, q.z + f * 0.5]; };   // 차지한 칸의 가운데
-export const partMass = (k, lv) => PARTS[k].m * (!isGun(k) || lv < RULES.wideLv ? 1 : lv < 15 ? 1.5 : 2.2);
 // 특성. mx = 특성을 순서대로 적은 글자열. 첫 글자는 타고난 특성(PARTS[k].el)이고, 무기 레벨이 하나 오를 때마다 고른 특성 한 글자를 더한다. 글자 하나가 한 단계
 export const EL = {
   p: { name: '공격력 특화', s: '공격력', c: '#ff5a3c', c2: '#ffb0a0', d: '무기 레벨에 비례해 피해가 더 오른다' },
@@ -150,10 +152,12 @@ export const trKeys = (mx) => [...new Set(mx || '')];
 export const ptsOf = (k, lv, mx) => (isGun(k) ? lv - Math.max(1, (mx || '').length) : 0);                              // 아직 쓰지 않은 특성 점수
 // 다음에 올릴 수 있는 특성들: 열린 특성 가운데 끝나지 않은 것, 빈 자리가 있으면 새 특성도
 export const canTrait = (k, lv, mx, e) => ptsOf(k, lv, mx) > 0 && Object.hasOwn(EL, e) && trN(mx, e) < RULES.traitMax && (mx.includes(e) || trKeys(mx).length < slotsOf(lv));
-// 글씨가 보이는 거리(칸): 상대 이름, 몬스터 이름, 꾸러미 단계, 전리품 이름, 시설 이름
-export const NEAR_TXT = { name: 24, mob: 12, bundle: 18, loot: 9, spot: 9 };
+// 글씨가 보이는 거리(칸): 상대 이름, 몬스터 이름, 꾸러미 단계, 전리품 이름, 시설 이름(2D). hp·part = 몬스터와 상대 부품의 체력바가 보이는 거리
+export const NEAR_TXT = { hp: 18, part: 30, name: 24, mob: 12, bundle: 18, loot: 9, spot: 9 };
 // 믿을 수 없는 특성 글자열을 규칙에 맞는 만큼만 남긴다
 export const mixOf = (k, lv, mx = '') => { if (!isGun(k)) return ''; const el = PARTS[k].el; let o = el, own = false; for (const e of String(mx)) { if (e === el && !own) own = true; else if (canTrait(k, lv, o, e)) o += e; } return o; };   // 타고난 특성은 늘 맨 앞에 있다
+// 레벨이 붙은 채로 얻은 무기: 타고난 특성은 그대로 두고 나머지 점수를 무작위 특성에 쓴다. R = 시드 난수
+export const rollMix = (k, lv, R, mx = '') => { let o = mixOf(k, lv, mx); while (ptsOf(k, lv, o) > 0) { const L = EL_KEYS.filter((e) => canTrait(k, lv, o, e)); if (!L.length) break; o += L[Math.floor(R() * L.length)]; } return o; };
 // 직접 가장 많이 올린 특성(타고난 1단계는 빼고 센다). 같으면 먼저 고른 것. 아직 올리지 않았으면 빈 글자
 export const subOf = (mx) => { let b = '', bn = 0; for (const e of trKeys(mx)) { const n = trN(mx, e) - (e === mx[0] ? 1 : 0); if (n > bn) { bn = n; b = e; } } return b; };
 // ── 변형: 두 특성을 3단계씩 올리거나(두 글자), 한 특성을 끝까지 올리면(한 글자) 모습과 필살기가 바뀌고 피해가 25% 오른다
@@ -183,7 +187,7 @@ export const FORMS = {
 const PAIRS = Object.keys(FORMS).filter((k) => k.length === 2);
 export const formOf = (mx) => { let b = '', bn = 0; for (const k of PAIRS) { const u = trN(mx, k[0]), v = trN(mx, k[1]); if (u >= FORM_PAIR && v >= FORM_PAIR && u + v > bn) { bn = u + v; b = k; } } return b || trKeys(mx).find((e) => trN(mx, e) >= RULES.traitMax) || ''; };
 export const formNeed = (k) => (k.length === 2 ? [...k].map((e) => `${EL[e].name} ${FORM_PAIR}`).join(' + ') : `${EL[k].name} ${RULES.traitMax}`);
-export const partName = (k, lv = 1, mx = '') => { const f = isGun(k) && formOf(mx); return `${f ? `${FORMS[f].name}의 ` : ''}${PARTS[k].name}${lv > 1 ? ` ${lv}레벨` : ''}`; };
+export const partName = (k, lv = 0, mx = '') => { const f = isGun(k) && formOf(mx); return `${f ? `${FORMS[f].name}의 ` : ''}${PARTS[k].name}${lv && canFeed(k) ? ` Lv.${lv}` : ''}`; };
 // 보관함 열쇠: 부품:레벨:특성:경험치. 뒤의 빈 값은 적지 않는다
 export const invKey = (k, lv, mx = '', xp = 0) => `${k}:${lv}${mx || xp ? `:${mx}` : ''}${xp ? `:${xp}` : ''}`;
 export const parseKey = (h) => { const [k, lv, mx = '', xp = 0] = h.split(':'); return { k, lv: +lv, mx, xp: +xp }; };
@@ -220,11 +224,10 @@ export const STATS = {
 export const ABIL = {
   dome:   { name: '기지 보호막', d: '기지 전체를 덮는 보호막 +45. 깨지면 12초 뒤에 다시 켜진다', v: 45, c: 80 },
   range:  { name: '사거리', d: '모든 무기 사거리 +4%', v: 0.04, c: 120, max: 10 },
-  ram:    { name: '돌진 피해', d: '들이받는 피해 +25%. 무게 80 이상일 때만 피해를 준다', v: 0.25, c: 60 },
+  ram:    { name: '돌진 피해', d: '들이받는 피해 +25%. 부품이 40칸 이상일 때만 피해를 준다', v: 0.25, c: 60 },
   kb:     { name: '넉백', d: '적을 밀어내는 힘 +15%', v: 0.15, c: 60, max: 10 },
   armor:  { name: '방어력', d: '받는 피해 -3%', v: 0.03, c: 100, max: 10 },
   fuel:   { name: '돌진 시간', d: '돌진 게이지를 10% 덜 쓰고 빨리 채운다', v: 0.1, c: 60, max: 10 },
-  load:   { name: '적재량', d: '버티는 무게 +8', v: 8, c: 50 },
   magnet: { name: '줍는 거리', d: '줍는 거리 +1.2', v: 1.2, c: 40, max: 10 },
 };
 export const abilCost = (k, n) => Math.round(ABIL[k].c * 1.35 ** n);
@@ -263,24 +266,35 @@ export const ITEMS = {
 export const ITEM_KEYS = Object.keys(ITEMS);
 // 랜덤상자는 두 종류: 기지 강화(부품)와 1회용(아이템). 고급은 3개가 나온다
 export const BOXES = {
-  box: { name: '기지 강화 상자', cost: 130, d: '벽·바퀴, 무기, 유틸 중 하나' }, ibox: { name: '1회용 상자', cost: 90, d: '1회용 아이템 하나' },
-  hbox: { name: '고급 기지 강화 상자', cost: 380, hi: 1, d: '벽·바퀴, 무기, 유틸을 하나씩, 더 높은 레벨로' }, hibox: { name: '고급 1회용 상자', cost: 230, hi: 1, d: '서로 다른 1회용 아이템 3개' },
+  box: { name: '기지 강화 상자', d: '벽, 무기, 유틸 중 하나' }, ibox: { name: '1회용 상자', d: '1회용 아이템 하나' },
+  hbox: { name: '고급 기지 강화 상자', hi: 1, d: '벽, 무기, 유틸을 하나씩, 더 높은 레벨로' }, hibox: { name: '고급 1회용 상자', hi: 1, d: '서로 다른 1회용 아이템 3개' },
 };
-export const partCost = (k, lv = 1, xp = 0) => PARTS[k].cost || Math.round((isGun(k) ? 110 : 85) + sumXp(k, lv, xp) * 1.6);
+// 상점: 정비 화면에서만 연다. 등급별 부품 뽑기와 아이템 뽑기만 판다
+// 부품: lv = 무기와 벽의 레벨 범위, u = 유틸 레벨, walls = 나올 수 있는 벽. 아이템: n = 서로 다른 개수, from = 나올 수 있는 아이템
+export const DRAWS = {
+  p1: { t: 'part', name: '초급 부품 뽑기', cost: 120, lv: [1, 3], u: 1, walls: ['frame', 'stone', 'iron', 'spike'], d: '무기와 벽 Lv.1~3, 유틸 Lv.1' },
+  p2: { t: 'part', name: '중급 부품 뽑기', cost: 360, lv: [4, 7], u: 2, walls: ['iron', 'spike', 'boom', 'alloy'], d: '무기와 벽 Lv.4~7, 유틸 Lv.2' },
+  p3: { t: 'part', name: '고급 부품 뽑기', cost: 950, lv: [8, 12], u: 3, hi: 1, walls: ['steel', 'alloy', 'regrow', 'obsid'], d: '무기와 벽 Lv.8~12, 유틸 Lv.3' },
+  i1: { t: 'item', name: '초급 아이템 뽑기', cost: 60, n: 1, from: ['mine', 'lava', 'repair'], d: '지뢰 묶음, 용암병, 수리 키트 중 하나' },
+  i2: { t: 'item', name: '중급 아이템 뽑기', cost: 130, n: 1, from: ['safe', 'turret', 'bundle'], d: '간이 안전구역, 임시 포탑, 보스 호출장 중 하나' },
+  i3: { t: 'item', name: '고급 아이템 뽑기', cost: 260, n: 3, hi: 1, from: ['safe', 'mine', 'lava', 'turret', 'repair', 'bundle'], d: '서로 다른 아이템 3개' },
+};
+export const DRAW_P = { weapon: 0.5, util: 0.3, block: 0.2 };              // 부품 뽑기에서 종류별 확률. 벽은 2개씩 나온다
 export const OBJS = ['mid', 'boss', 'mine', 'lava', 'tower', 'safe', 'turret'];
 // 꾸러미 단계: min = 몬스터 세기(생존 분 기준), rec = 권장 전투력, w = 나오는 비율. 다음 단계 권장의 1.5배를 넘는 유저는 풀 수 없다. 마지막 단계는 제한이 없다
 export const TIERS = [{ min: 0, rec: 50, w: 0.3 }, { min: 2.5, rec: 200, w: 0.25 }, { min: 5, rec: 600, w: 0.2 }, { min: 8, rec: 1800, w: 0.15 }, { min: 12, rec: 5000, w: 0.1 }];
 export const BUNDLE = { mid: { name: '중간몹 꾸러미', mul: 1 }, boss: { name: '보스 꾸러미', mul: 2.4 } };
 export const bundleRec = (t, g) => Math.round((TIERS[g].rec * BUNDLE[t].mul) / 10) * 10;
 export const bundleCap = (t, g) => (g < TIERS.length - 1 ? Math.round((TIERS[g + 1].rec * BUNDLE[t].mul * 1.5) / 10) * 10 : Infinity);
-export const SAFE = -1;                                                       // 안전구역 공간 번호
-export const LOUNGE = { cx: 5000, hx: 40, hz: 23, shop: [0, 10], pads: Array.from({ length: 20 }, (_, i) => [[-21, 21, -33, 33][i % 4], 18 - (i >> 2) * 9]) };   // 정비대는 유저마다 하나
+// 안전구역은 v12.0.0 에서 없앴다. 아래 두 값은 이전 버전으로 둔 2D 화면(sea/view2d.js)이 읽으므로 남긴다
+export const SAFE = -1;
+export const LOUNGE = { cx: 5000, hx: 40, hz: 23, shop: [0, 10], pads: Array.from({ length: 20 }, (_, i) => [[-21, 21, -33, 33][i % 4], 18 - (i >> 2) * 9]) };
 export const PLAYER_COLORS = ['#e8483c', '#3a86e8', '#f0a828', '#a058d8', '#3ec46a', '#ff7ac0', '#30c8d0', '#f0ead8', '#a87048', '#c8e040', '#7a7fe8', '#8a2f4a', '#2f7a5a', '#ffb8a0', '#7fd8b0', '#b0b8c8', '#d8a0ff', '#8a8a30', '#ff6a20', '#406080'];
 export const BOT_NAMES = ['칼리온', '세이라', '드레이크', '루시안', '브리엔', '카이론', '미라벨', '오르단', '페넬라', '타르곤', '아르벤', '실비아', '고르단', '에이라', '발더', '이졸데', '라그나', '셀렌', '토르빈', '노아'];
 // 이어진 맵에서 두 좌표의 차이를 가까운 쪽으로 잰다. 안전구역(멀리 떨어진 별도 공간)과의 차이는 그대로 둔다
 const H = RULES.half, H2 = H * 2; export const wd = (v) => (v > H ? (v < H * 3 ? v - H2 : v) : v < -H ? (v > -H * 3 ? v + H2 : v) : v);
 export const LV_COLORS = ['#d8cbb0', '#7fd070', '#5fb0ff', '#c980ff', '#ffb830', '#ff7a3c', '#ff4a6a', '#ff5ad0', '#6ff0ff', '#fff4a0'];
-export const lvColor = (k, lv = 1) => LV_COLORS[Math.min(9, isGun(k) ? (lv - 1) >> 1 : lv - 1)];   // 무기는 두 레벨마다 다음 색
+export const lvColor = (k, lv = 1) => LV_COLORS[Math.min(9, isGun(k) || isWall(k) ? (lv - 1) >> 1 : lv - 1)];   // 무기와 벽은 두 레벨마다 다음 색
 
 export const fmtTime = (t) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`;
 export const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };

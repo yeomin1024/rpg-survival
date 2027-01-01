@@ -1,11 +1,12 @@
-// VERSION: v9.1.0 — 2026-12-31 — 사거리 원 테두리 삭제
+// VERSION: v12.0.0 — 2027-01-01 — 방향별 사거리 칠하기(setReach), 불붙은 부품(flame)
 // 화면 전용이며 규칙에는 영향이 없다. 입자는 모두 한 번에 그린다(그리기 1회). 무늬는 코드로 만들어 그림 파일이 없다.
 import * as THREE from '../vendor/three.module.min.js';
+import { NA } from './reach.js';
 
 const TAU = Math.PI * 2, R = Math.random, V3 = THREE.Vector3, tmp = new THREE.Color(), cc = new Map();
 const rgb = (h) => { let c = cc.get(h); if (!c) { tmp.set(h); cc.set(h, (c = [tmp.r, tmp.g, tmp.b])); } return c; };
 export const F = { glow: 0, puff: 1, star: 2, streak: 3, ring: 4, pillar: 5, beam: 6, swirl: 7 };
-const CAP = 2600;
+const CAP = 2600, RN = 8;                                               // RN: 한 번에 그리는 사거리 수
 
 // 무늬 8칸(4×2): 밝기만 쓴다
 function atlas() {
@@ -118,16 +119,25 @@ export class Fx {
     else if (q.tr === 'gull' && n && R() < 0.3) this.add({ x: q.x, y: q.y, z: q.z, vy: -0.4, s: [0.16, 0.12], c: ['#ffffff'], life: 0.5, a: 0.7, er: 0.2 });
   }
 
-  // ── 사거리: 배마다 안쪽만 옅게 칠한다(테두리 없음). 물결을 따라 눕도록 원판을 고리로 나눈다
+  // ── 사거리: 방향마다 거리가 다른 모양(reach.js)의 안쪽만 옅게 칠한다(테두리 없음). 물결을 따라 눕도록 고리로 나눈다
   reach() {
-    const N = 96, M = 7, P = [], I = []; for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) P.push((i / N) * TAU, j / M, 0);
-    const row = (a, b) => { for (let i = 0; i < N; i++) I.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); }; for (let j = 0; j < M; j++) row(j * (N + 1), (j + 1) * (N + 1));
-    const g = (this.rg = new THREE.InstancedBufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); this.rA = [4, 4].map((k, i) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(8 * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(i ? 'iC' : 'iP', a); return a; });
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { w: { value: 0 } }, vertexShader: `uniform float w; attribute vec4 iP, iC; varying vec4 c; void main(){ float a = position.x, r = iP.w * position.y; c = iC; vec2 p = iP.xz + vec2(sin(a), cos(a)) * r; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, iP.y + (${this.v.waveGLSL()}), p.y, 1.0); }`, fragmentShader: 'varying vec4 c; void main(){ gl_FragColor = c;\n#include <colorspace_fragment>\n}' }));
+    const M = 7, P = [], I = []; for (let j = 0; j <= M; j++) for (let i = 0; i <= NA; i++) P.push(i, j / M, 0);
+    for (let j = 0; j < M; j++) { const a = j * (NA + 1), b = a + NA + 1; for (let i = 0; i < NA; i++) I.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); }
+    const g = (this.rg = new THREE.InstancedBufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); this.rA = [4, 4].map((k, i) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(RN * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(i ? 'iC' : 'iP', a); return a; });
+    const t = (this.rT = new THREE.DataTexture(new Float32Array((NA + 1) * RN), NA + 1, RN, THREE.RedFormat, THREE.FloatType)); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; this.rS = [];
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { w: { value: 0 }, q: { value: t } }, vertexShader: `uniform float w; uniform sampler2D q; attribute vec4 iP, iC; varying vec4 c; void main(){ int i = int(position.x + 0.5); float a = position.x * ${(TAU / NA).toFixed(8)} + iP.w, r = mix(texelFetch(q, ivec2(${NA}, gl_InstanceID), 0).r, texelFetch(q, ivec2(i == ${NA} ? 0 : i, gl_InstanceID), 0).r, position.y); c = iC; vec2 p = iP.xz + vec2(sin(a), cos(a)) * r; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, iP.y + (${this.v.waveGLSL()}), p.y, 1.0); }`, fragmentShader: 'varying vec4 c; void main(){ gl_FragColor = c;\n#include <colorspace_fragment>\n}' }));
     m.frustumCulled = false; m.renderOrder = 3; g.instanceCount = 0; this.rm = m; this.v.s.add(m);
   }
-  // L: [[x, z, 반지름, 색, 진하기]]
-  setReach(L) { const [P, C] = this.rA, n = Math.min(8, L.length); for (let i = 0; i < n; i++) { const [x, z, r, c, a] = L[i], q = rgb(c); P.setXYZW(i, x, this.v.gy + 0.2, z, r); C.setXYZW(i, q[0], q[1], q[2], a); } P.needsUpdate = C.needsUpdate = true; this.rg.instanceCount = n; this.rm.visible = n > 0; this.rm.material.uniforms.w.value = this.v.wt || 0; }
+  // L: [[x, z, 배가 향한 각도, 모양, 색, 진하기]]
+  setReach(L) {
+    const [P, C] = this.rA, n = Math.min(RN, L.length); for (let i = 0; i < n; i++) { const [x, z, yaw, sh, c, a] = L[i], q = rgb(c); P.setXYZW(i, x, this.v.gy + 0.2, z, yaw); C.setXYZW(i, q[0], q[1], q[2], a); if (this.rS[i] !== sh) { this.rS[i] = sh; this.rT.image.data.set(sh, i * (NA + 1)); this.rT.needsUpdate = true; } }
+    P.needsUpdate = C.needsUpdate = true; this.rg.instanceCount = n; this.rm.visible = n > 0; this.rm.material.uniforms.w.value = this.v.wt || 0;
+  }
+  // 불붙은 부품: 불꽃과 연기. hot 0~1 이 클수록 크게 탄다
+  flame(x, y, z, s, hot) {
+    this.add({ x: x + (R() - 0.5) * 0.5 * s, y, z: z + (R() - 0.5) * 0.5 * s, vx: (R() - 0.5) * 0.5, vy: (1.3 + R() * 1.3) * s, vz: (R() - 0.5) * 0.5, drag: 0.6, s: [(0.8 + hot * 0.5) * s, 0.2 * s], c: ['#ffc848', '#ff8a1c', '#ea4412', '#5a2016'], life: 0.5 + R() * 0.35, a: 1, add: 0.45, er: 0.6, vr: 3 });
+    if (R() < 0.3) this.add({ x, y: y + 0.6 * s, z, vx: (R() - 0.5) * 0.4, vy: 1.7 * s, vz: (R() - 0.5) * 0.4, drag: 0.5, s: [0.5 * s, 1.3 * s], c: ['#6a5a54', '#3a3638', '#2a282c'], life: 1, a: 0.45, er: 0.85, vr: 1 });
+  }
 
   // 이번 프레임에만 보이는 무늬를 바로 적는다
   put(x, y, z, s, f, rot, c, a, add, dx = 0, dy = 0, dz = 0, len = 0, er = 0) { const i = this.n; if (i >= CAP) return; this.n++; const [P, D, Q, C] = this.A.map((q) => q.array), o = i * 4, k = typeof c === 'string' ? rgb(c) : c; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = s; D[o] = dx; D[o + 1] = dy; D[o + 2] = dz; D[o + 3] = len; Q[o] = rot; Q[o + 1] = f; Q[o + 2] = er; Q[o + 3] = a; C[o] = k[0]; C[o + 1] = k[1]; C[o + 2] = k[2]; C[o + 3] = add; }
