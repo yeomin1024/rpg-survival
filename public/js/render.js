@@ -1,4 +1,4 @@
-// VERSION: v15.0.0 — 2027-01-01 — 탄이 날아가는 시간을 엔진의 탄 빠르기에 맞춤, 광선이 이어져 보이게
+// VERSION: v16.0.0 — 2027-01-01 — 삭제한 특성(둔화·지속·무력화)의 효과 그리기 삭제
 import * as THREE from '../vendor/three.module.min.js';
 import { hasSlot, topMat, mesh, merge, bake, simple, geo, partMat, hotMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, bodyGeo, coreTall } from './models.js';
 import { Fx, F } from './fx.js';
@@ -225,7 +225,6 @@ case 'dock': case 'undock': { const n = this.ql ? 22 : 12; for (let i = 0; i < n
         case 'shield': { const c = this.cars.get(e.who), r = c?.g.visible ? Math.max(4, (c.hl || 2) * c.sz * 1.5) : 4; f.flat(e.x, e.z, [r * 1.7, r * 2.2], '#6fc0ff', 0.25, F.ring, 0.6); f.glow(e.x, W(e.x, e.z) + 1.5, e.z, r * 1.6, '#6fc0ff', 0.14, 0.22); } break;
         // 부품 보호막: 막는 동안 둥근 막이 비치고, 깨지면 조각이 튄다
         case 'bub': { const y = W(e.x, e.z) + 1.4; f.glow(e.x, y, e.z, e.r * 2, e.off ? '#ffffff' : '#5ae0ff', 0.2, 0.32); f.add({ x: e.x, y, z: e.z, s: [e.r * 1.9, e.r * 2.1], c: ['#dffaff', '#5ac8ff'], life: 0.22, a: 0.55, add: 1, f: F.ring }); if (e.off) f.sparks(e.x, y, e.z, 14, 9, '#aef0ff', { life: 0.5, len: 0.6 }); } break;
-        case 'zap': { const y = W(e.x, e.z) + 1.3; f.glow(e.x, y, e.z, e.r * 2.6, EL.d.c, 0.25, 0.8); for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, r = e.r * 1.1; f.bolt([e.x + Math.sin(a) * r, y + 0.7, e.z + Math.cos(a) * r], [e.x - Math.sin(a) * r, y - 0.5, e.z - Math.cos(a) * r], EL.d.c2); } if (e.who === me) sfx('frost'); } break;
         case 'pierce': f.beam([e.x, W(e.x, e.z) + 0.9, e.z], [e.tx, W(e.tx, e.tz) + 0.9, e.tz], 0.1, EL.r.c, 0.14); break;
       }
     }
@@ -255,7 +254,6 @@ case 'dock': case 'undock': { const n = this.ql ? 22 : 12; for (let i = 0; i < n
       for (const T of c.tops.values()) { const to = b[17] || T.to === undefined ? T.home : T.to - an; T.a += wrap(to - T.a) * Math.min(1, dt * 16); T.m.rotation.y = T.a; T.kick = Math.max(0, (T.kick || 0) - dt * 6); T.m.scale.z = T.m.scale.x * (1 - T.kick * 0.06); const r = -T.kick * T.kick * (T.k === 'mg' ? 0.03 : 0.1), [q, v, u] = T.m.at0; T.m.position.set(q + Math.sin(T.a) * r, v, u + Math.cos(T.a) * r); }   // 반동: 포신이 뒤로 밀렸다 돌아온다
       if (!lod && c.aura?.length) for (const [ax, ay, az, col, n] of c.aura) if (Math.random() < dt * n) { const s = Math.sin(an) * c.sz, k = Math.cos(an) * c.sz, w = Math.random() * 6.28, r = 0.9 * c.sz; this.fx.add({ x: x + k * ax + s * az + Math.cos(w) * r, y: this.floatAt(x, z) + ay * c.sz, z: z - s * ax + k * az + Math.sin(w) * r, vx: 0, vy: 1.3 + Math.random(), vz: 0, s: [0.32, 0.06], c: ['#ffffff', col], life: 0.8, add: 1, f: F.glow }); }   // 7등급부터 빛 알갱이가 피어오른다
       if (!lod) this.wake(c, x, z, vx, vz, f, dt);
-      if (!lod && b[8] & 768 && Math.random() < dt * 14) { const f = b[8] & 512 && (!(b[8] & 256) || Math.random() < 0.5), w = Math.random() * 6.28, r = (c.hl || 2) * c.sz * Math.random(); this.fx.add({ x: x + Math.cos(w) * r, y: this.floatAt(x, z) + 1.5, z: z + Math.sin(w) * r, vx: 0, vy: 1.2, vz: 0, s: [0.5, 0.2], c: f ? [EL.f.c2, EL.f.c] : ['#ffffff', EL.c.c], life: 0.8, a: 0.8, add: 0.6, er: 0.5 }); }
       if (b[8] & 2) this.p(x + (Math.random() - 0.5) * 5, 0.3, z + (Math.random() - 0.5) * 5, 0, 7, 0, 0.6, 0.3, '#ffe070', { g: 0 });
       if (b[5] < 0.5 && Math.random() < dt * 14) this.fx.smoke(x, (1.2 + c.top) * c.sz, z, 1, 1.5 * c.sz, b[5] < 0.25 ? ['#ff9a40', '#5a4a48', '#38343a'] : ['#8a8488', '#5a5458'], { up: 2.6, life: 1.6, at: 1 });
       if (b[0] === S.cam) { cx = x; cz = z; cy = c.top * c.sz; }
@@ -284,7 +282,7 @@ case 'dock': case 'undock': { const n = this.ql ? 22 : 12; for (let i = 0; i < n
       if (Math.hypot(b[2] - this.cam.position.x, b[3] - this.cam.position.z) < 3 + MOBS[MOB_KEYS[b[1]]].r && this.cam.position.y < 6) continue;   // 카메라 바로 앞을 가리는 몬스터는 숨긴다
       const a = A.m.get(b[0]) || b, q = this.mobs[b[1]], i = n[b[1]]; if (i >= q.instanceMatrix.count) continue; n[b[1]]++;
       const d = MOBS[MOB_KEYS[b[1]]], x = lerp(a[2], b[2], k), z = lerp(a[3], b[3], k), el = b[5] & 1, t = now / 1000 + b[0], up = b[6] > 0 ? Math.sin(Math.PI * (1 - b[6] / 0.6)) * 2.6 : 0, bite = this.bites?.get(b[0]) || 0, hop = b[5] & 4 ? 0 : Math.abs(Math.sin(t * (d.spd * 1.7))) * (d.boss ? 0.2 : 0.28);
-      O.position.set(x, (d.fly || 0) + (d.fly ? Math.sin(t * 5) * 0.25 : hop) + up + this.floatAt(x, z), z); O.rotation.set(b[6] > 0 ? b[6] * 9 : bite * 1.6, Math.atan2(px - x, pz - z), d.fly ? 0 : Math.sin(t * d.spd * 1.7) * 0.09); const s = el ? 1.65 : 1; O.scale.set(s, MOB_KEYS[b[1]] === 'slime' ? s * (0.85 + hop) : s, s); O.updateMatrix(); q.setMatrixAt(i, O.matrix); q.setColorAt(i, C.set(b[5] & 16 ? '#b8e870' : b[5] & 10 ? '#8ac8ff' : el ? '#ffb0a0' : '#ffffff'));
+      O.position.set(x, (d.fly || 0) + (d.fly ? Math.sin(t * 5) * 0.25 : hop) + up + this.floatAt(x, z), z); O.rotation.set(b[6] > 0 ? b[6] * 9 : bite * 1.6, Math.atan2(px - x, pz - z), d.fly ? 0 : Math.sin(t * d.spd * 1.7) * 0.09); const s = el ? 1.65 : 1; O.scale.set(s, MOB_KEYS[b[1]] === 'slime' ? s * (0.85 + hop) : s, s); O.updateMatrix(); q.setMatrixAt(i, O.matrix); q.setColorAt(i, C.set(b[5] & 2 ? '#8ac8ff' : el ? '#ffb0a0' : '#ffffff'));
       this.pickL.push(['mob', b[0], x, d.r + (d.fly || 0), z, d.r * (el ? 1.6 : 1) + 0.3, d.r * (el ? 3.4 : 2.4) + (d.fly || 0)]);
       { const u = Math.hypot(x - cx, z - cz); if (u < (el || d.boss ? 45 : NEAR_TXT.hp)) this.bars.push([x, d.boss ? (d.r > 2.5 ? 8 : 5.4) : el ? 3 : d.r * 2 + 0.7 + (d.fly || 0), z, b[4], d.name, el ? 50 : d.boss ? 90 : 26]); }   // 가까운 몬스터는 모두 체력바
     }

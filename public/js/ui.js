@@ -1,4 +1,4 @@
-// VERSION: v15.0.0 — 2027-01-01 — 특성을 고를 무기 수(mustPick)
+// VERSION: v16.0.0 — 2027-01-01 — 특성 그림 6가지
 import { ITEMS, BOXES, DRAWS, PARTS, PART_KEYS, RULES, SHIP_AT, shipStage, ultOpen, needXp, maxLvOf, isWall, wallTier, lvColor, PLAYER_COLORS, isGun, partName, trN, trKeys, mustPick, EL, formOf, ultOf, parseKey, mixOf } from '../shared/data.js';
 import { gunDps } from './reach.js';
 import { sfx } from './audio.js';
@@ -9,10 +9,10 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 // 상태줄 아이콘: 전투력, 돈, 배 레벨, 칸 수, 남은 시간
 const SI = { pow: 'M43 3 45 5 43 16 25 33l5 5-4 4-6-5-9 9-7-7 9-9-5-6 4-4 5 5L32 7z', gold: 'M24 5a19 19 0 1 0 .1 0zM24 12a12 12 0 1 1-.1 0zM21 17h6v14h-6z', lv: 'M24 3l6 14 15 1-11 10 3 15-13-8-13 8 3-15L3 18l15-1z', cell: 'M5 5h17v17H5zM26 5h17v17H26zM5 26h17v17H5zM26 26h17v17H26z', time: 'M24 4a20 20 0 1 0 .1 0zM24 10a14 14 0 1 1-.1 0zM22 14h4v9l7 5-3 3-8-6z' };
 export const si = (k, v, t, c = '') => `<span class="${k}${c}" title="${t}"><svg viewBox="0 0 48 48" aria-label="${t}"><path d="${SI[k]}" fill="currentColor" fill-rule="evenodd"/></svg>${v}</span>`;
-// 특성 그림(48×48): 공격력 칼, 내구도 방패, 둔화 모래시계, 지속 불꽃, 범위 과녁, 탄 개수 탄환 셋, 공격속도 겹화살표, 관통 화살, 무력화 금지
+// 특성 그림(48×48): 공격력 칼, 내구도 방패, 범위 과녁, 탄 빠르기 화살, 공격속도 겹화살표, 피격 개수 탄환 셋
 export const TRAIT = {
-  p: 'M40 3 45 8 25 28l5 5-4 4-6-5-10 12-6-6 12-10-5-6 4-4 5 5z', h: 'M24 3 42 9v13c0 12-8 19-18 23C14 41 6 34 6 22V9z', c: 'M9 3h30v8L28 24l11 13v8H9v-8l11-13L9 11z', f: 'M24 2c3 11 15 16 15 28a15 15 0 0 1-30 0c0-7 4-10 6-15 2 3 3 5 4 8 3-6 5-12 5-21z',
-  a: 'M24 3a21 21 0 1 0 .1 0zM24 9a15 15 0 1 1-.1 0zM24 16a8 8 0 1 0 .1 0z', b: 'M4 20a6 6 0 0 1 12 0v22H4zM18 11a6 6 0 0 1 12 0v31H18zM32 20a6 6 0 0 1 12 0v22H32z', s: 'M5 6h11l17 18-17 18H5l16-18zM24 6h6l17 18-17 18h-6l16-18z', r: 'M2 19h24V7l20 17-20 17V29H2z', d: 'M24 2a22 22 0 1 0 .1 0zM24 10a14 14 0 0 1 11 22L16 13a14 14 0 0 1 8-3zM13 16l19 19a14 14 0 0 1-19-19z',
+  p: 'M40 3 45 8 25 28l5 5-4 4-6-5-10 12-6-6 12-10-5-6 4-4 5 5z', h: 'M24 3 42 9v13c0 12-8 19-18 23C14 41 6 34 6 22V9z',
+  a: 'M24 3a21 21 0 1 0 .1 0zM24 9a15 15 0 1 1-.1 0zM24 16a8 8 0 1 0 .1 0z', b: 'M4 20a6 6 0 0 1 12 0v22H4zM18 11a6 6 0 0 1 12 0v31H18zM32 20a6 6 0 0 1 12 0v22H32z', s: 'M5 6h11l17 18-17 18H5l16-18zM24 6h6l17 18-17 18h-6l16-18z', r: 'M2 19h24V7l20 17-20 17V29H2z',
 };
 // 특성 줄: 작은 그림마다 단계 수. one 이면 단계가 1 이어도 쓴다
 export const traits = (mx, num = true) => `<span class="tis">${trKeys(mx).map((e) => { const n = trN(mx, e); return `<i class="ti" style="--c:${EL[e].c}" title="${EL[e].name} ${n}단계"><svg viewBox="0 0 48 48" aria-label="${EL[e].name} ${n}단계"><path d="${TRAIT[e]}" fill="currentColor" fill-rule="evenodd"/></svg>${num && n > 1 ? `<b>${n}</b>` : ''}</i>`; }).join('')}</span>`;

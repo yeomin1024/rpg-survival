@@ -1,6 +1,6 @@
-// VERSION: v15.0.0 — 2027-01-01 — 무기 스탯 6가지를 1~5단계 표(STAT)로 다시 짬(합 18), 특성은 스탯 칸을 올림, 특성 선택 레벨(pickEvery), 조합(mixWhy·mixCost)
+// VERSION: v16.0.0 — 2027-01-01 — 특성은 스탯과 똑같은 6가지만(둔화·지속·무력화·관통 삭제), 변형 21가지, 강화 효과를 크게 올림(gunUp·gunHpUp·wideMul·traitDmg·CELL_UP)
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 부품 1칸, 시간 단위는 초.
-export const VERSION = 'v15.0.0';
+export const VERSION = 'v16.0.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -9,12 +9,12 @@ export const RULES = {
   botBack: 10,                          // 파괴된 AI가 처음부터 다시 시작하기까지의 시간(초)
   lowHp: 0.35,                          // 체력이 이 비율 아래인 부품은 빨갛게 깜박인다
   maxLv: 5, lvDmg: 1.9, lvHp: 1.5,      // 유틸 최고 레벨과 레벨마다의 전투력·체력 배율
-  wallHp: 1.18, wallXp: 0.5, wallMat: 0.3,   // 벽: 레벨마다 체력 ×1.18, 필요한 경험치(무기의 절반), 재료로 넣을 때 돌려받는 경험치 비율
+  wallHp: 1.2, wallXp: 0.5, wallMat: 0.3,   // 벽: 레벨마다 체력 ×1.2, 필요한 경험치(무기의 절반), 재료로 넣을 때 돌려받는 경험치 비율
   wallHeal: 0.03,                       // 재생하는 벽(13레벨부터)이 맞는 중에도 초당 낫는 비율
-  gunLv: 20, gunUp: 0.12, gunHpUp: 0.1, // 무기와 벽의 최고 레벨, 레벨마다 기본으로 오르는 피해·체력(처음 값의 비율)
+  gunLv: 20, gunUp: 0.35, gunHpUp: 0.2, // 무기와 벽의 최고 레벨, 레벨마다 기본으로 오르는 피해·체력(처음 값의 비율)
+  wideMul: 1.4, wideHp: 2,              // 2×2 칸이 되는 레벨부터 피해와 체력에 곱한다(네 칸을 쓰는 값)
   traitMax: 5, traitKinds: 4, pickEvery: 2, wideLv: 10,              // 특성 하나의 최고 단계, 한 무기의 특성 수, 무기 레벨이 이만큼 오를 때마다 특성 하나를 고른다, 무기가 2×2 칸이 되는 레벨
   domeCd: 12, bubR: 2,                  // 보호막이 깨진 뒤 다시 켜지기까지(초), 보호막 부품이 덮는 거리(칸)
-  offT: 3, offWait: 3,                  // 무력화된 무기가 멈추는 시간, 풀린 뒤 다시 걸리지 않는 시간
   goldXp: 0.4, matXp: 0.5, gearXp: 0.8, // 무기 경험치 효율: 돈 1당, 벽·아이템 값 1당, 재료 부품에 쌓인 경험치 1당
   baseBody: 21, maxBody: 121,        // 본체 시작 칸 수(5×5 에서 귀퉁이를 뺀 모양)와 최대 칸 수(11×11)
   maxParts: 150, startGuns: 3,          // 처음에 받는 서로 다른 무작위 무기 수
@@ -34,12 +34,13 @@ export const RULES = {
   farm: 1.8,                              // 몬스터가 쫓아오지 않아 줄어든 사냥량을 채우는 일반몹 보상 배율(돈·전리품 확률)
   hitMore: 0.5,                         // 한 번에 여럿을 맞히면 첫 대상은 100%, 나머지는 이 비율의 피해를 받는다
   coverMul: 0.4,                        // 앞의 벽이 먼저 맞으면, 함께 맞는 벽 아닌 부품은 이 비율만 받는다
-  cellStep: 1 / 3, overDmg: 0.12,       // 스탯을 올리는 특성 한 단계 = 1/3칸. 5칸이 다 찬 뒤에는 한 단계마다 피해 +12%
+  traitDmg: 0.3, traitHp: 0.35,         // 공격력·내구도 특성 한 단계: 처음 값의 +30%, +35%. 5칸이 다 찬 스탯을 더 올리면 그 단계도 공격력 +30% 로 친다
+  sideDmg: 0.1,                         // 범위와 탄 빠르기는 칸과 함께 공격력도 한 단계에 +10%
   koStep: 100, koWait: 5, hitWait: 2.5,
   // 연사를 올린 만큼 '맞을 때마다' 생기는 효과를 줄인다: 필살기 충전(1타당), 무기의 밀치기·띄우기 기절 배율
   ultHit: 0.105, ultPvpHit: 0.29, ccMul: 0.6,
   coinMul: 1.5,                         // 주운 금화 한 개의 값 배율
-  lvlDmg: 0.05, lvlHull: 0.06, lvlDome: 45,   // 기지 레벨마다 무기 피해 +5%, 부품 체력 +6%. 모습이 커지는 레벨마다 기지 전체 보호막 +45
+  lvlDmg: 0.05, lvlHull: 0.08, lvlDome: 45,   // 기지 레벨마다 무기 피해 +5%, 부품 체력 +8%. 모습이 커지는 레벨마다 기지 전체 보호막 +45
   shipMat: 0.3,                           // 부품과 아이템을 기지 경험치로 넣을 때의 효율(무기에 넣을 때의 경험치에 곱한다)
   shipXp: 0.5, carXp: 0.6,                // 기지 경험치: 몬스터가 주는 양의 배율, 상대를 격파했을 때(그 상대가 다음 레벨에 필요한 양의 비율)
 };
@@ -132,13 +133,14 @@ export const wallTier = (lv) => { let i = 0; while (i < WALLS.length - 1 && lv >
 // 정비에서 부품 하나를 끝까지 고치는 값 [기본, 레벨마다]. 잃은 체력의 비율만큼만 낸다. 선원실은 기지 레벨로 센다
 export const FIX = { core: [20, 8], weapon: [8, 4], util: [8, 8], block: [2, 1] };
 export const fixCost = (k, lv, n, hp) => { const [a, b] = FIX[PARTS[k].type] || [0, 0]; return (a + b * ((k === 'core' ? n + 1 : lv) - 1)) * Math.max(0, 1 - hp); };
-// 무기 능력치: 레벨마다 처음 값의 12%씩, 공격력 특화는 단계 × 무기 레벨 × 2.5% 를 더 곱한다. 체력은 10%씩, 내구도 특화는 단계 × 레벨 × 3%
+// 무기 능력치: 레벨마다 피해는 처음 값의 35%, 체력은 20%씩. 2×2 칸이 되면 한 번 더 크게 오른다. 특성이 더하는 피해는 gunStat 의 over 에 있다
+// 기준: 어느 레벨이든 그만큼 키우는 데 드는 경험치로 살 수 있는 1레벨 무기를 모두 합친 것보다 하나가 세다(test/rules160)
 const own1 = (mx, e) => trN(mx, e) - (mx && mx[0] === e ? 1 : 0);        // 타고난 1단계는 기본 스탯에 들어 있으므로 빼고 센다
-export const gunMul = (lv, mx = '') => (1 + RULES.gunUp * (lv - 1)) * (1 + 0.025 * lv * own1(mx, 'p'));
-export const partHp = (k, lv, mx = '') => PARTS[k].hp * (isGun(k) ? (1 + RULES.gunHpUp * (lv - 1)) * (1 + 0.03 * lv * trN(mx, 'h')) : isWall(k) ? RULES.wallHp ** (lv - 1) : RULES.lvHp ** (lv - 1));
+export const gunMul = (lv) => (1 + RULES.gunUp * (lv - 1)) * (lv >= RULES.wideLv ? RULES.wideMul : 1);
+export const partHp = (k, lv, mx = '') => PARTS[k].hp * (isGun(k) ? (1 + RULES.gunHpUp * (lv - 1)) * (lv >= RULES.wideLv ? RULES.wideHp : 1) * (1 + RULES.traitHp * own1(mx, 'h')) : isWall(k) ? RULES.wallHp ** (lv - 1) : RULES.lvHp ** (lv - 1));
 
 // ── 강화: 무기와 벽, 유틸은 저마다 레벨과 경험치가 있다. 돈, 재료, 다른 장비를 넣어 경험치를 채운다. 실패는 없다
-export const needXp = (k, lv) => (PARTS[k].type !== 'util' ? Math.round(40 * 1.22 ** (lv - 1) * (isGun(k) ? 1 : RULES.wallXp)) : Math.round(90 * 1.9 ** (lv - 1)));       // lv 에서 다음 레벨까지
+export const needXp = (k, lv) => (PARTS[k].type !== 'util' ? Math.round(40 * 1.2 ** (lv - 1) * (isGun(k) ? 1 : RULES.wallXp)) : Math.round(90 * 1.9 ** (lv - 1)));       // lv 에서 다음 레벨까지
 export const sumXp = (k, lv, xp = 0) => { let n = xp; for (let i = 1; i < lv; i++) n += needXp(k, i); return n; };       // 지금까지 쌓인 경험치
 export const maxLvOf = (k) => (isGun(k) || isWall(k) ? RULES.gunLv : PARTS[k].type === 'util' ? RULES.maxLv : 1);
 export const canFeed = (k) => maxLvOf(k) > 1;
@@ -155,17 +157,17 @@ export const footOf = (q) => FOOT[footStep(q.k, q.lv || 1)];
 export const midOf = (q) => { const f = footStep(q.k, q.lv || 1); return [q.x + f * 0.5, q.z + f * 0.5]; };   // 차지한 칸의 가운데
 // 특성. mx = 특성을 순서대로 적은 글자열. 첫 글자는 타고난 특성(PARTS[k].el)이고, 무기 레벨이 pickEvery 오를 때마다 고른 특성 한 글자를 더한다. 글자 하나가 한 단계
 // 점(.) 뒤는 조합으로 얻은 단계다. 레벨로 고른 것과 따로 세어, 조합해도 앞으로 고를 기회가 줄지 않는다
+// 특성은 기본 스탯 6가지와 똑같다(차례도 STATS 와 같다). 다른 효과를 거는 특성은 없다
 export const EL = {
-  p: { name: '공격력 특화', s: '공격력', c: '#ff5a3c', c2: '#ffb0a0', d: '무기 레벨에 비례해 피해가 더 오른다' },
-  h: { name: '내구도 특화', s: '내구도', c: '#a8bccf', c2: '#eaf4ff', d: '무기 레벨에 비례해 체력이 더 오른다' },
-  c: { name: '공격 둔화', s: '둔화', c: '#5ac8ff', c2: '#d8f4ff', d: '맞은 적의 공격이 단계마다 6%씩 느려진다(2초)' },
-  f: { name: '지속 피해', s: '지속', c: '#9ad82e', c2: '#e2ffa8', d: '맞은 적이 3초 동안 계속 피해를 받는다' },
-  a: { name: '범위 증가', s: '범위', c: '#22c9a4', c2: '#b0ffe8', d: '범위가 세 단계에 한 칸씩 넓어진다' },
-  b: { name: '탄 개수', s: '탄 개수', c: '#b46bff', c2: '#e6ccff', d: '피격 개수가 세 단계에 한 칸씩 는다' },
-  s: { name: '공격 속도', s: '공격속도', c: '#ffc21a', c2: '#fff0a8', d: '공격속도가 세 단계에 한 칸씩 빨라진다' },
-  r: { name: '관통', s: '관통', c: '#ff4fa8', c2: '#ffc0e0', d: '탄 빠르기가 세 단계에 한 칸씩 오르고, 방어력과 보호막을 단계마다 8%씩 무시한다' },
-  d: { name: '무력화', s: '무력화', c: '#5a74ff', c2: '#ccd6ff', d: '맞은 적의 무기 하나를 확률로 3초간 멈춘다' },
+  p: { name: '공격력', s: '공격력', c: '#ff5a3c', c2: '#ffb0a0', d: '공격력이 처음 값의 30%씩 오른다' },
+  h: { name: '내구도', s: '내구도', c: '#a8bccf', c2: '#eaf4ff', d: '내구도가 처음 값의 35%씩 오른다' },
+  a: { name: '범위', s: '범위', c: '#22c9a4', c2: '#b0ffe8', d: '범위가 두 단계에 한 칸씩 오르고 공격력도 조금 오른다' },
+  r: { name: '탄 빠르기', s: '탄 빠르기', c: '#ff4fa8', c2: '#ffc0e0', d: '탄 빠르기가 두 단계에 한 칸씩 오르고 공격력도 조금 오른다' },
+  s: { name: '공격속도', s: '공격속도', c: '#ffc21a', c2: '#fff0a8', d: '공격속도가 세 단계에 한 칸씩 오른다' },
+  b: { name: '피격 개수', s: '피격 개수', c: '#b46bff', c2: '#e6ccff', d: '피격 개수가 두 단계에 한 칸씩 오른다' },
 };
+// 특성이 올리는 칸 [스탯, st 의 차례, 특성, 한 단계에 오르는 칸]
+const CELL_UP = [['area', 2, 'a', 1 / 2], ['vel', 3, 'r', 1 / 2], ['rate', 4, 's', 1 / 3], ['hits', 5, 'b', 1 / 2]];
 export const EL_KEYS = Object.keys(EL);
 export const SLOT_AT = [1, 2, 6, 12];                                       // 이 무기 레벨에서 특성 자리가 하나씩 열린다. 첫 자리는 타고난 특성
 export const slotsOf = (lv) => SLOT_AT.filter((v) => lv >= v).length;
@@ -178,18 +180,18 @@ export const ptsOf = (k, lv, mx) => (isGun(k) ? Math.max(0, Math.floor(lv / RULE
 export const canTrait = (k, lv, mx, e) => { if (!(ptsOf(k, lv, mx) > 0) || !Object.hasOwn(EL, e) || trN(mx, e) >= RULES.traitMax) return false; const o = ownOf(mx), A = trKeys(mx); return o.includes(e) || (trKeys(o).length < slotsOf(lv) && (A.includes(e) || A.length < RULES.traitKinds)); };
 // 특성을 골라야만 다음 레벨로 넘어간다
 export const mustPick = (k, lv, mx) => ptsOf(k, lv, mx) > 0 && EL_KEYS.some((e) => canTrait(k, lv, mx, e));
-// 특성까지 더한 스탯. c = 칸(1~5, 소수는 다음 칸이 차는 중), 나머지는 실제 값. 5칸을 넘은 단계는 피해(over)로 바뀐다
+// 특성까지 더한 스탯. c = 칸(1~5, 소수는 다음 칸이 차는 중), 나머지는 실제 값. over = 특성이 올린 피해 배율(공격력 특성, 범위·탄 빠르기에 딸린 것, 5칸을 넘은 단계)
 const at5 = (L, c) => { const i = Math.floor(c) - 1, f = c - 1 - i; return f < 1e-6 ? L[i] : L[i] * ((L[i + 1] === Infinity ? 400 : L[i + 1]) / L[i]) ** f; }, GS = new Map();
 export const gunStat = (k, mx = '') => {
-  const h = `${k}${mx}`; let o = GS.get(h); if (o) return o; if (GS.size > 2000) GS.clear(); const S = PARTS[k].st, c = {}; let over = 1;
-  for (const [n, i, e] of [['area', 2, 'a'], ['vel', 3, 'r'], ['rate', 4, 's'], ['hits', 5, 'b']]) { const v = S[i] + own1(mx, e) * RULES.cellStep; c[n] = Math.min(5, Math.round(v * 1e6) / 1e6); over += Math.max(0, v - 5) / RULES.cellStep * RULES.overDmg; }
+  const h = `${k}${mx}`; let o = GS.get(h); if (o) return o; if (GS.size > 2000) GS.clear(); const S = PARTS[k].st, c = {}; let over = 1 + own1(mx, 'p') * RULES.traitDmg + (own1(mx, 'a') + own1(mx, 'r')) * RULES.sideDmg;
+  for (const [n, i, e, up] of CELL_UP) { const v = S[i] + own1(mx, e) * up; c[n] = Math.min(5, Math.round(v * 1e6) / 1e6); over += (Math.max(0, v - 5) / up) * (RULES.traitDmg - (e === 'a' || e === 'r' ? RULES.sideDmg : 0)); }
   o = { c, over, r: at5(STAT.area, c.area), vel: at5(STAT.vel, c.vel), cd: at5(STAT.rate, c.rate), hits: at5(STAT.hits, c.hits) }; GS.set(h, o); return o;
 };
 // 한 발 공격력(기지의 배율 제외)과 초당 피해(맞힐 수 있는 수를 모두 맞혔을 때)
-export const gunDmg = (k, lv, mx = '') => PARTS[k].dmg * gunMul(lv, mx) * (formOf(mx) ? FORM_MUL : 1) * gunStat(k, mx).over;
+export const gunDmg = (k, lv, mx = '') => PARTS[k].dmg * gunMul(lv) * (formOf(mx) ? FORM_MUL : 1) * gunStat(k, mx).over;
 export const gunDps = (k, lv, mx = '') => { const g = gunStat(k, mx); return (gunDmg(k, lv, mx) * (1 + RULES.hitMore * (g.hits - 1))) / g.cd; };
 // ── 조합: 재료 무기의 특성 하나를 그 단계 그대로 옮겨 온다. 레벨은 오르지 않는다. 값은 좋은 특성일수록, 단계와 대상 레벨이 높을수록 비싸다
-export const MIX_COST = { p: 300, s: 300, b: 280, d: 260, r: 220, a: 200, f: 200, c: 160, h: 140 };
+export const MIX_COST = { p: 300, s: 300, b: 280, a: 200, r: 200, h: 140 };
 export const mixCost = (a, o, e) => Math.round((MIX_COST[e] * (trN(o.mx, e) - trN(a.mx, e)) * (1 + 0.1 * (a.lv - 1))) / 10) * 10;
 // 조합할 수 없는 까닭. 할 수 있으면 빈 글자. a 대상, o 재료 { k, lv, mx }
 export const mixWhy = (a, o, e) => (!isGun(a.k) || !isGun(o.k) ? '무기끼리만 조합할 수 있습니다' : o.lv < a.lv ? `재료는 Lv.${a.lv} 이상이어야 합니다` : !Object.hasOwn(EL, e) || !trN(o.mx, e) ? '재료에 없는 특성입니다' : trN(o.mx, e) <= trN(a.mx, e) ? '이미 같거나 더 높은 단계입니다' : !trN(a.mx, e) && trKeys(a.mx).length >= RULES.traitKinds ? `특성은 ${RULES.traitKinds}개까지입니다` : '');
@@ -207,28 +209,30 @@ export const rollMix = (k, lv, R, mx = '') => { let o = mixOf(k, lv, mx); while 
 // 직접 가장 많이 올린 특성(타고난 1단계는 빼고 센다). 같으면 먼저 고른 것. 아직 올리지 않았으면 빈 글자
 export const subOf = (mx) => { let b = '', bn = 0; for (const e of trKeys(mx)) { const n = trN(mx, e) - (e === mx[0] ? 1 : 0); if (n > bn) { bn = n; b = e; } } return b; };
 // ── 변형: 두 특성을 3단계씩 올리거나(두 글자), 한 특성을 끝까지 올리면(한 글자) 모습과 필살기가 바뀌고 피해가 25% 오른다
-// t 필살기 방식: rain 폭격, line 광선·화살, bolt 번개, field 둘레, wave 퍼지는 물결, pool 웅덩이, volley 난사. n 개수, r 반지름·길이, m 위력, g 간격(초), w 효과, tr 함께 거는 특성
+// t 필살기 방식: rain 폭격, line 광선·화살, bolt 번개, field 둘레, wave 퍼지는 물결, pool 웅덩이, volley 난사. n 개수, r 반지름·길이, m 위력, g 간격(초), w 효과
 export const FORM_PAIR = 3, FORM_MUL = 1.25;
 export const FORMS = {
-  pr: { name: '용살', ult: '용의 창', d: '가까운 적에게 굵은 빛줄기를 꿰뚫어 쏜다', t: 'line', n: 1, r: 36, wd: 3, m: 1.9, g: 0.15, w: 'rail', aim: 1, tr: 'rrrrr' },
+  pr: { name: '용살', ult: '용의 창', d: '가까운 적에게 굵은 빛줄기를 꿰뚫어 쏜다', t: 'line', n: 1, r: 36, wd: 3, m: 2.1, g: 0.15, w: 'rail', aim: 1 },
   bs: { name: '폭우', ult: '강철 폭우', d: '작은 탄이 쉬지 않고 쏟아진다', t: 'rain', n: 8, r: 3, m: 0.8, g: 0.2, w: 'missile' },
-  af: { name: '역병', ult: '역병 안개', d: '독안개가 둘레를 넓게 덮고 오래 아프게 한다', t: 'field', r: 16, m: 0.8, g: 0.4, w: 'cloud', tr: 'fffff', slow: 0.6 },
-  ac: { name: '혹한', ult: '눈보라', d: '얼음 물결이 퍼지며 둘레의 공격을 늦춘다', t: 'wave', r: 20, m: 1, g: 0.25, w: 'frost', tr: 'ccccc', slow: 1 },
-  ds: { name: '폭뢰', ult: '천둥 연타', d: '번개가 쉬지 않고 내리쳐 무기를 멈춘다', t: 'bolt', n: 12, r: 18, m: 0.9, g: 0.25, tr: 'ddd' },
   hp: { name: '거신', ult: '거신의 발구르기', d: '충격파로 밀쳐 내며 부품을 고친다', t: 'wave', r: 17, m: 1.4, g: 0.3, w: 'boom', kb: 16, heal: 0.03 },
-  br: { name: '천궁', ult: '천 개의 화살', d: '열두 방향으로 꿰뚫는 화살을 쏜다', t: 'line', n: 12, r: 23, wd: 1, m: 1, g: 0.2, w: 'ballista', tr: 'rrr' },
+  br: { name: '천궁', ult: '천 개의 화살', d: '열두 방향으로 꿰뚫는 화살을 쏜다', t: 'line', n: 12, r: 23, wd: 1, m: 1.1, g: 0.2, w: 'ballista' },
   ab: { name: '유성', ult: '유성우', d: '하늘에서 넓은 폭격이 쏟아진다', t: 'rain', n: 5, r: 5.5, m: 1.2, g: 0.35, w: 'mortar' },
   ps: { name: '맹격', ult: '쌍룡 섬광', d: '광선 두 줄기가 둘레를 휩쓴다', t: 'line', n: 2, r: 24, wd: 2, m: 1.5, g: 0.12, w: 'laser', spin: 3 },
-  cd: { name: '침묵', ult: '침묵의 번개', d: '번개에 맞은 적의 무기가 느려지고 멈춘다', t: 'bolt', n: 10, r: 20, m: 0.7, g: 0.3, tr: 'cccccddddd' },
+  pa: { name: '붕괴', ult: '대지 붕괴', d: '거대한 폭발 세 개가 한꺼번에 터진다', t: 'rain', n: 3, r: 7, m: 2, g: 0.45, w: 'mortar' },
+  pb: { name: '철우', ult: '포탄 세례', d: '무거운 포탄이 여러 적에게 떨어진다', t: 'rain', n: 6, r: 3.5, m: 1.4, g: 0.3, w: 'cannon' },
+  ha: { name: '해일', ult: '성난 해일', d: '큰 물결이 퍼지며 적을 밀어내고 부품을 고친다', t: 'wave', r: 21, m: 1.1, g: 0.25, w: 'frost', kb: 14, heal: 0.03 },
+  hr: { name: '파성', ult: '성문 파쇄', d: '무거운 화살로 가까운 적을 꿰뚫어 멀리 밀어낸다', t: 'line', n: 1, r: 30, wd: 2.4, m: 1.9, g: 0.2, w: 'ballista', aim: 1, kb: 18, heal: 0.02 },
+  hs: { name: '불굴', ult: '불굴의 난사', d: '모든 무기가 3배 빠르게 쏘며 부품을 고친다', t: 'volley', x: 3, g: 0.3, heal: 0.04 },
+  hb: { name: '방진', ult: '철벽 방진', d: '열여섯 방향으로 쏘아 둘레를 비운다', t: 'line', n: 16, r: 15, wd: 1, m: 0.8, g: 0.25, w: 'cannon', kb: 12, heal: 0.02 },
+  ar: { name: '낙뢰', ult: '낙뢰 폭풍', d: '번개가 넓은 둘레의 적을 잇달아 친다', t: 'bolt', n: 8, r: 24, m: 1.3, g: 0.3 },
+  as: { name: '섬광', ult: '섬광 파동', d: '빛의 물결이 쉬지 않고 터져 나간다', t: 'field', r: 15, m: 0.55, g: 0.2, w: 'frost' },
+  rs: { name: '전광', ult: '천둥 연타', d: '번개가 쉬지 않고 내리친다', t: 'bolt', n: 12, r: 18, m: 0.9, g: 0.25 },
   p: { name: '파멸', ult: '파멸의 일격', d: '가장 가까운 적에게 거대한 포탄을 떨어뜨린다', t: 'rain', n: 1, r: 8, m: 4.5, g: 0.5, w: 'mortar', aim: 1 },
   h: { name: '철옹', ult: '철옹성', d: '둘레를 밀쳐 내며 모든 부품을 빠르게 고친다', t: 'field', r: 13, m: 0.6, g: 0.3, w: 'spin', kb: 14, heal: 0.05 },
-  c: { name: '빙하', ult: '절대 영도', d: '둘레의 적을 얼려 공격을 크게 늦춘다', t: 'field', r: 17, m: 0.7, g: 0.4, w: 'frost', tr: 'ccccc', slow: 1.2 },
-  f: { name: '맹독', ult: '맹독 늪', d: '적의 발밑에 독 웅덩이를 잇달아 만든다', t: 'pool', n: 2, r: 5, m: 0.55, g: 0.5, w: 'cloud', tr: 'fffff' },
   a: { name: '천지', ult: '천지 붕괴', d: '폭발이 물결처럼 점점 멀리 퍼진다', t: 'wave', r: 24, m: 1.5, g: 0.25, w: 'boom' },
-  b: { name: '만개', ult: '탄막 개화', d: '열 갈래 탄막이 소용돌이친다', t: 'line', n: 10, r: 17, wd: 0.9, m: 0.65, g: 0.15, w: 'mg', spin: 2.2 },
+  r: { name: '일섬', ult: '일섬', d: '가까운 적을 향해 긴 창을 잇달아 꿰뚫는다', t: 'line', n: 1, r: 34, wd: 1.6, m: 2.4, g: 0.2, w: 'ballista', aim: 1 },
   s: { name: '질풍', ult: '질풍 난사', d: '모든 무기가 4배 빠르게 쏜다', t: 'volley', x: 4 },
-  r: { name: '일섬', ult: '일섬', d: '가까운 적을 향해 긴 창을 잇달아 꿰뚫는다', t: 'line', n: 1, r: 34, wd: 1.6, m: 2.2, g: 0.2, w: 'ballista', aim: 1, tr: 'rrrrr' },
-  d: { name: '뇌신', ult: '전자 폭풍', d: '번개가 둘레의 무기를 멈춘다', t: 'bolt', n: 9, r: 18, m: 1, g: 0.3, tr: 'ddddd' },
+  b: { name: '만개', ult: '탄막 개화', d: '열 갈래 탄막이 소용돌이친다', t: 'line', n: 10, r: 17, wd: 0.9, m: 0.65, g: 0.15, w: 'mg', spin: 2.2 },
 };
 const PAIRS = Object.keys(FORMS).filter((k) => k.length === 2);
 export const formOf = (mx) => { let b = '', bn = 0; for (const k of PAIRS) { const u = trN(mx, k[0]), v = trN(mx, k[1]); if (u >= FORM_PAIR && v >= FORM_PAIR && u + v > bn) { bn = u + v; b = k; } } return b || trKeys(mx).find((e) => trN(mx, e) >= RULES.traitMax) || ''; };

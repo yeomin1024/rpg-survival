@@ -1,4 +1,4 @@
-// VERSION: v15.0.0 — 2027-01-01 — 상태창에 무기 스탯 6가지(숫자와 5칸), 강화 팝업은 돈과 재료만, 특성 선택 팝업(traitSheet), 조합 팝업(mixSheet)
+// VERSION: v16.0.0 — 2027-01-01 — 특성 선택은 스탯 6가지만
 // 조작: 부품을 끌면 옮기고, 오른쪽 보관함으로 끌면 떼고, 보관함에서 배로 끌면 단다(누르면 알맞은 자리에 바로 단다). 빈 곳을 끌면 화면이 움직인다.
 // 자리: 왼쪽 위 정보(bhead)·사거리창(bwide), 왼쪽 아래 아이템창(bitem)·스킬창(bskill)과 고르는 줄(bpick), 오른쪽 보관함 = 부품을 고르면 상태창(bbag), 조작 버튼(bdock), 강화·특성 선택·조합·상점 팝업(bsheet)
 import { ITEMS, ITEM_KEYS, PARTS, DRAWS, TIERS, WALLS, wallTier, isWall, bodyGain, levelFx, ultOpen, SHIP_AT, SHIP_NAMES, inTier, RULES, lvColor, isGun, maxLvOf, partName, partHp, fixCost, footOf, footStep, trN, trKeys, canTrait, mustPick, addEl, gunStat, gunDmg, mixWhy, mixCost, mixIn, STAT_TXT, formOf, FORMS, ultOf, needXp, matXp, itemXp, canFeed, invKey, EL, EL_KEYS, allRound, midOf, sizeAt, fmtTime } from '../shared/data.js';
@@ -87,9 +87,8 @@ export class Dock {
   stats(q) { const st = this.ui.me.st, c = gunStat(q.k, q.mx).c, T = STAT_TXT, n = (k, v) => `<li><span>${T[k].name}</span><b>${f1(v)}</b></li>`, g = (k) => `<li><span>${T[k].name}</span>${this.cells(c[k])}<small>${T[k].w[Math.floor(c[k] + 1e-6) - 1]}</small></li>`; return `<ul class="six">${n('dmg', gunDmg(q.k, q.lv, q.mx) * st.dmg)}${n('hp', Math.round(partHp(q.k, q.lv, q.mx) * st.hull))}${['area', 'vel', 'rate', 'hits'].map(g).join('')}</ul>`; }
   // 특성 e 를 올려 mx 가 되면 달라지는 것: 숫자나 칸
   gainOf(q, mx, e) {
-    const st = this.ui.me.st, a = gunStat(q.k, q.mx), b = gunStat(q.k, mx), k = { a: 'area', b: 'hits', s: 'rate', r: 'vel' }[e], num = (t, x, y) => `${t} ${x}<u></u><b>${y}</b>`, pc = (v) => `${Math.round(v * 100)}%`, n0 = trN(q.mx, e), n1 = trN(mx, e), L = [];
-    if (k && b.c[k] > a.c[k]) L.push(`${STAT_TXT[k].name} ${this.cells(a.c[k], b.c[k])}`); if (e === 'r') L.push(num('방어 무시', pc(n0 * 0.08), pc(n1 * 0.08)));
-    if (e === 'c') L.push(num('적 공격 늦춤', pc(n0 * 0.06), pc(n1 * 0.06))); if (e === 'f') L.push(num('3초 추가 피해', pc(n0 * 0.08), pc(n1 * 0.08))); if (e === 'd') { const p = (g, n) => pc(Math.min(0.5, n * 0.05 * g.cd / Math.max(1, g.hits * 0.6))); L.push(num('무기 멈출 확률', p(a, n0), p(b, n1))); }
+    const st = this.ui.me.st, a = gunStat(q.k, q.mx), b = gunStat(q.k, mx), k = { a: 'area', b: 'hits', s: 'rate', r: 'vel' }[e], num = (t, x, y) => `${t} ${x}<u></u><b>${y}</b>`, L = [];
+    if (k) L.push(a.c[k] < 5 ? `${STAT_TXT[k].name} ${this.cells(a.c[k], b.c[k])}` : `5칸이 다 차서 공격력이 오름`);
     if (e === 'h') L.push(num('내구도', Math.round(partHp(q.k, q.lv, q.mx) * st.hull), Math.round(partHp(q.k, q.lv, mx) * st.hull))); if (e === 'p' || b.over > a.over) L.push(num('공격력', f1(gunDmg(q.k, q.lv, q.mx) * st.dmg), f1(gunDmg(q.k, q.lv, mx) * st.dmg)));
     return L.map((t) => `<small>${t}</small>`).join('');
   }
@@ -117,7 +116,7 @@ export class Dock {
   // 부품 강화: 왼쪽에 그림·오를 능력치·돈으로 레벨업, 오른쪽에 재료
   upSheet(q) {
     const B = this.B, me = this.ui.me, st = me.st, gun = isGun(q.k), wall = isWall(q.k), end = maxLvOf(q.k), top = q.lv >= end, n = Math.min(end, q.lv + 1), hull = st.hull, hp = (l) => partHp(q.k, l, q.mx) * hull, atk = (l) => gunDmg(q.k, l, q.mx) * st.dmg, need = needXp(q.k, q.lv), c = top ? 0 : Math.max(1, Math.ceil((need - q.xp) / RULES.goldXp)), nw = wall && WALLS[wallTier(n)], grow = gun && footStep(q.k, n) !== footStep(q.k, q.lv);
-    const left = `<div class="lf"><div class="pic"><img src="${this.ui.img(q.k, q.lv, q.mx)}" alt="">${top ? '' : `<u></u><img src="${this.ui.img(q.k, n, q.mx)}" alt="">`}</div>${gun ? this.gain('공격력', atk(q.lv), atk(n), atk(end)) : ''}${this.gain('내구도', hp(q.lv), hp(n), wall ? hp(Math.min(end, q.lv + 4)) : hp(end))}${top ? '' : `<div class="xpb"><i style="width:${Math.min(100, (q.xp / need) * 100)}%"></i><span>경험치 ${q.xp} / ${need}</span></div>`}${wall && nw !== WALLS[wallTier(q.lv)] ? `<p class="nx">다음 레벨: <b>${nw.name}</b>. ${nw.d}</p>` : grow ? `<p class="nx">다음 레벨부터 4칸(2×2)을 차지합니다</p>` : ''}<button class="lvb" data-b="pay:${c}" ${top || B.gold < c ? 'disabled' : ''}>${top ? '최고 레벨' : `레벨업<b>${this.coin()}${c}</b>`}</button></div>`;
+    const left = `<div class="lf"><div class="pic"><img src="${this.ui.img(q.k, q.lv, q.mx)}" alt="">${top ? '' : `<u></u><img src="${this.ui.img(q.k, n, q.mx)}" alt="">`}</div>${gun ? this.gain('공격력', atk(q.lv), atk(n), atk(end)) : ''}${this.gain('내구도', hp(q.lv), hp(n), wall ? hp(Math.min(end, q.lv + 4)) : hp(end))}${top ? '' : `<div class="xpb"><i style="width:${Math.min(100, (q.xp / need) * 100)}%"></i><span>경험치 ${q.xp} / ${need}</span></div>`}${wall && nw !== WALLS[wallTier(q.lv)] ? `<p class="nx">다음 레벨: <b>${nw.name}</b>. ${nw.d}</p>` : grow ? `<p class="nx">다음 레벨부터 4칸(2×2)을 차지하고 공격력과 내구도가 크게 오릅니다</p>` : ''}<button class="lvb" data-b="pay:${c}" ${top || B.gold < c ? 'disabled' : ''}>${top ? '최고 레벨' : `레벨업<b>${this.coin()}${c}</b>`}</button></div>`;
     return `${this.top(`${partName(q.k, 0, q.mx)} <em>Lv.${q.lv}${top ? '' : ` → ${n}`}</em>`)}<div class="scroll up">${left}<div class="rt">${top ? '<p>최고 레벨입니다.</p>' : this.matBox(q)}</div></div>`;
   }
   coin() { return `<img src="${this.ui.th.coin}" alt="돈">`; }

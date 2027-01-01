@@ -1,4 +1,4 @@
-// VERSION: v15.0.0 — 2027-01-01 — 특성 고르기에 맞춰 이어서 강화, 조합 사용
+// VERSION: v16.0.0 — 2027-01-01 — 특성 6가지에 맞춘 계획
 import { PARTS, RULES, BUNDLE, bundleRec, DRAWS, DIR_A, wd, isGun, maxLvOf, matXp, parseKey, gunDps, mixWhy, mixCost, mustPick, trKeys, trN, canTrait, baseXp, baseCost, needXp } from './data.js';
 
 // 정비(방벽 안): 벽이 모자라면 뽑고, 부품을 달고, 재료와 돈을 쓴다. 가장 먼저 돈으로 수리하고, 할 일이 끝나면 나온다
@@ -16,11 +16,11 @@ const far = (a, b) => { const x = wd(a.x - b.x), z = wd(a.z - b.z); return Math.
 const HAZ = { mine: 3, lava: 0, tower: 0 };
 
 // 특성을 고르는 차례: 타고난 특성이 들어간 두 글자 변형을 목표로 정하고, 다 되면 나머지를 채운다
-const PLANS = ['prs', 'bsp', 'afp', 'acp', 'dsp', 'hpr', 'brp', 'abf', 'psb', 'pfs', 'sbp', 'fap'];
+const PLANS = ['psb', 'pbs', 'prs', 'pas', 'bsp', 'brp', 'bap', 'asp', 'abp', 'spb', 'sbp', 'srp', 'hps'];
 function traits(g, p, q) {
   { const L = PLANS.filter((s) => s.slice(0, 2).includes(PARTS[q.k].el)); q.plan ||= L[Math.floor(g.R() * L.length)]; } const at = { x: q.x, y: q.y, z: q.z };
   while (mustPick(q.k, q.lv, q.mx)) {
-    const mx = q.mx || '', [a, b] = q.plan, open = (e) => canTrait(q.k, q.lv, mx, e), e = [trN(mx, a) <= trN(mx, b) || !open(b) ? a : b, a, b, q.plan[2], ...trKeys(mx), 'h', 's', 'p', 'a'].find(open);
+    const mx = q.mx || '', [a, b] = q.plan, open = (e) => canTrait(q.k, q.lv, mx, e), e = [trN(mx, a) <= trN(mx, b) || !open(b) ? a : b, a, b, q.plan[2], ...trKeys(mx), 'p', 's', 'b', 'a', 'h', 'r'].find(open);
     if (!e || !g.cmd(p.id, { c: 'trait', a: at, e })) return;
   }
 }
