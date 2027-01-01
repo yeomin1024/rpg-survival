@@ -1,4 +1,4 @@
-// VERSION: v14.0.0 — 2027-01-01 — 기지 레벨 효과, 충돌 피해·돌진 삭제에 맞춤
+// VERSION: v15.0.0 — 2027-01-01 — 꾸러미의 몬스터 수는 나온 순간에 센다
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -79,7 +79,7 @@ test('탄 개수 특성: 같은 시간에 더 많은 피해', () => {
   for (const k of ['mg', 'cannon', 'ballista', 'tesla', 'missile']) assert.ok(dps(5, k) > dps(0, k) * 1.15, k);
 });
 test('꾸러미: 풀면 몬스터가 나오고, 잡으면 상자가 떨어지며 줍는 즉시 열린다', () => {
-  const g = quiet(mk()), p = g.players[0]; clearDist(g); for (const t of ['mid', 'boss']) { g.mobs = []; g.drops = []; const o = g.addObj(t, { x: p.x + 4, z: p.z }); p.parts.set('0,1,2', { x: 0, y: 1, z: 2, k: 'mg', lv: 1, hp: 1 }); g.recalc(p); o.g = 0; run(g, 0.5); assert.ok(!g.objs.includes(o)); assert.ok(g.mobs.length >= 13); const m = g.mobs.find((q) => q.bundle === t); assert.ok(t === 'boss' ? m.d.boss : m.elite); g.hitMob(m, 1e9, p); assert.ok(g.drops.some((d) => (t === 'boss' ? ['hbox', 'hibox'] : ['box', 'ibox']).includes(d.t))); }
+  const g = quiet(mk()), p = g.players[0]; clearDist(g); for (const t of ['mid', 'boss']) { g.mobs = []; g.drops = []; const o = g.addObj(t, { x: p.x + 4, z: p.z }); p.parts.set('0,1,2', { x: 0, y: 1, z: 2, k: 'mg', lv: 1, hp: 1 }); g.recalc(p); o.g = 0; let most = 0; for (let i = 0; i < 15; i++) { run(g, 1 / 30); most = Math.max(most, g.mobs.length); } assert.ok(!g.objs.includes(o)); assert.ok(most >= 13); const m = g.mobs.find((q) => q.bundle === t); assert.ok(t === 'boss' ? m.d.boss : m.elite); g.hitMob(m, 1e9, p); assert.ok(g.drops.some((d) => (t === 'boss' ? ['hbox', 'hibox'] : ['box', 'ibox']).includes(d.t))); }
   g.events = []; g.openBox(p, 'hbox'); assert.equal(g.events.find((e) => e.e === 'loot').L.length, 3); for (let i = 0; i < 200; i++) g.openBox(p, 'box'); assert.ok(p.st.top > 3);
   const h = mk(); assert.equal(h.objs.filter((o) => o.t === 'mid').length, RULES.mids); assert.equal(h.objs.filter((o) => o.t === 'boss').length, RULES.bosses);
 });

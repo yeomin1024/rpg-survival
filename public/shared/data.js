@@ -1,6 +1,6 @@
-// VERSION: v14.0.0 — 2027-01-01 — 돌진·부스터·능력치·기지 능력 삭제, 스킬 칸 해금 레벨(ultLv), 기지 레벨 효과(levelFx), 벽 체력 90 → 220
+// VERSION: v15.0.0 — 2027-01-01 — 무기 스탯 6가지를 1~5단계 표(STAT)로 다시 짬(합 18), 특성은 스탯 칸을 올림, 특성 선택 레벨(pickEvery), 조합(mixWhy·mixCost)
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 부품 1칸, 시간 단위는 초.
-export const VERSION = 'v14.0.0';
+export const VERSION = 'v15.0.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -12,7 +12,7 @@ export const RULES = {
   wallHp: 1.18, wallXp: 0.5, wallMat: 0.3,   // 벽: 레벨마다 체력 ×1.18, 필요한 경험치(무기의 절반), 재료로 넣을 때 돌려받는 경험치 비율
   wallHeal: 0.03,                       // 재생하는 벽(13레벨부터)이 맞는 중에도 초당 낫는 비율
   gunLv: 20, gunUp: 0.12, gunHpUp: 0.1, // 무기와 벽의 최고 레벨, 레벨마다 기본으로 오르는 피해·체력(처음 값의 비율)
-  traitMax: 5, wideLv: 10,              // 특성 하나의 최고 단계, 무기가 2×2 칸이 되는 레벨
+  traitMax: 5, traitKinds: 4, pickEvery: 2, wideLv: 10,              // 특성 하나의 최고 단계, 한 무기의 특성 수, 무기 레벨이 이만큼 오를 때마다 특성 하나를 고른다, 무기가 2×2 칸이 되는 레벨
   domeCd: 12, bubR: 2,                  // 보호막이 깨진 뒤 다시 켜지기까지(초), 보호막 부품이 덮는 거리(칸)
   offT: 3, offWait: 3,                  // 무력화된 무기가 멈추는 시간, 풀린 뒤 다시 걸리지 않는 시간
   goldXp: 0.4, matXp: 0.5, gearXp: 0.8, // 무기 경험치 효율: 돈 1당, 벽·아이템 값 1당, 재료 부품에 쌓인 경험치 1당
@@ -20,7 +20,7 @@ export const RULES = {
   maxParts: 150, startGuns: 3,          // 처음에 받는 서로 다른 무작위 무기 수
   gapCut: 0.06, gapMin: 0.35,           // 레벨이 낮은 상대에게 주는 피해: 1레벨 차이마다 -6%, 최소 35%
   focusR: 100,                          // 클릭해 지정한 대상이 이보다 멀어지면 지정이 풀린다
-  pvpMul: 0.22, ultTime: 3, ultPvp: 0.5,
+  pvpMul: 0.17, ultTime: 3, ultPvp: 0.5,
   regenWait: 4, regen: 0.02,            // 4초간 맞지 않으면 초당 2% 자동 수리
   coreWait: 5, coreRegen: 0.015,        // 코어가 5초간 맞지 않으면 다른 부품이 맞는 중이어도 초당 1.5% 회복
   mids: 100, bosses: 42, mines: 75, lavas: 38, towers: 26,   // 맵에 유지되는 꾸러미와 함정 수
@@ -32,9 +32,12 @@ export const RULES = {
   ultGap: 4, itemSlots: 4, brokeN: 6, // 스킬이 끝난 뒤 다음 스킬까지 기다리는 시간(무적이 이어지지 않게), 아이템 칸 수
   maxProj: 4,
   farm: 1.8,                              // 몬스터가 쫓아오지 않아 줄어든 사냥량을 채우는 일반몹 보상 배율(돈·전리품 확률)
+  hitMore: 0.5,                         // 한 번에 여럿을 맞히면 첫 대상은 100%, 나머지는 이 비율의 피해를 받는다
+  coverMul: 0.4,                        // 앞의 벽이 먼저 맞으면, 함께 맞는 벽 아닌 부품은 이 비율만 받는다
+  cellStep: 1 / 3, overDmg: 0.12,       // 스탯을 올리는 특성 한 단계 = 1/3칸. 5칸이 다 찬 뒤에는 한 단계마다 피해 +12%
   koStep: 100, koWait: 5, hitWait: 2.5,
   // 연사를 올린 만큼 '맞을 때마다' 생기는 효과를 줄인다: 필살기 충전(1타당), 무기의 밀치기·띄우기 기절 배율
-  ultHit: 0.085, ultPvpHit: 0.24, ccMul: 0.6,
+  ultHit: 0.105, ultPvpHit: 0.29, ccMul: 0.6,
   coinMul: 1.5,                         // 주운 금화 한 개의 값 배율
   lvlDmg: 0.05, lvlHull: 0.06, lvlDome: 45,   // 기지 레벨마다 무기 피해 +5%, 부품 체력 +6%. 모습이 커지는 레벨마다 기지 전체 보호막 +45
   shipMat: 0.3,                           // 부품과 아이템을 기지 경험치로 넣을 때의 효율(무기에 넣을 때의 경험치에 곱한다)
@@ -72,18 +75,19 @@ export const PARTS = {
   wall:     { type: 'block', name: '벽', hp: 220, cost: 8, d: '레벨이 오를수록 더 좋은 벽으로 바뀐다' },   // 한 종류뿐이다. 레벨별 이름과 능력은 WALLS
   hover:    { type: 'lift', name: '전방향 바퀴', hp: 130, d: '본체 밑면의 장식' },
   // 사거리는 무기가 놓인 자리에서 잰다. arc = 바라보는 쪽에서 좌우로 이만큼(도)까지 range 가 다 나오고, 벗어나면 off 배로 줄어든다. min = 이보다 가까우면 못 쏜다
-  // 무기는 타고난 특성(el) 하나를 1단계로 갖고 시작한다. p 공격력, s 공격속도, b 탄 개수, a 범위. 탄 수 n 에는 타고난 탄 개수 특성의 한 발이 더해진다
-  cannon:   { type: 'weapon', el: 'p', name: '대포', hp: 100, dmg: 48, cd: 1.6, range: 20, arc: 60, off: 0.5, r: 1.5, d: '묵직한 한 발로 하나를 부순다' },
-  ballista: { type: 'weapon', el: 'p', name: '노포', hp: 80, dmg: 26, cd: 0.95, range: 24, arc: 30, off: 0.4, d: '굵은 화살이 여럿을 꿰뚫는다. 뒤로 갈수록 약해진다' },
-  rail:     { type: 'weapon', el: 'p', name: '레일건', hp: 80, dmg: 80, cd: 2.8, range: 32, arc: 22, off: 0.35, d: '가장 느리고 가장 센 한 발' },
-  mg:       { type: 'weapon', el: 's', name: '기관총', hp: 70, dmg: 3.5, cd: 0.1, range: 15, arc: 180, off: 1, d: '약한 탄을 쉬지 않고 쏟아붓는다' },
-  laser:    { type: 'weapon', el: 's', name: '레이저', hp: 60, dmg: 2.1, cd: 0.1, range: 17, arc: 50, off: 0.5, d: '끊기지 않는 광선으로 한 줄을 태운다' },
-  missile:  { type: 'weapon', el: 'b', name: '유도탄', hp: 70, dmg: 12, cd: 1, range: 26, arc: 90, off: 0.55, n: 2, r: 1.8, d: '유도탄 세 발이 흩어져 터진다' },
-  drone:    { type: 'weapon', el: 'b', name: '드론 격납고', hp: 70, dmg: 4.2, cd: 0.7, range: 19, arc: 180, off: 1, n: 4, d: '드론 다섯 대가 저마다 다른 적을 쫀다' },
-  mortar:   { type: 'weapon', el: 'a', name: '박격포', hp: 100, dmg: 22, cd: 1.6, range: 28, arc: 180, off: 1, min: 7, r: 5.6, d: '멀리, 가장 넓게 터진다. 너무 가까운 적은 쏘지 못한다' },
-  tesla:    { type: 'weapon', el: 'a', name: '번개 코일', hp: 70, dmg: 11, cd: 0.5, range: 13, arc: 180, off: 1, n: 6, d: '번개가 적 여섯을 옮겨 다닌다' },
-  poison:   { type: 'weapon', el: 'a', name: '독 분사기', hp: 70, dmg: 3, cd: 1.8, range: 16, arc: 65, off: 0.5, r: 4.4, d: '4초간 남는 넓은 독구름을 던진다' },
-  gravity:  { type: 'weapon', el: 'a', name: '중력포', hp: 80, dmg: 15, cd: 1.9, range: 18, arc: 80, off: 0.5, r: 7.5, d: '넓은 범위의 적을 한곳으로 끌어모은다' },
+  // st = 기본 스탯 6가지의 단계(1~5). 차례는 STATS: 공격력, 내구도, 범위, 탄 빠르기, 공격속도, 피격 개수. 합은 모두 18 이라 높은 것이 있으면 낮은 것도 있다. 실제 수치는 STAT 표 하나에서만 나온다
+  // el = 타고난 특성(1단계로 갖고 시작한다. 그 효과는 이미 st 에 들어 있다). role·pro·con 은 화면에 보이는 유형과 장단점
+  cannon:   { type: 'weapon', el: 'p', name: '대포', st: [3, 3, 3, 3, 3, 3], range: 20, arc: 60, off: 0.5, role: '밸런스형', pro: '약점이 없다', con: '뛰어난 것도 없다', d: '포탄이 날아가 터진다' },
+  ballista: { type: 'weapon', el: 'p', name: '노포', st: [3, 2, 1, 4, 3, 5], range: 24, arc: 30, off: 0.4, role: '관통형', pro: '한 줄로 선 적을 가장 많이 꿰뚫는다', con: '폭이 아주 좁고 약하다', d: '굵은 화살이 한 줄을 꿰뚫는다' },
+  rail:     { type: 'weapon', el: 'p', name: '레일건', st: [5, 2, 1, 5, 1, 4], range: 32, arc: 22, off: 0.35, role: '한 방형', pro: '가장 센 한 발이 바로 닿는다', con: '발사가 가장 느리고 폭이 좁다', d: '굵은 빛줄기가 곧바로 꽂힌다' },
+  mg:       { type: 'weapon', el: 's', name: '기관총', st: [1, 5, 1, 4, 5, 2], range: 15, arc: 180, off: 1, role: '돌격형', pro: '가장 튼튼하고 쉬지 않고 쏜다', con: '한 발이 가장 약하고 사거리가 짧다', d: '약한 탄을 사방으로 쏟아붓는다' },
+  laser:    { type: 'weapon', el: 's', name: '레이저', st: [1, 3, 2, 5, 5, 2], range: 17, arc: 50, off: 0.5, role: '연사형', pro: '빗나가지 않는 광선을 쉬지 않고 쏜다', con: '한 발이 가장 약하고 많이 꿰뚫지 못한다', d: '광선이 한 줄을 태운다' },
+  missile:  { type: 'weapon', el: 'b', name: '유도탄', st: [2, 4, 4, 2, 3, 3], range: 26, arc: 90, off: 0.55, role: '추적형', pro: '세 발이 적을 따라가 빗나가지 않는다', con: '느리게 날아가고 한 발이 약하다', d: '유도탄 세 발이 가까운 적들을 따라간다' },
+  drone:    { type: 'weapon', el: 'b', name: '드론 격납고', st: [1, 3, 5, 2, 4, 3], range: 19, arc: 180, off: 1, role: '수색형', pro: '사방의 흩어진 적을 따로따로 쫓는다', con: '한 발이 가장 약하다', d: '드론 세 대가 저마다 다른 적을 쫀다' },
+  mortar:   { type: 'weapon', el: 'a', name: '박격포', st: [4, 3, 5, 1, 2, 3], range: 28, arc: 180, off: 1, min: 7, role: '포격형', pro: '가장 넓게, 세게 터진다', con: '탄이 가장 느려 움직이는 배에 빗나가고 7칸 안은 못 쏜다', d: '높이 쏘아 올려 넓게 터진다' },
+  tesla:    { type: 'weapon', el: 'a', name: '번개 코일', st: [2, 1, 3, 5, 3, 4], range: 13, arc: 180, off: 1, role: '전격형', pro: '번개가 바로 닿아 옆으로 옮겨 다닌다', con: '가장 잘 부서지고 사거리가 짧다', d: '번개가 가까운 적들을 옮겨 다닌다' },
+  poison:   { type: 'weapon', el: 'a', name: '독 분사기', st: [2, 2, 4, 2, 3, 5], range: 16, arc: 65, off: 0.5, role: '지역형', pro: '넓은 독구름이 가장 많은 적을 늦춘다', con: '약한 피해가 2초에 나뉘어 들어가 벗어나면 덜 아프다', d: '공격력을 2초에 나눠 주는 독구름을 던진다' },
+  gravity:  { type: 'weapon', el: 'a', name: '중력포', st: [3, 3, 4, 2, 2, 4], range: 18, arc: 80, off: 0.5, role: '제어형', pro: '적을 한곳으로 끌어모아 묶는다', con: '탄과 발사가 느리다', d: '넓은 범위의 적을 끌어모은다' },
   engine:   { type: 'util', name: '엔진', hp: 90, v: 0.25, d: '가속과 방향 전환 +25%' },
   crew:     { type: 'util', name: '병사 숙소', hp: 80, v: 0.25, d: '병사가 옆 칸 무기의 발사 속도를 25% 올린다' },
   radar:    { type: 'util', name: '조준기', hp: 60, v: 0.05, d: '치명타 확률 +5%' },
@@ -98,6 +102,15 @@ export const PARTS = {
   heart:    { type: 'util', name: '선원실 보강재', hp: 90, v: 0.2, d: '선원실 최대 체력 +20%' },
   magnet:   { type: 'util', name: '자석', hp: 60, v: 3, d: '줍는 거리 +3' },
 };
+// ── 무기의 기본 스탯 6가지. 단계 1~5 의 실제 값. 공격력과 내구도는 숫자로, 나머지는 5칸으로 보여 준다
+// area 피해가 미치는 반지름(칸), vel 탄이 날아가는 빠르기(칸/초, 5단계는 쏘자마자 맞는 히트스캔), rate 한 번 쏘고 다음까지의 시간(초), hits 한 번 쏠 때 맞히는 적이나 부품 수
+export const STAT = { dmg: [12, 20, 34, 58, 99], hp: [55, 68, 80, 94, 108], area: [0.7, 1.4, 2.4, 3.8, 5.6], vel: [14, 22, 36, 70, Infinity], rate: [2.8, 1.8, 1.1, 0.6, 0.3], hits: [1, 2, 3, 5, 8] };
+export const STATS = ['dmg', 'hp', 'area', 'vel', 'rate', 'hits'];
+export const STAT_TXT = {
+  dmg: { name: '공격력' }, hp: { name: '내구도' }, area: { name: '범위', w: ['매우 작음', '작음', '보통', '큼', '매우 큼'] }, vel: { name: '탄 빠르기', w: ['매우 느림', '느림', '보통', '빠름', '히트스캔'] },
+  rate: { name: '공격속도', w: ['매우 느림', '느림', '보통', '빠름', '매우 빠름'] }, hits: { name: '피격 개수', w: ['매우 적음', '적음', '보통', '많음', '매우 많음'] },
+};
+for (const d of Object.values(PARTS)) if (d.st) { d.dmg = STAT.dmg[d.st[0] - 1]; d.hp = STAT.hp[d.st[1] - 1]; d.cd = STAT.rate[d.st[4] - 1]; }
 export const PART_KEYS = Object.keys(PARTS);
 export const WEAPONS = PART_KEYS.filter((k) => PARTS[k].type === 'weapon');
 export const UTILS = PART_KEYS.filter((k) => PARTS[k].type === 'util');
@@ -120,7 +133,8 @@ export const wallTier = (lv) => { let i = 0; while (i < WALLS.length - 1 && lv >
 export const FIX = { core: [20, 8], weapon: [8, 4], util: [8, 8], block: [2, 1] };
 export const fixCost = (k, lv, n, hp) => { const [a, b] = FIX[PARTS[k].type] || [0, 0]; return (a + b * ((k === 'core' ? n + 1 : lv) - 1)) * Math.max(0, 1 - hp); };
 // 무기 능력치: 레벨마다 처음 값의 12%씩, 공격력 특화는 단계 × 무기 레벨 × 2.5% 를 더 곱한다. 체력은 10%씩, 내구도 특화는 단계 × 레벨 × 3%
-export const gunMul = (lv, mx = '') => (1 + RULES.gunUp * (lv - 1)) * (1 + 0.025 * lv * trN(mx, 'p'));
+const own1 = (mx, e) => trN(mx, e) - (mx && mx[0] === e ? 1 : 0);        // 타고난 1단계는 기본 스탯에 들어 있으므로 빼고 센다
+export const gunMul = (lv, mx = '') => (1 + RULES.gunUp * (lv - 1)) * (1 + 0.025 * lv * own1(mx, 'p'));
 export const partHp = (k, lv, mx = '') => PARTS[k].hp * (isGun(k) ? (1 + RULES.gunHpUp * (lv - 1)) * (1 + 0.03 * lv * trN(mx, 'h')) : isWall(k) ? RULES.wallHp ** (lv - 1) : RULES.lvHp ** (lv - 1));
 
 // ── 강화: 무기와 벽, 유틸은 저마다 레벨과 경험치가 있다. 돈, 재료, 다른 장비를 넣어 경험치를 채운다. 실패는 없다
@@ -132,38 +146,64 @@ export const canFeed = (k) => maxLvOf(k) > 1;
 export const matXp = (k, lv = 1, xp = 0) => Math.round((isGun(k) ? 100 : isWall(k) ? (PARTS[k].cost || 0) * RULES.matXp : 75) + sumXp(k, lv, xp) * (isWall(k) ? RULES.wallMat : RULES.gearXp));
 export const itemXp = (k) => Math.round(ITEMS[k].cost * RULES.matXp);
 // 경험치 v 를 넣은 뒤의 [레벨, 남은 경험치]
-export const addXp = (k, lv, xp, v) => { xp += v; while (lv < maxLvOf(k) && xp >= needXp(k, lv)) xp -= needXp(k, lv++); return [lv, lv >= maxLvOf(k) ? 0 : Math.floor(xp)]; };
+// mx 를 주면 특성을 골라야 하는 레벨에서 멈추고 남은 경험치를 그대로 둔다
+export const addXp = (k, lv, xp, v, mx = null) => { xp += v; while (lv < maxLvOf(k) && xp >= needXp(k, lv) && !(mx !== null && mustPick(k, lv, mx))) xp -= needXp(k, lv++); return [lv, lv >= maxLvOf(k) ? 0 : Math.floor(xp)]; };
 // 차지하는 칸: 무기 1~9레벨 1칸, 10레벨부터 2×2 칸. 선원실도 2×2 칸. 열쇠 칸은 왼쪽 뒤(x, z 가 가장 작은 칸). 나머지는 1칸
 export const footStep = (k, lv) => (k === 'core' || (isGun(k) && lv >= RULES.wideLv) ? 1 : 0);
 export const FOOT = [[[0, 0]], [[0, 0], [1, 0], [0, 1], [1, 1]]];
 export const footOf = (q) => FOOT[footStep(q.k, q.lv || 1)];
 export const midOf = (q) => { const f = footStep(q.k, q.lv || 1); return [q.x + f * 0.5, q.z + f * 0.5]; };   // 차지한 칸의 가운데
-// 특성. mx = 특성을 순서대로 적은 글자열. 첫 글자는 타고난 특성(PARTS[k].el)이고, 무기 레벨이 하나 오를 때마다 고른 특성 한 글자를 더한다. 글자 하나가 한 단계
+// 특성. mx = 특성을 순서대로 적은 글자열. 첫 글자는 타고난 특성(PARTS[k].el)이고, 무기 레벨이 pickEvery 오를 때마다 고른 특성 한 글자를 더한다. 글자 하나가 한 단계
+// 점(.) 뒤는 조합으로 얻은 단계다. 레벨로 고른 것과 따로 세어, 조합해도 앞으로 고를 기회가 줄지 않는다
 export const EL = {
   p: { name: '공격력 특화', s: '공격력', c: '#ff5a3c', c2: '#ffb0a0', d: '무기 레벨에 비례해 피해가 더 오른다' },
   h: { name: '내구도 특화', s: '내구도', c: '#a8bccf', c2: '#eaf4ff', d: '무기 레벨에 비례해 체력이 더 오른다' },
   c: { name: '공격 둔화', s: '둔화', c: '#5ac8ff', c2: '#d8f4ff', d: '맞은 적의 공격이 단계마다 6%씩 느려진다(2초)' },
   f: { name: '지속 피해', s: '지속', c: '#9ad82e', c2: '#e2ffa8', d: '맞은 적이 3초 동안 계속 피해를 받는다' },
-  a: { name: '범위 증가', s: '범위', c: '#22c9a4', c2: '#b0ffe8', d: '범위 +8%, 맞은 자리가 터진다' },
-  b: { name: '탄 개수', s: '탄막', c: '#b46bff', c2: '#e6ccff', d: '약한 탄을 더 쏜다' },
-  s: { name: '공격 속도', s: '공격속도', c: '#ffc21a', c2: '#fff0a8', d: '발사 속도 +8%' },
-  r: { name: '관통', s: '관통', c: '#ff4fa8', c2: '#ffc0e0', d: '뒤의 적까지 뚫고, 방어력과 보호막을 단계마다 8%씩 무시한다' },
+  a: { name: '범위 증가', s: '범위', c: '#22c9a4', c2: '#b0ffe8', d: '범위가 세 단계에 한 칸씩 넓어진다' },
+  b: { name: '탄 개수', s: '탄 개수', c: '#b46bff', c2: '#e6ccff', d: '피격 개수가 세 단계에 한 칸씩 는다' },
+  s: { name: '공격 속도', s: '공격속도', c: '#ffc21a', c2: '#fff0a8', d: '공격속도가 세 단계에 한 칸씩 빨라진다' },
+  r: { name: '관통', s: '관통', c: '#ff4fa8', c2: '#ffc0e0', d: '탄 빠르기가 세 단계에 한 칸씩 오르고, 방어력과 보호막을 단계마다 8%씩 무시한다' },
   d: { name: '무력화', s: '무력화', c: '#5a74ff', c2: '#ccd6ff', d: '맞은 적의 무기 하나를 확률로 3초간 멈춘다' },
 };
 export const EL_KEYS = Object.keys(EL);
-export const SLOT_AT = [1, 3, 8, 14];                                       // 이 무기 레벨에서 특성 자리가 하나씩 열린다. 첫 자리는 타고난 특성
+export const SLOT_AT = [1, 2, 6, 12];                                       // 이 무기 레벨에서 특성 자리가 하나씩 열린다. 첫 자리는 타고난 특성
 export const slotsOf = (lv) => SLOT_AT.filter((v) => lv >= v).length;
 export const trN = (mx, e) => { let n = 0; for (const c of mx || '') if (c === e) n++; return n; };
-export const trKeys = (mx) => [...new Set(mx || '')];
-export const ptsOf = (k, lv, mx) => (isGun(k) ? lv - Math.max(1, (mx || '').length) : 0);                              // 아직 쓰지 않은 특성 점수
-// 다음에 올릴 수 있는 특성들: 열린 특성 가운데 끝나지 않은 것, 빈 자리가 있으면 새 특성도
-export const canTrait = (k, lv, mx, e) => ptsOf(k, lv, mx) > 0 && Object.hasOwn(EL, e) && trN(mx, e) < RULES.traitMax && (mx.includes(e) || trKeys(mx).length < slotsOf(lv));
+export const trKeys = (mx) => [...new Set((mx || '').replace('.', ''))];
+export const ownOf = (mx) => (mx || '').split('.')[0];                     // 레벨로 고른 특성(타고난 것 포함)
+export const addEl = (mx, e) => { const [a, b] = (mx || '').split('.'); return a + e + (b ? `.${b}` : ''); };   // 레벨로 고른 특성 한 단계를 더한다
+export const ptsOf = (k, lv, mx) => (isGun(k) ? Math.max(0, Math.floor(lv / RULES.pickEvery) - Math.max(0, ownOf(mx).length - 1)) : 0);   // 아직 고르지 않은 특성 수
+// 다음에 올릴 수 있는 특성들: 가진 특성 가운데 끝나지 않은 것, 빈 자리가 있으면 새 특성도
+export const canTrait = (k, lv, mx, e) => { if (!(ptsOf(k, lv, mx) > 0) || !Object.hasOwn(EL, e) || trN(mx, e) >= RULES.traitMax) return false; const o = ownOf(mx), A = trKeys(mx); return o.includes(e) || (trKeys(o).length < slotsOf(lv) && (A.includes(e) || A.length < RULES.traitKinds)); };
+// 특성을 골라야만 다음 레벨로 넘어간다
+export const mustPick = (k, lv, mx) => ptsOf(k, lv, mx) > 0 && EL_KEYS.some((e) => canTrait(k, lv, mx, e));
+// 특성까지 더한 스탯. c = 칸(1~5, 소수는 다음 칸이 차는 중), 나머지는 실제 값. 5칸을 넘은 단계는 피해(over)로 바뀐다
+const at5 = (L, c) => { const i = Math.floor(c) - 1, f = c - 1 - i; return f < 1e-6 ? L[i] : L[i] * ((L[i + 1] === Infinity ? 400 : L[i + 1]) / L[i]) ** f; }, GS = new Map();
+export const gunStat = (k, mx = '') => {
+  const h = `${k}${mx}`; let o = GS.get(h); if (o) return o; if (GS.size > 2000) GS.clear(); const S = PARTS[k].st, c = {}; let over = 1;
+  for (const [n, i, e] of [['area', 2, 'a'], ['vel', 3, 'r'], ['rate', 4, 's'], ['hits', 5, 'b']]) { const v = S[i] + own1(mx, e) * RULES.cellStep; c[n] = Math.min(5, Math.round(v * 1e6) / 1e6); over += Math.max(0, v - 5) / RULES.cellStep * RULES.overDmg; }
+  o = { c, over, r: at5(STAT.area, c.area), vel: at5(STAT.vel, c.vel), cd: at5(STAT.rate, c.rate), hits: at5(STAT.hits, c.hits) }; GS.set(h, o); return o;
+};
+// 한 발 공격력(기지의 배율 제외)과 초당 피해(맞힐 수 있는 수를 모두 맞혔을 때)
+export const gunDmg = (k, lv, mx = '') => PARTS[k].dmg * gunMul(lv, mx) * (formOf(mx) ? FORM_MUL : 1) * gunStat(k, mx).over;
+export const gunDps = (k, lv, mx = '') => { const g = gunStat(k, mx); return (gunDmg(k, lv, mx) * (1 + RULES.hitMore * (g.hits - 1))) / g.cd; };
+// ── 조합: 재료 무기의 특성 하나를 그 단계 그대로 옮겨 온다. 레벨은 오르지 않는다. 값은 좋은 특성일수록, 단계와 대상 레벨이 높을수록 비싸다
+export const MIX_COST = { p: 300, s: 300, b: 280, d: 260, r: 220, a: 200, f: 200, c: 160, h: 140 };
+export const mixCost = (a, o, e) => Math.round((MIX_COST[e] * (trN(o.mx, e) - trN(a.mx, e)) * (1 + 0.1 * (a.lv - 1))) / 10) * 10;
+// 조합할 수 없는 까닭. 할 수 있으면 빈 글자. a 대상, o 재료 { k, lv, mx }
+export const mixWhy = (a, o, e) => (!isGun(a.k) || !isGun(o.k) ? '무기끼리만 조합할 수 있습니다' : o.lv < a.lv ? `재료는 Lv.${a.lv} 이상이어야 합니다` : !Object.hasOwn(EL, e) || !trN(o.mx, e) ? '재료에 없는 특성입니다' : trN(o.mx, e) <= trN(a.mx, e) ? '이미 같거나 더 높은 단계입니다' : !trN(a.mx, e) && trKeys(a.mx).length >= RULES.traitKinds ? `특성은 ${RULES.traitKinds}개까지입니다` : '');
+export const mixIn = (a, o, e) => a.mx + (a.mx.includes('.') ? '' : '.') + e.repeat(trN(o.mx, e) - trN(a.mx, e));
 // 글씨가 보이는 거리(칸): 상대 이름, 몬스터 이름, 꾸러미 단계, 전리품 이름, 시설 이름(2D). hp·part = 몬스터와 상대 부품의 체력바가 보이는 거리
 export const NEAR_TXT = { hp: 18, name: 24, mob: 12, bundle: 26, loot: 9, spot: 9 };
 // 믿을 수 없는 특성 글자열을 규칙에 맞는 만큼만 남긴다
-export const mixOf = (k, lv, mx = '') => { if (!isGun(k)) return ''; const el = PARTS[k].el; let o = el, own = false; for (const e of String(mx)) { if (e === el && !own) own = true; else if (canTrait(k, lv, o, e)) o += e; } return o; };   // 타고난 특성은 늘 맨 앞에 있다
+export const mixOf = (k, lv, mx = '') => {
+  if (!isGun(k)) return ''; const el = PARTS[k].el, [A, B = ''] = String(mx).split('.'); let o = el, own = false, x = '';
+  for (const e of A) { if (e === el && !own) own = true; else if (canTrait(k, lv, o, e)) o += e; }   // 타고난 특성은 늘 맨 앞에 있다
+  for (const e of B) { const K = trKeys(o + x); if (Object.hasOwn(EL, e) && trN(o + x, e) < RULES.traitMax && (K.includes(e) || K.length < RULES.traitKinds)) x += e; } return x ? `${o}.${x}` : o;
+};
 // 레벨이 붙은 채로 얻은 무기: 타고난 특성은 그대로 두고 나머지 점수를 무작위 특성에 쓴다. R = 시드 난수
-export const rollMix = (k, lv, R, mx = '') => { let o = mixOf(k, lv, mx); while (ptsOf(k, lv, o) > 0) { const L = EL_KEYS.filter((e) => canTrait(k, lv, o, e)); if (!L.length) break; o += L[Math.floor(R() * L.length)]; } return o; };
+export const rollMix = (k, lv, R, mx = '') => { let o = mixOf(k, lv, mx); while (ptsOf(k, lv, o) > 0) { const L = EL_KEYS.filter((e) => canTrait(k, lv, o, e)); if (!L.length) break; o = addEl(o, L[Math.floor(R() * L.length)]); } return o; };
 // 직접 가장 많이 올린 특성(타고난 1단계는 빼고 센다). 같으면 먼저 고른 것. 아직 올리지 않았으면 빈 글자
 export const subOf = (mx) => { let b = '', bn = 0; for (const e of trKeys(mx)) { const n = trN(mx, e) - (e === mx[0] ? 1 : 0); if (n > bn) { bn = n; b = e; } } return b; };
 // ── 변형: 두 특성을 3단계씩 올리거나(두 글자), 한 특성을 끝까지 올리면(한 글자) 모습과 필살기가 바뀌고 피해가 25% 오른다

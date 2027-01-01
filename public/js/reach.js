@@ -1,11 +1,10 @@
-// VERSION: v13.0.0 — 2027-01-01 — 겹침 층(heat): 무기가 겹쳐 공격력이 오르는 곳의 바깥선을 세기별로 나눈다
+// VERSION: v15.0.0 — 2027-01-01 — 초당 피해는 data.js 의 gunDps 를 쓴다
 // 모양은 배의 앞을 0 으로 하는 각도 NA 개의 거리와, 마지막 칸의 최소 거리(박격포의 빈 가운데)로 된 배열이다.
-import { PARTS, DIR_A, reachAt, allRound, midOf, isGun, gunMul, formOf, FORM_MUL, trN } from '../shared/data.js';
+import { PARTS, DIR_A, reachAt, allRound, midOf, isGun, gunDps } from '../shared/data.js';
 
 export const NA = 96;
 const TAU = Math.PI * 2, STEP = [0.34, 0.58, 0.82], wrap = (a) => a - Math.round(a / TAU) * TAU, one = new Map();
-// 무기 하나의 초당 피해(배의 능력치 제외). 겹친 세기와 상태창에 쓴다
-export const gunDps = (k, lv, mx = '') => (PARTS[k].dmg * gunMul(lv, mx) * (formOf(mx) ? FORM_MUL : 1) * (PARTS[k].n || (k === 'poison' ? 8 : 1)) * (1 + 0.25 * trN(mx, 'b')) * (1 + 0.08 * trN(mx, 's'))) / PARTS[k].cd;
+export { gunDps };
 export function gunShape(k, mul, dir = 0) {
   const h = `${k}/${mul}/${allRound(k) ? 0 : dir}`; let s = one.get(h); if (s) return s; if (one.size > 300) one.clear();
   s = new Float32Array(NA + 1); for (let i = 0; i < NA; i++) s[i] = reachAt(k, mul, wrap((i / NA) * TAU - DIR_A[dir])); s[NA] = PARTS[k].min || 0; one.set(h, s); return s;

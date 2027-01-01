@@ -1,6 +1,6 @@
-// VERSION: v14.0.0 — 2027-01-01 — 돌진·충돌 피해·능력치·기지 능력 삭제, 무기에서 가장 가까운 부품부터 공격(closest·aimAt), 스킬 칸 레벨 해금, 선원실에 재료 넣기(feedShip), 기지 레벨 효과
+// VERSION: v15.0.0 — 2027-01-01 — 무기를 스탯 6가지(gunStat)로 쏨(fireOne·hitArea·carParts), 특성을 골라야 레벨업 계속(feed·trait), 조합(combine)
 // 게임 규칙 엔진. 화면·통신을 모르며 서버와 브라우저(혼자 하기)가 같은 코드를 돌린다. 모든 난수는 시드에서 나온다.
-import { TICK, RULES, PARTS, WEAPONS, UTILS, PART_KEYS, FORMS, FORM_MUL, FORM_PAIR, formOf, ultOf, baseXp, baseCost, matXp, itemXp, addXp, needXp, canFeed, canTrait, ptsOf, parseKey, trN, ITEMS, ITEM_KEYS, BOXES, DRAWS, DRAW_P, OBJS, BUNDLE, TIERS, inTier, tierText, WALLS, wallTier, fixCost, bundleRec, reachCap, reachAt, allRound, DIRS, DIR_A, sizeAt, lightOf, CLASSES, CLASS_KEYS, MOBS, MOB_KEYS, PICKUPS, DIFF, mobHpMul, mobAtkMul, mobTotal, speedAt, rangeAt, bodyGain, SHIP_NAMES, shipStage, wd, lvMul, partHp, josa, isGun, isWall, gunMul, maxLvOf, midOf, footOf, footStep, mixOf, rollMix, subOf, partName, invKey, EL, levelFx, ultOpen } from './data.js';
+import { TICK, RULES, PARTS, WEAPONS, UTILS, PART_KEYS, FORMS, FORM_MUL, FORM_PAIR, formOf, ultOf, baseXp, baseCost, matXp, itemXp, addXp, needXp, canFeed, canTrait, ptsOf, parseKey, trN, ITEMS, ITEM_KEYS, BOXES, DRAWS, DRAW_P, OBJS, BUNDLE, TIERS, inTier, tierText, WALLS, wallTier, fixCost, bundleRec, reachCap, reachAt, allRound, DIRS, DIR_A, sizeAt, lightOf, CLASSES, CLASS_KEYS, MOBS, MOB_KEYS, PICKUPS, DIFF, mobHpMul, mobAtkMul, mobTotal, speedAt, rangeAt, bodyGain, SHIP_NAMES, shipStage, wd, lvMul, partHp, josa, isGun, isWall, gunMul, gunStat, gunDps, addEl, mustPick, mixWhy, mixCost, mixIn, maxLvOf, midOf, footOf, footStep, mixOf, rollMix, subOf, partName, invKey, EL, levelFx, ultOpen } from './data.js';
 import { key, whyNot, autoSpot, roomFor, baseOf, CORE_AT, usedN, dirOf, boxOf, bodyN, coreOf, hullLines, partAt, touching } from './build.js';
 import { think } from './bot.js';
 import { log } from './log.js';
@@ -108,10 +108,10 @@ export class Game {
     }
     for (const q of p.guns) {
       let crew = 0; const d = PARTS[q.k], mx = q.mx = q.mx?.includes(d.el) ? q.mx : d.el + (q.mx || ''); for (const u of all) if (u.k === 'crew' && touching(u, q)) crew += PARTS.crew.v * (1 + (u.lv - 1) * 0.5);
-      q.form = formOf(mx); q.cd ??= this.R() * d.cd;
-      // 특성: 공속 +8%, 탄 개수 = 반 위력 탄 0.25발, 범위 +8%와 터지는 탄. 공격력 특화는 gunMul 에, 맞은 적에게 걸리는 것은 hex 에 있다. 변형하면 피해 +25%
-      q.rate = Math.min(1 + crew, 2) * (1 + 0.08 * trN(mx, 's')); q.pw = gunMul(q.lv, mx) * (q.form ? FORM_MUL : 1); q.bar = 0.25 * trN(mx, 'b'); q.sp = trN(mx, 'a'); q.ar = 1 + 0.08 * q.sp; q.rr = trN(mx, 'r'); q.sub = subOf(mx); q.hex = hexOf(mx, d.cd / (d.n || (q.k === 'poison' ? 8 : 1)));
-      val += 20 * q.pw * q.rate * (1 + q.bar * 0.5) * (1 + q.sp * 0.08 + (trN(mx, 'c') + trN(mx, 'f') + q.rr + trN(mx, 'd')) * 0.06);
+      q.form = formOf(mx); const gs = q.g = gunStat(q.k, mx), g0 = gunStat(q.k); q.cd ??= this.R() * gs.cd;
+      // 스탯 6가지는 q.g(gunStat)에 있다. 공격력 특화는 gunMul 에, 맞은 적에게 걸리는 것은 hex 에 있다. 변형하면 피해 +25%
+      q.rate = Math.min(1 + crew, 2) ; q.pw = gunMul(q.lv, mx) * (q.form ? FORM_MUL : 1) * gs.over; q.sub = subOf(mx); q.hex = hexOf(mx, gs.cd / Math.max(1, gs.hits * 0.6));
+      val += (20 * q.rate * gunDps(q.k, q.lv, mx)) / gunDps(q.k, 1) * (1 + (gs.c.area - g0.c.area) * 0.24 + (trN(mx, 'c') + trN(mx, 'f') + trN(mx, 'r') + trN(mx, 'd')) * 0.06);
     }
     // 스킬 칸: 기지 레벨로 열린 칸(ultOpen)만 쓴다. 무기 종류마다 하나. 직접 고른 것(uk)을 그 칸에 두고, 남은 칸은 레벨이 높은 무기부터 채운다. 같은 무기가 여럿이면 레벨이 가장 높은 것의 모습을 따른다
     { const B = new Map(); for (const q of p.guns) { const b = B.get(q.k); if (!b || q.lv > b.lv || (q.lv === b.lv && q.form && !b.form)) B.set(q.k, q); } const us = Array(RULES.ultSlots).fill(null); p.uk.forEach((k, i) => { const q = B.get(k); if (q && i < V.slots) { us[i] = { k, f: q.form }; B.delete(k); } });
@@ -205,21 +205,31 @@ export class Game {
   // 경험치 넣기: b 는 { gold } 돈, { item } 1회용 아이템, 그 밖에는 부품. 문자열을 돌려주면 거절
   feed(p, ra, b, all) {
     if (ra && Number.isInteger(ra.x) && partAt(p.parts, ra.x, ra.y, ra.z)?.k === 'core') return this.feedShip(p, b, all);
-    const a = this.part(p, ra); if (!a) return '강화할 부품이 없습니다'; if (!canFeed(a.k)) return `${josa(PARTS[a.k].name, '은', '는')} 강화되지 않습니다`; if (a.lv >= maxLvOf(a.k)) return '이미 최고 레벨입니다';
+    const a = this.part(p, ra); if (!a) return '강화할 부품이 없습니다'; if (!canFeed(a.k)) return `${josa(PARTS[a.k].name, '은', '는')} 강화되지 않습니다`; if (a.lv >= maxLvOf(a.k)) return '이미 최고 레벨입니다'; if (mustPick(a.k, a.lv, a.mx)) return '특성을 먼저 고르세요';
     let left = -a.xp; for (let l = a.lv; l < maxLvOf(a.k); l++) left += needXp(a.k, l); const M = this.mat(p, b, left, all, a); if (typeof M === 'string') return M; const { v, name, use, back } = M;
-    const [lv, xp] = addXp(a.k, a.lv, a.xp, v), w0 = p.power, r = this.rewrite(p, a, lv, a.mx, xp); if (r !== true) { back(); return r; } use(); this.recalc(p);
+    const [lv, xp] = addXp(a.k, a.lv, a.xp, v, a.mx), w0 = p.power, r = this.rewrite(p, a, lv, a.mx, xp); if (r !== true) { back(); return r; } use(); this.recalc(p);
     if (lv > a.lv) { this.fx('level', p.x, p.z); this.msg(p, `${partName(a.k, lv, a.mx)} 달성!`, 'good'); }
     this.toMe(p, { e: 'feed', up: lv > a.lv, k: a.k, lv, mx: a.mx, xp, v, at: a.q ? [a.q.x, a.q.y, a.q.z] : 0 });
     log.info('BUILD', { event: 'feed', player: p.name, part: invKey(a.k, a.lv, a.mx, a.xp), mat: name, xp: v, after: invKey(a.k, lv, a.mx, xp), power_before: w0, power_after: p.power, time: this.time }); return true;
   }
-  // 특성 올리기: 무기 레벨이 하나 오를 때마다 받은 점수로 고른 특성을 한 단계 올린다. 조건을 채우면 모습과 필살기가 바뀐다
+  // 특성 고르기: 정해진 무기 레벨(pickEvery)마다 한 단계. 고르기 전에는 레벨이 더 오르지 않고, 고르면 남겨 둔 경험치로 이어서 오른다. 조건을 채우면 모습과 필살기가 바뀐다
   trait(p, ra, e) {
     const a = this.part(p, ra); if (!a || !isGun(a.k)) return '무기에만 특성이 있습니다'; e = String(e);
-    if (!canTrait(a.k, a.lv, a.mx, e)) return !Object.hasOwn(EL, e) ? '없는 특성입니다' : trN(a.mx, e) >= RULES.traitMax ? '이미 끝까지 올린 특성입니다' : ptsOf(a.k, a.lv, a.mx) < 1 ? '무기 레벨을 올리면 특성 점수를 얻습니다' : '특성 자리가 없습니다. 무기 레벨을 더 올리세요';
-    const mx = a.mx + e, f0 = formOf(a.mx), f1 = formOf(mx), w0 = p.power; this.rewrite(p, a, a.lv, mx, a.xp); this.recalc(p);
+    if (!canTrait(a.k, a.lv, a.mx, e)) return !Object.hasOwn(EL, e) ? '없는 특성입니다' : trN(a.mx, e) >= RULES.traitMax ? '이미 끝까지 올린 특성입니다' : ptsOf(a.k, a.lv, a.mx) < 1 ? `무기 레벨 ${RULES.pickEvery}마다 특성을 하나 고릅니다` : '특성 자리가 없습니다. 무기 레벨을 더 올리세요';
+    const mx = addEl(a.mx, e), f0 = formOf(a.mx), f1 = formOf(mx), w0 = p.power; let [lv, xp] = addXp(a.k, a.lv, a.xp, 0, mx); if (this.rewrite(p, a, lv, mx, xp) !== true) { lv = a.lv; xp = a.xp; this.rewrite(p, a, lv, mx, xp); } this.recalc(p);
     if (f1 !== f0) { this.fx('level', p.x, p.z); this.msg(p, `${josa(PARTS[a.k].name, '이', '가')} ${FORMS[f1].name}의 모습으로 바뀌었습니다! 필살기: ${FORMS[f1].ult}`, 'big'); }
-    this.toMe(p, { e: 'trait', form: f1 !== f0, k: a.k, lv: a.lv, mx, xp: a.xp, at: a.q ? [a.q.x, a.q.y, a.q.z] : 0 });
-    log.info('BUILD', { event: 'trait', player: p.name, part: a.k, lv: a.lv, trait: e, step: trN(mx, e), before: a.mx || 'none', after: mx, form_before: f0 || 'none', form_after: f1 || 'none', power_before: w0, power_after: p.power, time: this.time }); return true;
+    this.toMe(p, { e: 'trait', form: f1 !== f0, k: a.k, lv, mx, xp, at: a.q ? [a.q.x, a.q.y, a.q.z] : 0 });
+    log.info('BUILD', { event: 'trait', player: p.name, part: a.k, lv: a.lv, lv_after: lv, trait: e, step: trN(mx, e), before: a.mx || 'none', after: mx, form_before: f0 || 'none', form_after: f1 || 'none', power_before: w0, power_after: p.power, time: this.time }); return true;
+  }
+  // 조합: 재료 무기 b 의 특성 e 를 그 단계 그대로 a 에 옮긴다. 돈을 내고 재료는 사라진다. a 의 레벨과 경험치는 그대로다
+  combine(p, ra, rb, e) {
+    const a = this.part(p, ra), o = this.part(p, rb); e = String(e); if (!a) return '조합할 무기가 없습니다'; if (!o) return '재료가 없습니다'; if (a.q && a.q === o.q) return '자기 자신은 재료로 쓸 수 없습니다';
+    const ho = invKey(o.k, o.lv, o.mx, o.xp), why = mixWhy(a, o, e); if (why) return why; if (!a.q && !o.q && invKey(a.k, a.lv, a.mx, a.xp) === ho) return '자기 자신은 재료로 쓸 수 없습니다';
+    const c = mixCost(a, o, e), mx = mixIn(a, o, e), f0 = formOf(a.mx), f1 = formOf(mx), w0 = p.power, g0 = Math.floor(p.gold); if (p.gold < c) return `돈이 부족합니다. ${c}이 필요합니다`;
+    p.gold -= c; if (o.q) p.parts.delete(key(o.q.x, o.q.y, o.q.z)); else this.stockUp(p, o.k, o.lv, -1, o.mx, o.xp); this.rewrite(p, a, a.lv, mx, a.xp); this.recalc(p); this.fx('level', p.x, p.z);
+    this.msg(p, f1 !== f0 ? `${josa(PARTS[a.k].name, '이', '가')} ${FORMS[f1].name}의 모습으로 바뀌었습니다! 필살기: ${FORMS[f1].ult}` : `조합 성공! ${EL[e].name} ${trN(mx, e)}단계`, f1 !== f0 ? 'big' : 'good');
+    this.toMe(p, { e: 'trait', form: true, k: a.k, lv: a.lv, mx, xp: a.xp, at: a.q ? [a.q.x, a.q.y, a.q.z] : 0 });
+    log.info('BUILD', { event: 'combine', player: p.name, part: invKey(a.k, a.lv, a.mx, a.xp), mat: ho, trait: e, step: trN(mx, e), after: mx, cost: c, gold_before: g0, gold_after: Math.floor(p.gold), form_before: f0 || 'none', form_after: f1 || 'none', power_before: w0, power_after: p.power, time: this.time }); return true;
   }
   // 기지 경험치: 몬스터나 상대를 잡으면 얻는다. 가득 차면 저절로 레벨이 오른다
   gainXp(p, v) { if (p.state !== 'alive') return; p.xp += v; while (p.xp >= baseXp(p.n + 1)) { p.xp -= baseXp(p.n + 1); this.levelUp(p, 'xp'); } }
@@ -415,7 +425,7 @@ export class Game {
     if (src && o.hex) this.hex(p, src, o.hex, dmg);
     p.hurtT = this.time; this.charge(p, dmg * 0.04);
     if (p.shield > 0) { const a = Math.min(p.shield, dmg * (1 - cut)); p.shield -= a; dmg -= a; this.fx('shield', p.x, p.z, { who: p.id }); if (p.shield <= 0) { p.shield = 0; p.domeT = this.time + RULES.domeCd; log.debug('COMBAT', { event: 'dome_down', player: p.name, wait: RULES.domeCd, time: this.time }); } if (dmg <= 0) return; }
-    const w = this.closest(p, o.gx ?? x, o.gz ?? z);
+    const w = o.w && p.parts.get(key(o.w.x, o.w.y, o.w.z)) === o.w ? o.w : this.closest(p, o.gx ?? x, o.gz ?? z);   // o.w = 피격 개수로 함께 맞는 부품(carParts)
     if (!w) return;
     // 보호막 부품: 둘레 bubR 칸 안의 부품이 받을 피해를 정해진 양까지 대신 막는다
     for (const b of p.bubs) if (b.sh > 0 && footOf(w).some(([i, j]) => Math.max(Math.abs(w.x + i - b.x), Math.abs(w.z + j - b.z)) <= RULES.bubR)) { const a = Math.min(b.sh, dmg * (1 - cut)), [bx, bz] = this.world(p, b.x, b.z); b.sh -= a; dmg -= a; this.fx('bub', bx, bz, { r: r1((RULES.bubR + 0.5) * p.sz), who: p.id, i: [b.x, b.z], off: b.sh <= 0 ? 1 : 0 }); if (b.sh <= 0) { b.sh = 0; b.shT = this.time + RULES.domeCd; } if (dmg <= 0) return; }
@@ -528,52 +538,47 @@ export class Game {
   }
   after(t, f) { this.later.push({ t: this.time + t, f }); }
   strike(p, t, dmg, o) { if (t.parts) this.hitCar(t, o.x, o.z, dmg, p, o); else this.hitMob(t, dmg, p, o); }
-  // 추가 탄: 탄 개수 특성(위력 50%, 소수점은 확률). 다른 적을 고르거나 조금 벌려 쏜다
-  fire(p, q) {
-    const ok = this.fireOne(p, q, 0), k = q.k; if (!ok || !q.bar || k === 'missile' || k === 'drone' || k === 'tesla') return ok;
-    const c = Math.floor(q.bar) + (this.R() < q.bar % 1 ? 1 : 0); for (let i = 1; i <= c; i++) this.fireOne(p, q, i, 0.5);
-    return ok;
+  // 배에서 한 번에 맞는 부품들: 무기 자리(gx, gz)에서 가장 가까운 것부터 n개. 둘째부터는 첫 부품에서 반지름 R 안에 있는 것, line 이면 쏘는 쪽으로 늘어선 것. [부품, 피해 배율]: 앞의 벽이 막아 준 부품은 coverMul 배
+  carParts(t, gx, gz, n, R, line = null) {
+    const w = this.closest(t, gx, gz); if (!w || n < 2) return w ? [[w, 1]] : []; const L = [], [x0, z0] = this.world(t, ...midOf(w));
+    for (const q of t.parts.values()) { if (q === w || PARTS[q.k].type === 'lift') continue; const [x, z] = this.world(t, ...midOf(q)), a = wd(x - gx), b = wd(z - gz), h = (0.5 + footStep(q.k, q.lv) * 0.5) * t.sz; if (line ? a * line[0] + b * line[1] > 0 && Math.abs(a * line[1] - b * line[0]) < h * 0.8 + R * 0.5 : hyp(wd(x - x0), wd(z - z0)) < R + h) L.push([hyp(a, b), q]); }
+    L.sort((a, b) => a[0] - b[0]); const o = [[w, 1]], c = isWall(w.k) ? RULES.coverMul : 1; for (let i = 0; i < L.length && o.length < n; i++) o.push([L[i][1], isWall(L[i][1].k) ? 1 : c]); return o;
   }
-  fireOne(p, q, ex, mul = 1) {
-    const cc = RULES.ccMul, d = PARTS[q.k], st = p.st, bar = q.bar || 0, hex = q.hex, dmg = d.dmg * q.pw * mul * Math.max(1, (TICK * st.rate * q.rate) / d.cd), ar = st.area * q.ar, [x, z] = this.world(p, ...this.gunAt(p, q)), y = q.y + 1.2;
-    const range = this.gunReach(p, q);
-    let F = this.focusOf(p), only = F || undefined; const near = (a, b, r) => { let L = [...this.near(a, b, r)]; if (!allRound(q.k) && a === x && b === z) L = L.filter(([m, e]) => this.inReach(p, q, x, z, m, e)); return F ? L.filter((e) => e[0] === F) : L; };
-    let t = F ? (this.inReach(p, q, x, z, F, F.parts ? this.edge(F, x, z) : Math.hypot(wd(F.x - x), wd(F.z - z)) - F.r) ? F : null) : this.target(p, x, z, range, q); if (!t) return false;
+  // 넓은 공격: (x, z) 둘레 R 안의 적과 배 부품을 가까운 것부터 n개까지. 첫 대상은 100%, 나머지는 hitMore 배
+  hitArea(p, x, z, R, n, dmg, o) {
+    const C = []; for (const [m, e] of this.near(x, z, R)) if (!o.only || m === o.only) C.push([e, m, null]);
+    for (const q of this.players) if (q !== p && q.state === 'alive' && (!o.only || q === o.only) && Math.abs(wd(q.x - x)) < R + q.br) { const e = this.edge(q, x, z); if (e < R) this.carParts(q, o.gx, o.gz, n, R).forEach(([w, c], i) => C.push([Math.max(0, e) - 1 + i * 0.4, q, w, c])); }
+    C.sort((a, b) => a[0] - b[0]); for (let i = 0; i < C.length && i < n; i++) { const [, t, w, c = 1] = C[i], v = dmg * (i ? RULES.hitMore : 1) * c; if (w) this.hitCar(t, x, z, v, p, { ...o, w }); else { const a = Math.atan2(wd(t.x - x), wd(t.z - z)); this.hitMob(t, v, p, { ...o, dx: Math.sin(a), dz: Math.cos(a) }); } }
+  }
+  // 쏘기. 스탯 6가지가 모두 여기에서 쓰인다: 공격력 dmg, 범위 R, 탄 빠르기 fly, 피격 개수 n (공격속도는 stepCar, 내구도는 recalc)
+  fire(p, q) {
+    const G = q.g, cc = RULES.ccMul, k = q.k, st = p.st, hex = q.hex, dmg = PARTS[k].dmg * q.pw * Math.max(1, (TICK * st.rate * q.rate) / G.cd), R = G.r * st.area, [x, z] = this.world(p, ...this.gunAt(p, q)), y = q.y + 1.2, range = this.gunReach(p, q);
+    let F = this.focusOf(p), only = F || undefined, t = F ? (this.inReach(p, q, x, z, F, F.parts ? this.edge(F, x, z) : Math.hypot(wd(F.x - x), wd(F.z - z)) - F.r) ? F : null) : this.target(p, x, z, range, q); if (!t) return false;
     if (BUNDLE[t.t]) { const m = this.openBundle(p, t); if (F === t) F = only = m; t = m; }                     // 꾸러미를 쏘면 지키던 대장이 나와 바로 맞는다
-    if (ex && !t.parts) { const L0 = [...near(x, z, range)]; if (L0.length > 1) t = L0[Math.floor(this.R() * L0.length)][0]; }
-    const T = t.parts ? this.aimAt(t, x, z) : t;                              // 배는 이 무기에서 가장 가까운 부품을 겨눈다
-    const line = q.k === 'ballista' || q.k === 'rail' || q.k === 'laser', fan = ex && line ? (ex % 2 ? 1 : -1) * Math.ceil(ex / 2) * 0.16 : 0, D0 = Math.hypot(wd(T.x - x), wd(T.z - z)), A0 = Math.atan2(wd(T.x - x), wd(T.z - z)) + fan, dx = Math.sin(A0) * D0, dz = Math.cos(A0) * D0, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, gx = x, gz = z, o = { dx: ux, dz: uz, x, z, gx, gz, cc, hex }; q.aim = Math.atan2(ux, uz);
-    const shot = (k, tx, tz, e = {}) => this.fx('shot', x, z, { k, y: r1(y), tx: r1(tx), tz: r1(tz), who: p.id, i: key(q.x, q.y, q.z), v: q.form ? 1 : 0, l: q.lv, m: q.sub || 0, ...e });
-    // 범위 속성을 섞은 단일 공격 무기는 맞은 자리가 조금 터진다
-    const burst = (x, z) => { if (q.sp && d.el !== 'a') { const r = 1.2 + q.sp * 0.25; if (d.cd > 0.3 || this.R() < 0.35) this.fx('pop', x, z, { r: r1(r) }); this.blast(p, x, z, r, dmg * q.sp * 0.1, { only, cc, gx, gz }); } if (q.rr && !line && !F) through(x, z); };
-    // 관통: 맞은 적 뒤로 단계마다 1.6칸, 한 마리씩 더 꿰뚫는다(위력 절반)
-    const through = (x, z) => { const E = 2 + q.rr * 1.6, H = []; for (const [m] of this.near(x + ux * E / 2, z + uz * E / 2, E / 2 + 1)) { const a = wd(m.x - x), b = wd(m.z - z), f = a * ux + b * uz; if (m !== t && f > 0 && f < E && Math.abs(a * uz - b * ux) < m.r + 0.6) H.push([f, m]); } H.sort((a, b) => a[0] - b[0]).slice(0, q.rr).forEach(([, m]) => this.hitMob(m, dmg * 0.5, p, { ...o, kb: cc })); if (H.length && (d.cd > 0.3 || this.R() < 0.3)) this.fx('pierce', x, z, { tx: r1(x + ux * E), tz: r1(z + uz * E) }); };
-    if (q.k === 'mg') { shot('mg', T.x, T.z); this.after(L / 60, () => { this.strike(p, t, dmg, { ...o, kb: 1.5 * cc }); burst(T.x, T.z); }); }
-    else if (q.k === 'cannon' || q.k === 'mortar') { const f = q.k === 'mortar' ? 0.7 + L / 32 : L / 26, tx = T.x + (T.vx || 0) * f, tz = T.z + (T.vz || 0) * f; shot(q.k, tx, tz, { t: r2(f) }); this.after(f, () => { this.fx('boom', tx, tz, { r: r1(d.r * ar) }); this.blast(p, tx, tz, d.r * ar, dmg, { only, kb: 9 * cc, air: true, cc, hex, gx, gz }); burst(tx, tz); }); }
-    else if (line) {
-      const E = this.gunReach(p, q, A0), big = q.k === 'rail' ? 0.6 : 0, V = q.k === 'ballista' ? 55 : 400; shot(q.k, x + ux * E, z + uz * E);
-      const H = []; for (const [m] of near(x + ux * E / 2, z + uz * E / 2, E / 2)) { const a = wd(m.x - x), b = wd(m.z - z), f = a * ux + b * uz, s = Math.abs(a * uz - b * ux); if (f > 0 && f < E && s < m.r + (0.55 + big) * ar) H.push([f, m]); }
-      H.sort((a, b) => a[0] - b[0]).forEach(([f, m], i) => this.after(f / V, () => this.hitMob(m, dmg * Math.max(0.2, Math.min(1, 0.75 + 0.05 * q.rr) ** i), p, { ...o, kb: (q.k === 'laser' ? 0.3 : 6) * cc })));   // 꿰뚫을 때마다 25% 약해진다
-      if (t.parts || q.sp) this.after(L / V, () => { if (t.parts) this.hitCar(t, x, z, dmg, p, o); burst(T.x, T.z); });
-    } else if (q.k === 'tesla') {
-      const pts = [], seen = new Set(); let c = t, cx = x, cz = z;
-      for (let i = 0; c && i < d.n + Math.floor(bar * 2) + q.rr; i++) {
-        seen.add(c); { const e = c === t ? T : c; pts.push(r1(e.x), r1(e.z)); }; this.strike(p, c, dmg * Math.min(1, 0.9 + 0.02 * q.rr) ** i, o); cx = c.x; cz = c.z; c = null; let bd = 6.5 * ar;
-        for (const [m, e] of near(cx, cz, bd)) if (!seen.has(m) && e < bd) { bd = e; c = m; }
-      }
+    const n = Math.floor(G.hits + 1e-6) + (this.R() < (G.hits + 1e-6) % 1 ? 1 : 0), T = t.parts ? this.aimAt(t, x, z) : t;   // 배는 이 무기에서 가장 가까운 부품을 겨눈다
+    const dx = wd(T.x - x), dz = wd(T.z - z), L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, o = { dx: ux, dz: uz, x, z, gx: x, gz: z, cc, hex }, fly = (d) => Math.max(0.05, d / G.vel); q.aim = Math.atan2(ux, uz);
+    const shot = (tx, tz, e = {}) => this.fx('shot', x, z, { k, y: r1(y), tx: r1(tx), tz: r1(tz), who: p.id, i: key(q.x, q.y, q.z), v: q.form ? 1 : 0, l: q.lv, m: q.sub || 0, ...e }), part = (i) => dmg * (i ? RULES.hitMore : 1);
+    if (k === 'mg' || k === 'ballista' || k === 'rail' || k === 'laser') {
+      // 곧은 탄: 폭 R 의 한 줄에서 앞에 있는 것부터 n개를 꿰뚫는다
+      const E = this.gunReach(p, q, q.aim), W = R * 0.75, far = k === 'mg' ? Math.min(E, L + 2) : E, D = (d) => (G.vel === Infinity ? 0 : d / G.vel), kb = { mg: 1.5, laser: 0.5, ballista: 6, rail: 6 }[k] * cc, H = [];
+      for (const [m] of this.near(x + (ux * E) / 2, z + (uz * E) / 2, E / 2)) { if (F && m !== F) continue; const a = wd(m.x - x), b = wd(m.z - z), f = a * ux + b * uz; if (f > 0 && f < E && Math.abs(a * uz - b * ux) < m.r + W) H.push([f, m, null]); }
+      if (t.parts) this.carParts(t, x, z, n, R, [ux, uz]).forEach(([w, c], i) => H.push([L - 0.5 + i * 0.9, t, w, c])); else if (!H.some((h) => h[1] === t)) H.push([L, t, null]); H.sort((a, b) => a[0] - b[0]);
+      const s = { t: r2(k === 'laser' ? Math.min(0.3, (G.cd / (st.rate * q.rate)) * 1.1) : Math.max(0.03, D(far))) }; shot(x + ux * far, z + uz * far, s); if (k === 'mg') for (let i = 1; i < 3; i++) this.after(i * 0.07, () => { if (p.state === 'alive') shot(x + ux * far, z + uz * far, s); });   // 기관총은 한 번에 세 줄기로 보인다(모습만)
+      H.slice(0, n).forEach(([f, m, w, c], i) => { const hit = () => (w ? this.hitCar(m, x, z, part(i) * c, p, { ...o, w }) : this.hitMob(m, part(i), p, { ...o, kb })); if (D(f)) this.after(D(f), hit); else hit(); });
+    } else if (k === 'tesla') {
+      // 번개: 맞은 적에서 가까운 적으로 옮겨 간다. 옮겨 가는 거리는 범위를 따른다
+      const pts = []; if (t.parts) this.carParts(t, x, z, n, R).forEach(([w, c], i) => { const [a, b] = this.world(t, ...midOf(w)); pts.push(r1(a), r1(b)); this.hitCar(t, x, z, part(i) * c, p, { ...o, w }); });
+      else { const seen = new Set(); let c = t; for (let i = 0; c && i < n; i++) { seen.add(c); pts.push(r1(c.x), r1(c.z)); this.hitMob(c, part(i), p, o); let b = null, bd = 1.5 + R * 2; if (!F) for (const [m, e] of this.near(c.x, c.z, bd)) if (!seen.has(m) && e < bd) { bd = e; b = m; } c = b; } }
       this.fx('bolt', x, z, { y: r1(y), pts, i: key(q.x, q.y, q.z), who: p.id, l: q.lv, m: q.sub || 0 });
-    } else if (q.k === 'missile') {
-      const L2 = [...near(x, z, range)].map((e) => e[0]), n = d.n + Math.round(bar * 3);
-      for (let i = 0; i < n; i++) { const m = t.parts && i % 2 === 0 ? T : L2.length ? L2[Math.floor(this.R() * L2.length)] : T, f = 0.5 + i * 0.07 + Math.hypot(wd(m.x - x), wd(m.z - z)) / 40, tx = m.x, tz = m.z; shot('missile', tx, tz, { t: r2(f) }); this.after(f, () => { this.fx('boom', tx, tz, { r: r1(d.r * ar) }); this.blast(p, tx, tz, d.r * ar, dmg, { only, kb: 5 * cc, hex, gx, gz }); if (!i) burst(tx, tz); }); }
-    } else if (q.k === 'drone') {
-      const L2 = [...near(x, z, range)].map((e) => e[0]), n = d.n + Math.round(bar * 2.5);
-      for (let i = 0; i < n; i++) { const m = t.parts && i % 2 === 0 ? t : L2.length ? L2[Math.floor(this.R() * L2.length)] : t, M = m === t ? T : m, f = 0.15 + i * 0.09 + Math.hypot(wd(M.x - x), wd(M.z - z)) / 38; shot('drone', M.x, M.z, { t: r2(f) }); this.after(f, () => { this.strike(p, m, dmg, { ...o, kb: cc }); if (!i) burst(M.x, M.z); }); }
-    } else if (q.k === 'poison') {
-      const f = L / 24, tx = T.x, tz = T.z, r = d.r * ar, sx = ex ? (this.R() - 0.5) * r * 2 : 0; shot('poison', tx + sx, tz, { t: r2(f) });
-      for (let i = 0; i < 8; i++) this.after(f + i * 0.5, () => { if (p.state !== 'alive') return; this.fx('cloud', tx + sx, tz, { r: r1(r) }); this.blast(p, tx + sx, tz, r, dmg, { only, slow: 0.5, hex, gx, gz }); });
-    } else if (q.k === 'gravity') {
-      const f = L / 30, tx = T.x, tz = T.z, r = d.r * ar; shot('gravity', tx, tz, { t: r2(f) });
-      this.after(f, () => { this.fx('hole', tx, tz, { r: r1(r) }); this.blast(p, tx, tz, r, dmg, { only, kb: -14 * cc, slow: 1.5 * cc, hex, gx, gz }); burst(tx, tz); });
+    } else if (k === 'missile' || k === 'drone') {
+      // 추적: n발이 대상과 그 둘레(범위)의 적을 하나씩 따라간다. 남는 탄은 처음 대상에게 간다
+      const A = t.parts ? this.carParts(t, x, z, n, R).map(([w, c]) => [t, w, c]) : [[t, null]]; if (!t.parts && !F) for (const [m] of [...this.near(t.x, t.z, 2 + R * 1.5)].sort((a, b) => a[1] - b[1])) { if (A.length >= n) break; if (m !== t) A.push([m, null]); }
+      for (let i = 0; i < n; i++) { const [m, w, c] = A[i] || A[0], [tx, tz] = w ? this.world(m, ...midOf(w)) : [m.x, m.z], f = 0.1 + i * 0.07 + fly(Math.hypot(wd(tx - x), wd(tz - z))); shot(tx, tz, { t: r2(f) }); this.after(f, () => { if (k === 'missile') this.fx('boom', tx, tz, { r: 1.5 }); if (w) this.hitCar(m, x, z, part(i) * c, p, { ...o, w }); else this.hitMob(m, part(i), p, { ...o, kb: (k === 'missile' ? 4 : 1) * cc }); }); }
+    } else {
+      // 떨어져 터지는 탄. 움직이는 배는 앞질러 겨눈다. 독구름은 공격력을 2초 동안 네 번에 나눠 준다
+      const f = fly(L) + (k === 'mortar' ? 0.25 : 0), tx = T.x + (T.vx || 0) * f, tz = T.z + (T.vz || 0) * f, O = { ...o, only }; shot(tx, tz, { t: r2(f) });
+      if (k === 'poison') for (let i = 0; i < 4; i++) this.after(f + i * 0.5, () => { if (p.state !== 'alive') return; this.fx('cloud', tx, tz, { r: r1(R) }); this.hitArea(p, tx, tz, R, n, dmg / 4, { ...O, slow: 0.5 }); });
+      else this.after(f, () => { if (k === 'gravity') { this.fx('hole', tx, tz, { r: r1(R) }); this.hitArea(p, tx, tz, R, n, dmg, { ...O, kb: -14 * cc, slow: 1.5 * cc }); } else { this.fx('boom', tx, tz, { r: r1(R) }); this.hitArea(p, tx, tz, R, n, dmg, { ...O, kb: 9 * cc, air: true }); } });
     }
     return true;
   }
@@ -652,7 +657,7 @@ export class Game {
     if (p.ultOn > 0) this.stepUlt(p, dt);
     if (p.safe) { for (const q of p.parts.values()) q.hp = Math.min(q.mhp, q.hp + q.mhp * 0.05 * dt); return; }   // 간이 안전구역 안에서는 서로 공격하지 못한다
     if (still) return;
-    const quick = (this.time < p.chT ? 1 - p.chV : 1) * (p.ultOn > 0 && FORMS[p.ultF]?.t === 'volley' ? FORMS[p.ultF].x : 1); for (const q of p.guns) { if (q.jamT > this.time) continue; if ((q.cd -= dt * st.rate * q.rate * quick) > 0) continue; const over = q.cd; q.cd = this.fire(p, q) ? Math.max(0, PARTS[q.k].cd + over) : 0.12; if (p.state !== 'alive') return; }
+    const quick = (this.time < p.chT ? 1 - p.chV : 1) * (p.ultOn > 0 && FORMS[p.ultF]?.t === 'volley' ? FORMS[p.ultF].x : 1); for (const q of p.guns) { if (q.jamT > this.time) continue; if ((q.cd -= dt * st.rate * q.rate * quick) > 0) continue; const over = q.cd; q.cd = this.fire(p, q) ? Math.max(0, q.g.cd + over) : 0.12; if (p.state !== 'alive') return; }
   }
   // 두 기지의 겉모양(볼록 다각형)이 겹친 깊이와 밀어낼 방향. 안 겹치면 null (분리축 검사)
   overlap(a, b) {
@@ -797,7 +802,7 @@ export class Game {
 }
 
 // 정비(방벽 안)에서만 받는 명령
-export const DOCKED = new Set(['fix', 'strip', 'feed', 'trait', 'buy', 'place', 'move', 'turn', 'remove', 'arrange', 'mountAll']);
+export const DOCKED = new Set(['fix', 'strip', 'feed', 'trait', 'combine', 'buy', 'place', 'move', 'turn', 'remove', 'arrange', 'mountAll']);
 const COMMANDS = {
   // 스킬: i = 칸 번호(0~3). 주지 않으면 다 찬 칸 가운데 첫 번째
   ult(g, p, m) {
@@ -818,6 +823,7 @@ const COMMANDS = {
   strip(g, p) { const L = [...p.parts.values()].filter((q) => q.y === 1 && q.k !== 'core'); if (!L.length) return '뗄 부품이 없습니다'; for (const q of L) g.stow(p, q); g.recalc(p); g.msg(p, `부품 ${L.length}개를 떼어 보관함에 넣었습니다`, 'good'); log.info('BUILD', { event: 'strip', player: p.name, parts: L.length, time: g.time }); return true; },
   feed: (g, p, m) => g.feed(p, m.a, m.b, !!m.all),
   trait: (g, p, m) => g.trait(p, m.a, m.e),
+  combine: (g, p, m) => g.combine(p, m.a, m.b, m.e),
   level: (g, p) => g.levelUp(p),
   // 클릭한 몬스터, 기지, 꾸러미를 공격 대상으로 지정. 빈 곳을 클릭하면 풀린다
   target(g, p, m) {

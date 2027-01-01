@@ -1,4 +1,4 @@
-// VERSION: v14.0.0 — 2027-01-01 — 스킬 칸 해금, 가까운 부품부터 공격, 벽이 막기, 띄워 놓기, 선원실에 재료 넣기
+// VERSION: v15.0.0 — 2027-01-01 — 여러 부품이 함께 맞아도 가장 가까운 부품이 가장 많이 맞는지 확인
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -25,10 +25,10 @@ test('기지 레벨 효과: 모습이 커지는 레벨마다 전체 보호막이
 });
 test('모든 무기는 자기 자신에게 가장 가까운 상대 부품부터 맞힌다', () => {
   for (const k of WEAPONS) for (const side of [0, Math.PI / 2, Math.PI]) {
-    const [g, p, q] = mk(2); g.growBody(q, 30); for (const o of [p, q]) o.god = false; const gun = put(g, p, k, 0, 1, { lv: 9, mx: PARTS[k].el }); for (const [x, z] of [[0, 3], [0, -4], [2, 0], [-2, 0], [1, 1], [-1, -2]]) put(g, q, 'wall', x, z, { lv: 20 });
+    const [g, p, q] = mk(2); g.growBody(q, 30); for (const o of [p, q]) o.god = false; const gun = put(g, p, k, 0, 1, { lv: 9, mx: PARTS[k].el }); for (const [x, z] of [[0, 3], [0, -4], [2, 0], [-2, 0], [1, 1], [-1, -2]]) put(g, q, 'wall', x, z, { lv: 6 });
     p.x = p.z = p.a = 0; gun.f = 0; g.recalc(p); p.st.crit = 0; q.a = side; q.x = 0; q.z = (k === 'mortar' ? 9 : 4) + p.br + q.br * 0.6; const [gx, gz] = g.world(p, ...midOf(gun));
     const want = [...q.parts.values()].filter((o) => o.y === 1).map((o) => { const [x, z] = g.local(q, gx, gz), [mx, mz] = midOf(o), h = 0.5 * footOf(o).length ** 0.5; return [Math.hypot(Math.max(0, Math.abs(mx - x) - h), Math.max(0, Math.abs(mz - z) - h)), o]; }).sort((a, b) => a[0] - b[0]), near = want.filter((w) => w[0] < want[0][0] + 1e-6).map((w) => w[1]); assert.ok(near.includes(g.closest(q, gx, gz)), k);
-    const pos = [q.x, q.z], f = { ...p.inp }; let hit = null; for (let i = 0; i < 240 && !hit; i++) { p.focus = q; [q.x, q.z] = pos; p.x = p.z = p.vx = p.vz = q.vx = q.vz = 0; p.a = 0; q.a = side; p.inp = f; q.guns = []; g.step(); g.flushEvents(); hit = [...q.parts.values()].find((o) => o.hp < o.mhp - 1e-6); } assert.ok(hit, `${k} 맞힘`); assert.ok(near.includes(hit), `${k} ${side.toFixed(1)}: ${hit.k} ${hit.x},${hit.z} / ${near.map((o) => `${o.x},${o.z}`)}`);
+    const pos = [q.x, q.z], f = { ...p.inp }; let hit = null; for (let i = 0; i < 240 && !hit; i++) { p.focus = q; [q.x, q.z] = pos; p.x = p.z = p.vx = p.vz = q.vx = q.vz = 0; p.a = 0; q.a = side; p.inp = f; q.guns = []; g.step(); g.flushEvents(); hit = [...q.parts.values()].filter((o) => o.hp < o.mhp - 1e-6).sort((a, b) => b.mhp - b.hp - a.mhp + a.hp)[0]; } assert.ok(hit, `${k} 맞힘`); assert.ok(near.includes(hit), `${k} ${side.toFixed(1)}: ${hit.k} ${hit.x},${hit.z} / ${near.map((o) => `${o.x},${o.z}`)}`);
   }
 });
 test('벽은 안쪽 부품을 지킨다: 앞을 막은 벽이 다 부서지기 전에는 뒤의 무기가 다치지 않는다', () => {

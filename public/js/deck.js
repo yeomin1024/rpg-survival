@@ -1,10 +1,10 @@
-// VERSION: v14.0.0 — 2027-01-01 — 부품 위 경험치 게이지, 선원실 단계별 높이와 끌 때 모습
+// VERSION: v15.0.0 — 2027-01-01 — 특성을 골라야 하는 무기 표시(mustPick)
 // 화면만 맡는다. 무엇을 고르고 어디에 놓을지는 dock.js 가 정하고, 놓을 수 있는지는 shared/build.js 의 규칙을 그대로 쓴다.
 // 좌표는 배의 칸 좌표(x 오른쪽, z 앞)다. 배의 크기·기울기는 vis 의 행렬이 맡는다.
 import * as THREE from '../vendor/three.module.min.js';
 import { geo, hasSlot, topMat, partMat, coreTall, PART_MODEL } from './models.js';
 import { fit } from './arms.js';
-import { PARTS, RULES, footOf, midOf, isGun, ptsOf, canFeed, lvColor, maxLvOf, needXp, shipStage, EL, trKeys, DIR_A, allRound } from '../shared/data.js';
+import { PARTS, RULES, footOf, midOf, isGun, mustPick, canFeed, lvColor, maxLvOf, needXp, shipStage, EL, trKeys, DIR_A, allRound } from '../shared/data.js';
 import { key, cellsOf } from '../shared/build.js';
 import { gunShape, heat } from './reach.js';
 import { TRAIT, WRENCH } from './ui.js';
@@ -95,7 +95,7 @@ export class Deck {
   marks(x, B) {
     const c = this.car(); if (!c || !this.g.visible || this.far > 0.4) return; const u = this.unit * this.zoom, big = u > 54; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     B.parts.forEach(([px, y, z, k, lv, , mx, xp = 0], i) => {
-      if (y !== 1 || key(px, y, z) === this.v.hide) return; const q = { x: px, z, k, lv, mx }, f = footOf(q).length > 1 ? 0.5 : 0, hp = B.hp?.[i] ?? 100, pts = isGun(k) && ptsOf(k, lv, mx) > 0, [a, b] = this.px(px + f, z - 0.5, 0.1);
+      if (y !== 1 || key(px, y, z) === this.v.hide) return; const q = { x: px, z, k, lv, mx }, f = footOf(q).length > 1 ? 0.5 : 0, hp = B.hp?.[i] ?? 100, pts = isGun(k) && mustPick(k, lv, mx) > 0, [a, b] = this.px(px + f, z - 0.5, 0.1);
       // 레벨과 그 아래 경험치 게이지. 고른 부품과 크게 볼 때는 숫자도 쓴다. 선원실은 배의 레벨과 경험치
       const core = k === 'core', n = core ? B.lv : lv, need = core ? B.my.xn : lv < maxLvOf(k) ? needXp(k, lv) : 0, now = core ? B.my.xp : xp;
       if (core || canFeed(k)) {

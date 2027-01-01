@@ -1,10 +1,10 @@
-// VERSION: v14.0.0 — 2027-01-01 — 부스터 삭제에 맞춤
+// VERSION: v15.0.0 — 2027-01-01 — 10레벨로 커질 때: 특성을 먼저 고른 무기로 확인
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
 import { docked } from './dock.js';
 import { key, whyNot, autoSpot, partAt, cellsOf, coreOf, inBody, wallMask } from '../public/shared/build.js';
-import { PARTS, WEAPONS, UTILS, RULES, CLASS_KEYS, EL, footOf, maxLvOf, bodyGain, needXp, FORMS } from '../public/shared/data.js';
+import { PARTS, WEAPONS, UTILS, RULES, CLASS_KEYS, EL, footOf, maxLvOf, bodyGain, needXp, FORMS, rollMix } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 const mk = (n = 1, o = {}) => { const g = new Game(Array.from({ length: n }, (_, i) => ({ name: `P${i}` })), { seed: 7, hull: 'ship', ...o }); g.mobs = []; g.objs = []; g.spawn = g.fillMap = () => {}; docked(g); return [g, g.players[0]]; };
@@ -37,7 +37,7 @@ test('선원실은 4칸(2×2)이고 체력을 지키며 옮겨진다. 막혔거�
 });
 
 test('10레벨이 되어 커질 때 막고 있는 부품을 다른 칸이나 보관함으로 옮긴다', () => {
-  const [g, p] = mk(); p.auto = false; p.gold = 1e4; g.growBody(p, 11); const s = [...p.parts.values()].find((q) => PARTS[q.k].type === 'weapon'); s.lv = 9; s.xp = 0; g.recalc(p);
+  const [g, p] = mk(); p.auto = false; p.gold = 1e4; g.growBody(p, 11); const s = [...p.parts.values()].find((q) => PARTS[q.k].type === 'weapon'); s.lv = 9; s.xp = 0; s.mx = rollMix(s.k, 9, () => 0.5); g.recalc(p);
   p.inv = { 'wall:1': 99 }; for (const [x, z] of cellsOf(p.parts)) if (!partAt(p.parts, x, 1, z)) g.cmd(0, { c: 'place', k: 'wall', lv: 1, x, y: 1, z }); assert.ok(cellsOf(p.parts).every(([x, z]) => partAt(p.parts, x, 1, z)), '빈칸 없음'); p.inv = {}; const n = total(p);
   assert.ok(g.cmd(0, { c: 'feed', a: { x: s.x, y: s.y, z: s.z }, b: { gold: Math.ceil(needXp(s.k, 9) / RULES.goldXp) } })); assert.equal(s.lv, 10); assert.equal(footOf(s).length, 4); clean(p); assert.equal(total(p), n, '부품은 그대로');
 });

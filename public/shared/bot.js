@@ -1,5 +1,5 @@
-// VERSION: v14.0.0 — 2027-01-01 — 돌진·능력치·기지 능력 사용 삭제, 남는 돈을 무기·벽·기지 레벨에, 부품 일부를 기지 경험치로
-import { PARTS, RULES, BUNDLE, bundleRec, DRAWS, DIR_A, wd, isGun, maxLvOf, matXp, gunMul, parseKey, ptsOf, trKeys, trN, canTrait, baseXp, baseCost, needXp } from './data.js';
+// VERSION: v15.0.0 — 2027-01-01 — 특성 고르기에 맞춰 이어서 강화, 조합 사용
+import { PARTS, RULES, BUNDLE, bundleRec, DRAWS, DIR_A, wd, isGun, maxLvOf, matXp, parseKey, gunDps, mixWhy, mixCost, mustPick, trKeys, trN, canTrait, baseXp, baseCost, needXp } from './data.js';
 
 // 정비(방벽 안): 벽이 모자라면 뽑고, 부품을 달고, 재료와 돈을 쓴다. 가장 먼저 돈으로 수리하고, 할 일이 끝나면 나온다
 function dock(g, p, A) {
@@ -19,7 +19,7 @@ const HAZ = { mine: 3, lava: 0, tower: 0 };
 const PLANS = ['prs', 'bsp', 'afp', 'acp', 'dsp', 'hpr', 'brp', 'abf', 'psb', 'pfs', 'sbp', 'fap'];
 function traits(g, p, q) {
   { const L = PLANS.filter((s) => s.slice(0, 2).includes(PARTS[q.k].el)); q.plan ||= L[Math.floor(g.R() * L.length)]; } const at = { x: q.x, y: q.y, z: q.z };
-  while (ptsOf(q.k, q.lv, q.mx) > 0) {
+  while (mustPick(q.k, q.lv, q.mx)) {
     const mx = q.mx || '', [a, b] = q.plan, open = (e) => canTrait(q.k, q.lv, mx, e), e = [trN(mx, a) <= trN(mx, b) || !open(b) ? a : b, a, b, q.plan[2], ...trKeys(mx), 'h', 's', 'p', 'a'].find(open);
     if (!e || !g.cmd(p.id, { c: 'trait', a: at, e })) return;
   }
@@ -27,14 +27,16 @@ function traits(g, p, q) {
 // 돈과 재료를 쓴다: 특성 → 재료를 가장 센 무기에(벽 재료는 벽에, 일부는 기지 경험치로) → 무기와 벽의 경험치, 기지 레벨. 정비 중에만
 function invest(g, p) {
   const at = (q) => ({ x: q.x, y: q.y, z: q.z }), cmd = (o) => g.cmd(p.id, o);
-  const G = [...p.guns].sort((a, b) => b.lv - a.lv || (b.mx || '').length - (a.mx || '').length); for (const q of G) if (ptsOf(q.k, q.lv, q.mx) > 0) traits(g, p, q);
+  const G = [...p.guns].sort((a, b) => b.lv - a.lv || (b.mx || '').length - (a.mx || '').length); for (const q of G) if (mustPick(q.k, q.lv, q.mx)) traits(g, p, q);
   const top = G.slice(0, 3).filter((q) => q.lv < maxLvOf(q.k)).sort((a, b) => a.lv - b.lv)[0], I = Object.keys(p.inv).map(parseKey), W = [...p.parts.values()].filter((q) => PARTS[q.k].type === 'block' && q.lv < maxLvOf(q.k)).sort((a, b) => a.lv - b.lv || Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; let n = 0;
+  // 조합: 목표한 특성을 더 높은 단계로 가진 재료가 있고 돈이 넉넉하면 옮겨 온다
+  for (const o of I) { if (!isGun(o.k)) continue; const q = G.find((q) => q.plan && [...q.plan.slice(0, 2)].some((e) => !mixWhy(q, o, e) && mixCost(q, o, e) < p.gold * 0.5)); if (q && cmd({ c: 'combine', a: at(q), b: o, e: [...q.plan.slice(0, 2)].find((e) => !mixWhy(q, o, e)) })) break; }
   // 보관함에 남은 것은 달 자리가 없던 것이다. 단 것보다 약하면 재료로 쓴다
-  for (const o of I) { if (n++ > 5) break; if (PARTS[o.k].type !== 'block' && g.R() < 0.2) { const c = g.core(p); cmd({ c: 'feed', a: at(c), b: o }); continue; } const same = PARTS[o.k].type === 'util' && [...p.parts.values()].find((u) => u.k === o.k && u.lv < maxLvOf(u.k)); const t = same || (PARTS[o.k].type === 'block' && matXp(o.k, o.lv) < 15 && W && g.R() < 0.5 ? W : top); if (t && p.parts.get(`${t.x},${t.y},${t.z}`) === t && !(isGun(o.k) && G.length && o.lv > G.at(-1).lv && t !== G.at(-1))) cmd({ c: 'feed', a: at(t), b: o, all: true }); }
+  for (const o of I) { if (n++ > 5) break; if (PARTS[o.k].type !== 'block' && g.R() < 0.2) { const c = g.core(p); cmd({ c: 'feed', a: at(c), b: o }); continue; } const same = PARTS[o.k].type === 'util' && [...p.parts.values()].find((u) => u.k === o.k && u.lv < maxLvOf(u.k)); const t = same || (PARTS[o.k].type === 'block' && matXp(o.k, o.lv) < 15 && W && g.R() < 0.5 ? W : top); if (t && p.parts.get(`${t.x},${t.y},${t.z}`) === t && !(isGun(o.k) && G.length && o.lv > G.at(-1).lv && t !== G.at(-1))) cmd({ c: 'feed', a: at(t), b: o, all: true }); if (t && mustPick(t.k, t.lv, t.mx)) traits(g, p, t); }
   for (let n = 0; n < 5; n++) {
     const spare = p.gold - 30 - g.age(p) * 8; if (spare <= 40) break;
     const c = baseCost(p.n + 1, p.xp), r = g.R(), t = r < 0.55 ? top : r < 0.8 ? W : null, q = t && p.parts.get(`${t.x},${t.y},${t.z}`) === t && t.lv < maxLvOf(t.k) ? t : null;
-    if (q) cmd({ c: 'feed', a: at(q), b: { gold: Math.min(spare, Math.ceil((needXp(q.k, q.lv) - (q.xp || 0)) / RULES.goldXp)) } }); else if (c <= spare) cmd({ c: 'level' });
+    if (q) cmd({ c: 'feed', a: at(q), b: { gold: Math.min(spare, Math.ceil((needXp(q.k, q.lv) - (q.xp || 0)) / RULES.goldXp)) } }) && mustPick(q.k, q.lv, q.mx) && traits(g, p, q); else if (c <= spare) cmd({ c: 'level' });
   }
 }
 // 0.12초마다 판단한다: ① 위험 피하기 ② 불리하면 후퇴·수리 ③ 이길 상대에게 집중 공격 ④ 꾸러미 ⑤ 돈이 많은 무리 사냥 ⑥ 전리품
@@ -46,7 +48,7 @@ export function think(g, p, dt) {
   let x = 0, z = 0, n = 0, close = 0, face = null;
   const go = (t, w) => { const a = wd(t.x - p.x), b = wd(t.z - p.z), d = Math.hypot(a, b) || 1; x += (a / d) * w; z += (b / d) * w; return d; };
   // 무기가 실제로 닿는 거리: 가장 센 무기 기준
-  let reach = 3, best = 0, front = null; for (const q of p.guns) { const d = PARTS[q.k], v = (d.dmg / d.cd) * gunMul(q.lv, q.mx); if (v > best) { best = v; reach = g.gunReach(p, q); front = q; } }
+  let reach = 3, best = 0, front = null; for (const q of p.guns) { const v = gunDps(q.k, q.lv, q.mx); if (v > best) { best = v; reach = g.gunReach(p, q); front = q; } }
   const edge = p.rad;
 
   // ① 곧 떨어질 공격과 함정에서 비켜선다

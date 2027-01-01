@@ -1,4 +1,4 @@
-// VERSION: v13.0.0 — 2027-01-01 — 스킬 칸에 맞춤
+// VERSION: v15.0.0 — 2027-01-01 — 변형에 필요한 무기 레벨 10
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -47,7 +47,7 @@ test('얻기: 모든 부품·아이템·상자를 얻고, 모르는 이름은 �
   const g = mk({ test: { foes: 1, foeMove: 'stop', mobs: 'none' } }), p = g.players[0]; g.objs = []; p.auto = false;
   const have = (k) => Object.entries(p.inv).filter(([h]) => h.startsWith(`${k}:`)).reduce((a, b) => a + b[1], 0) + [...p.parts.values()].filter((q) => q.k === k).length;
   for (const k of PART_KEYS) { if (k === 'core' || k === 'hover') { assert.equal(T(g, { a: 'part', k }), false); continue; } const n = have(k); assert.ok(T(g, { a: 'part', k, lv: 1 }), k); assert.ok(have(k) > n, k); }
-  T(g, { a: 'part', k: 'cannon', lv: 7, mx: 'pr' }); assert.ok(p.inv['cannon:7:ppprrr'] || p.guns.some((q) => q.form === 'pr'));
+  T(g, { a: 'part', k: 'cannon', lv: 10, mx: 'pr' }); assert.ok(p.inv['cannon:10:ppprrr'] || p.guns.some((q) => q.form === 'pr'));
   for (const k of ITEM_KEYS) { const n = p.items[k] || 0; assert.ok(T(g, { a: 'item', k })); assert.equal(p.items[k], n + 1, k); }
   for (const k of Object.keys(BOXES)) assert.ok(T(g, { a: 'box', k }), k);
   for (const o of [{ a: 'part', k: '__proto__' }, { a: 'part', k: 'nope' }, { a: 'item', k: 'constructor' }, { a: 'box', k: 'x' }, { a: 'zzz' }, {}]) assert.equal(T(g, o), false, JSON.stringify(o));

@@ -1,4 +1,4 @@
-// VERSION: v13.0.0 — 2027-01-01 — 벽 이름, 풀기 문구 삭제
+// VERSION: v15.0.0 — 2027-01-01 — 기관총은 한 번에 세 줄기로 보임
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PARTS, MOBS, WEAPONS } from '../public/shared/data.js';
@@ -16,7 +16,7 @@ test('발사 간격: 30Hz 틱에 잘려도 정해진 간격대로 쏜다', () =>
   p.parts.delete(key(1, 1, 1)); p.parts.set(key(1, 1, 1), { x: 1, y: 1, z: 1, k: 'mg', lv: 1, hp: 1 }); g.recalc(p); p.x = p.z = 0;
   const m = g.addMob('orc', 0, 6, 0); m.hp = m.mhp = 1e9; m.atk = 0; m.d = { ...m.d, spd: 0, boss: true };
   let shots = 0; for (let i = 0; i < 1800; i++) { m.x = m.wx = 0; m.z = m.wz = 6; g.step(); shots += g.events.filter((e) => e.e === 'shot').length; g.flushEvents(); }
-  const want = 60 / PARTS.mg.cd * p.st.rate * 1.08; assert.ok(Math.abs(shots - want) <= 3, `${shots} / ${want}`);
+  shots /= 3; const want = 60 / PARTS.mg.cd * p.st.rate; assert.ok(Math.abs(shots - want) <= 3, `${shots} / ${want}`);
 });
 
 test('바다 테마: 이름과 문장 속 용어가 바뀌고 조사가 맞으며, 두 번 바꿔도 같다', () => {

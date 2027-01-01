@@ -1,5 +1,5 @@
-// VERSION: v14.0.0 — 2027-01-01 — 잠긴 스킬 칸, 배 단계별 선원실 그림(coreImg), 부품 경험치(xpOf), 순위 번호, 레벨업 효과(ups), 돌진·능력치 삭제
-import { ITEMS, BOXES, DRAWS, PARTS, PART_KEYS, RULES, SHIP_AT, shipStage, ultOpen, needXp, maxLvOf, isWall, wallTier, lvColor, PLAYER_COLORS, isGun, gunMul, partName, trN, trKeys, ptsOf, EL, formOf, FORM_MUL, ultOf, parseKey, mixOf } from '../shared/data.js';
+// VERSION: v15.0.0 — 2027-01-01 — 특성을 고를 무기 수(mustPick)
+import { ITEMS, BOXES, DRAWS, PARTS, PART_KEYS, RULES, SHIP_AT, shipStage, ultOpen, needXp, maxLvOf, isWall, wallTier, lvColor, PLAYER_COLORS, isGun, partName, trN, trKeys, mustPick, EL, formOf, ultOf, parseKey, mixOf } from '../shared/data.js';
 import { gunDps } from './reach.js';
 import { sfx } from './audio.js';
 import { tx } from './text.js';
@@ -35,14 +35,13 @@ export class UI {
   // 같은 종류 가운데 레벨이 가장 높은 무기
   best(k) { return this.me.parts.filter((q) => q[3] === k).sort((a, b) => b[4] - a[4])[0]; }
   reset() { this.me = null; $('feed').innerHTML = ''; $('banner').className = ''; $('loot').innerHTML = ''; for (const k of ['sk', 'it', 'broke']) $(k).innerHTML = ''; this.hk = {}; this.st = this.sk = this.gt = ''; }
-  dmg(q) { return PARTS[q.k].dmg * gunMul(q.lv, q.mx) * (formOf(q.mx) ? FORM_MUL : 1); }
   // 정비 화면에서 할 일의 수: 보관함 부품 + 쓰지 않은 특성 점수
-  todo() { const me = this.me; return Object.values(me.inv).reduce((a, b) => a + b, 0) + me.parts.reduce((a, q) => a + ptsOf(q[3], q[4], q[6]), 0); }
+  todo() { const me = this.me; return Object.values(me.inv).reduce((a, b) => a + b, 0) + me.parts.reduce((a, q) => a + (mustPick(q[3], q[4], q[6]) ? 1 : 0), 0); }
   full(me, names) { this.me = me; if (names) this.names = names; this.put('sk', this.skills('data-s', 'k')); this.put('it', this.itemsRow('data-s', 'k')); }
   put(id, h) { if (this.hk[id] !== h) { this.hk[id] = h; $(id).innerHTML = tx(h); } }
   // 체력이 절반 이하인 부품: 선원실, 초당 피해가 큰 무기, 유틸, 벽 차례로 최대 n개
   broke(hp, n = RULES.brokeN) {
-    const w = (q) => ({ core: 1e9, weapon: 1e6 + gunDps(q[3], q[4], q[6]), util: 1e3 + q[4], block: q[4] })[PARTS[q[3]].type] || 0;
+    const w = (q) => isGun(q[3]) ? 1e6 + gunDps(q[3], q[4], q[6]) : ({ core: 1e9, util: 1e3 + q[4], block: q[4] })[PARTS[q[3]].type] || 0;
     return this.me.parts.map((q, i) => [q, hp[i] ?? 100, w(q)]).filter((o) => o[1] <= 50 && o[2]).sort((a, b) => b[2] - a[2]).slice(0, n);
   }
   update(s) {

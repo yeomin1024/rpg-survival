@@ -1,4 +1,4 @@
-// VERSION: v14.0.0 — 2027-01-01 — 스킬 칸 해금에 맞춤, 돌진 삭제
+// VERSION: v15.0.0 — 2027-01-01 — 무기 스탯 6가지의 단계 합과 여럿을 맞히는 무기 확인
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -15,7 +15,8 @@ const put = (g, p, k, lv = 1, mx = '') => { const c = autoSpot(p.parts, k, lv); 
 test('근거리 무기가 없고, 모든 무기가 네 속성 가운데 하나에 특화돼 있다', () => {
   assert.equal(GUNS.length, 11); for (const k of GUNS) { assert.ok(!PARTS[k].mel, k); assert.ok(EL[PARTS[k].el], k); assert.ok(ULTS[k]?.name, k); } for (const k of ['saw', 'blade', 'ram', 'shotgun', 'orbit']) assert.ok(!PARTS[k], k);
   for (const e of ['p', 's', 'b', 'a']) assert.ok(GUNS.filter((k) => PARTS[k].el === e).length >= 2, e);
-  const P = GUNS.filter((k) => PARTS[k].el === 'p' && PARTS[k].dmg), S = GUNS.filter((k) => PARTS[k].el === 's' && PARTS[k].dmg), min = (L, f) => Math.min(...L.map((k) => f(PARTS[k]))), max = (L, f) => Math.max(...L.map((k) => f(PARTS[k]))); assert.ok(min(P, (q) => q.dmg) > max(S, (q) => q.dmg) * 5, '공격력 무기는 한 발이 세다'); assert.ok(max(S, (q) => q.cd) * 5 < min(P, (q) => q.cd), '공격속도 무기는 자주 쏜다');
+  for (const k of GUNS) { const t = PARTS[k].st; assert.equal(t.length, 6); assert.ok(t.every((v) => Number.isInteger(v) && v >= 1 && v <= 5), k); assert.equal(t.reduce((a, b) => a + b), 18, `${k}: 단계 합이 같다`); assert.ok(PARTS[k].role && PARTS[k].pro && PARTS[k].con); if (k !== 'cannon') assert.ok(Math.max(...t) >= 4 && Math.min(...t) <= 2, `${k}: 장점과 단점이 있다`); }
+  assert.deepEqual(PARTS.cannon.st, [3, 3, 3, 3, 3, 3], '밸런스형'); assert.equal(new Set(GUNS.map((k) => PARTS[k].st.join())).size, 11);
 });
 
 test('같은 무기를 얻어도 저절로 합쳐지지 않고, 여러 개 달 수 있다', () => {
@@ -29,5 +30,5 @@ test('고유 스킬: 단 부품의 스킬만 고를 수 있고, 무기 11종과 
 
 test('무기 11종은 모두 몬스터에게 피해를 주고, 범위 무기는 무리에 강하다', () => {
   const dps = (k, n) => { const [g, p] = mk(); p.x = p.z = p.a = 0; put(g, p, k); p.st.crit = 0; const M = Array.from({ length: n }, (_, i) => { const m = g.addMob('orc', (i % 5) - 2, 8 + (i / 5 | 0), 0); m.hp = m.mhp = 1e7; m.atk = 0; m.d = { ...m.d, spd: 0, boss: true }; return m; }); run(g, 6); return M.reduce((a, m) => a + m.mhp - m.hp, 0) / 6; };
-  const one = {}, many = {}; for (const k of GUNS) { one[k] = dps(k, 1); many[k] = dps(k, 20); assert.ok(one[k] > 0, k); } const avg = (e, T) => { const L = GUNS.filter((k) => PARTS[k].el === e); return L.reduce((a, k) => a + T[k], 0) / L.length; }; assert.ok(avg('p', one) > avg('a', one), '하나에는 공격력'); assert.ok(avg('a', many) / avg('a', one) > 1.8 * (avg('p', many) / avg('p', one)), '무리에는 범위');
+  const one = {}, many = {}; for (const k of GUNS) { one[k] = dps(k, 1); many[k] = dps(k, 20); assert.ok(one[k] > 0, k); } const avg = (L) => L.reduce((a, k) => a + many[k] / one[k], 0) / L.length, H = (f) => GUNS.filter((k) => f(PARTS[k].st[5])); assert.ok(avg(H((v) => v >= 4)) > avg(H((v) => v <= 2)) * 1.2, '피격 개수가 많을수록 무리에 강하다'); const v = Object.values(one); assert.ok(Math.max(...v) / Math.min(...v) < 3, `한 대상 피해 차이 ${JSON.stringify(one)}`);
 });
