@@ -1,4 +1,4 @@
-// VERSION: v17.0.0 — 2027-01-02 — 돈으로만 강화, 판매
+// VERSION: v18.0.0 — 2027-01-02 — 스킬 쿨타임과 늦은 해금, 아이템 한 칸, 무기별 사거리 모양에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -32,7 +32,7 @@ test('특성: 정해진 레벨에 최대 4개까지 열리고, 고른 것만 오
 });
 test('변형: 두 특성 3단계 또는 한 특성 끝까지. 이름·필살기가 바뀌고, 뗐다 달거나 떨어뜨려도 남는다', () => {
   assert.equal(new Set(Object.values(FORMS).map((f) => f.name)).size, 21); assert.equal(new Set(Object.values(FORMS).map((f) => f.ult)).size, 21); for (const e of EL_KEYS) { assert.equal(formOf(e.repeat(5)), e); assert.equal(formOf(e.repeat(4)), ''); } for (const f of Object.keys(FORMS)) if (f.length > 1) { assert.equal(formOf(f[0].repeat(FORM_PAIR) + f[1].repeat(FORM_PAIR)), f); assert.equal(formOf(f[1].repeat(3) + f[0].repeat(3)), f); assert.ok(EL[f[0]] && EL[f[1]]); }
-  const [g, p] = mk(); p.n = 1; const q = put(g, p, 'cannon', 10, 'ppprr'); assert.equal(q.form, ''); assert.deepEqual(p.us[0], { k: 'cannon', f: '' }); const w = q.pw; g.events = []; assert.ok(g.cmd(0, { c: 'trait', a: at(q), e: 'r' })); assert.ok(g.events.some((e) => e.e === 'trait' && e.form)); assert.equal(q.form, 'pr'); assert.ok(q.pw > w * 1.2); assert.equal(p.us[0].f, 'pr'); assert.ok(partName('cannon', 10, q.mx).startsWith('용살')); assert.deepEqual(g.snapshot(0, true).me.us[0], ['cannon', 'pr']);
+  const [g, p] = mk(); p.n = RULES.ultLv[0] - 1; const q = put(g, p, 'cannon', 10, 'ppprr'); assert.equal(q.form, ''); assert.deepEqual(p.us[0], { k: 'cannon', f: '' }); const w = q.pw; g.events = []; assert.ok(g.cmd(0, { c: 'trait', a: at(q), e: 'r' })); assert.ok(g.events.some((e) => e.e === 'trait' && e.form)); assert.equal(q.form, 'pr'); assert.ok(q.pw > w * 1.2); assert.equal(p.us[0].f, 'pr'); assert.ok(partName('cannon', 10, q.mx).startsWith('용살')); assert.deepEqual(g.snapshot(0, true).me.us[0], ['cannon', 'pr']);
   assert.ok(g.cmd(0, { c: 'remove', ...at(q) })); assert.deepEqual(p.inv, { 'cannon:10:ppprrr': 1 }); assert.ok(g.cmd(0, { c: 'place', k: 'cannon', lv: 10, mx: 'ppprrr', ...at(q) })); assert.equal(p.parts.get(`${q.x},1,${q.z}`).mx, 'ppprrr'); g.drops = []; g.killCar(p, null); const d = g.drops.find((o) => o.t === 'part' && o.k === 'cannon'); assert.deepEqual([d.lv, d.mx], [10, 'ppprrr']);
 });
 test('무기 공격은 둔화·지속 피해·무력화를 걸지 않는다', () => {

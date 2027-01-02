@@ -1,4 +1,4 @@
-// VERSION: v17.0.0 — 2027-01-02 — 부품 경험치 삭제
+// VERSION: v18.0.0 — 2027-01-02 — 스킬 쿨타임과 늦은 해금, 아이템 한 칸, 무기별 사거리 모양에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -24,16 +24,9 @@ test('모두 해제: 선원실만 남고, 상한 부품을 떼었다 달아도 �
   const n = [...p.parts.values()].filter((q) => q.y === 1).length - 1; assert.ok(g.cmd(0, { c: 'strip' })); assert.deepEqual([...p.parts.values()].filter((q) => q.y === 1).map((q) => q.k), ['core']); assert.equal(Object.values(p.inv).reduce((x, y) => x + y, 0), n); assert.equal(g.cmd(0, { c: 'strip' }), false); assert.equal(p.us.filter(Boolean).length, 0);
   assert.ok(g.cmd(0, { c: 'mountAll' }) !== false); assert.deepEqual(p.inv, {}); assert.deepEqual(p.wear, {}); const M = p.guns.filter((q) => q.k === 'mg').map((q) => +(q.hp / q.mhp).toFixed(3)).sort(); assert.deepEqual(M, [0.2, 1]); assert.ok([...p.parts.values()].some((q) => q.k === 'cannon' && q.lv === 3 && q.mx === 'pp')); assert.ok(b);
 });
-test('스킬 4칸: 무기 종류마다 한 칸, 한 번에 한 칸씩 차고, 이어 쓸 때 사이를 둔다', () => {
+test('스킬 4칸: 무기 종류마다 한 칸이고, 서로 바꿀 수 있다', () => {
   const [g, p] = mk(); g.time = 50; p.n = RULES.ultLv[3] - 1; g.growBody(p, 20); ['mg', 'cannon', 'rail', 'tesla', 'laser'].forEach((k, i) => put(g, p, k, i - 2, 2, { lv: 1 + i })); put(g, p, 'mg', 0, 1); assert.equal(RULES.ultSlots, 4); assert.deepEqual(p.us.map((u) => u.k), ['laser', 'tesla', 'rail', 'cannon'], '레벨이 높은 것부터');
   assert.ok(g.cmd(0, { c: 'skill', s: 'ult', i: 1, k: 'mg' })); assert.deepEqual(p.us.map((u) => u.k), ['laser', 'mg', 'rail', 'cannon']); assert.ok(g.cmd(0, { c: 'skill', s: 'ult', i: 0, k: 'rail' })); assert.deepEqual(p.us.map((u) => u.k), ['rail', 'mg', 'laser', 'cannon'], '서로 바꾼다'); for (const m of [{ i: 4, k: 'mg' }, { i: -1, k: 'mg' }, { i: 0, k: 'mortar' }, { i: 0, k: '__proto__' }, { k: 'mg' }]) assert.equal(g.cmd(0, { c: 'skill', s: 'ult', ...m }), false);
-  const sum = () => p.us.reduce((a, u) => a + (p.uc[u.k] || 0), 0); for (let i = 0; i < 25; i++) g.charge(p, 10); assert.equal(sum(), 250, '총량은 그대로'); assert.deepEqual(g.snapshot(0).my.ult, [100, 100, 50, 0]);
-  assert.equal(g.cmd(0, { c: 'ult', i: 2 }), false); assert.ok(g.cmd(0, { c: 'ult', i: 1 }) !== false); assert.equal(p.ultS, 'mg'); assert.equal(g.cmd(0, { c: 'ult', i: 0 }), false, '쓰는 중'); g.charge(p, 50); assert.equal(sum(), 150); run(g, RULES.ultTime + 0.2); assert.equal(p.ultOn, 0); assert.equal(g.cmd(0, { c: 'ult', i: 0 }), false, '사이'); assert.ok(g.snapshot(0).my.uw > 0); run(g, RULES.ultGap); assert.ok(g.cmd(0, { c: 'ult' }) !== false); assert.equal(p.ultS, 'rail', '번호가 없으면 첫 칸부터'); run(g, 8);
-for (let i = 0; i < 15; i++) g.charge(p, 10); assert.equal(p.uc.cannon, 100); assert.equal(p.uc.mg, 0, '쓴 칸은 나중에 찬다');
-});
-test('아이템 4칸: 얻은 순서로 차고, 고른 칸끼리 바뀌며, 다 쓴 칸은 칸에 없던 아이템이 잇는다', () => {
-  const [g, p] = mk(); assert.deepEqual(p.its, ['safe', 'mine', null, null]); g.addItem(p, 'lava'); g.addItem(p, 'turret', 2); g.addItem(p, 'repair'); assert.deepEqual(p.its, ['safe', 'mine', 'lava', 'turret']); assert.equal(p.items.repair, 1); assert.ok(g.cmd(0, { c: 'skill', s: 'item', i: 0, k: 'repair' })); assert.ok(g.cmd(0, { c: 'skill', s: 'item', i: 1, k: 'turret' })); assert.deepEqual(p.its, ['repair', 'turret', 'lava', 'mine']); for (const m of [{ i: 4, k: 'mine' }, { i: 0, k: 'x' }, { i: 'a', k: 'mine' }]) assert.equal(g.cmd(0, { c: 'skill', s: 'item', ...m }), false);
-  g.cmd(0, { c: 'item', k: 'lava' }); assert.equal(p.items.lava, undefined); assert.equal(p.its[2], 'safe', '칸에 없던 아이템이 잇는다'); p.items = {}; p.its = ['mine', null, null, null]; g.addItem(p, 'bundle'); assert.deepEqual(p.its, ['mine', 'bundle', null, null], '빈 칸부터 쓴다'); p.its = ['mine', 'lava', 'safe', 'turret']; g.addItem(p, 'repair'); assert.equal(p.its[0], 'repair', '빈 칸이 없으면 다 쓴 칸을 쓴다'); for (const k of ITEM_KEYS) g.addItem(p, k); assert.equal(new Set(p.its).size, 4);
 });
 test('벽은 한 종류이고 레벨이 오를수록 더 좋은 벽이 된다', () => {
   assert.deepEqual(PART_KEYS.filter(isWall), ['wall']); let hp = 0; for (let lv = 1; lv <= RULES.gunLv; lv++) { const h = partHp('wall', lv); assert.ok(h > hp); hp = h; assert.ok(partName('wall', lv).startsWith(WALLS[wallTier(lv)].name)); assert.equal(wallTier(lv), WALLS.filter((w) => lv >= w.at).length - 1); } assert.equal(wallTier(1), 0); assert.equal(new Set(WALLS.map((w) => w.name)).size, WALLS.length); for (let i = 1; i < WALLS.length; i++) for (const a of ['spike', 'regrow', 'boom']) if (WALLS[i - 1][a]) assert.ok(WALLS[i][a], '얻은 능력은 남는다'); assert.ok(sellOf('wall', 5) > sellOf('wall', 1));
@@ -49,7 +42,7 @@ test('AI 는 정비에서 돈으로 고친다', () => {
   const g = new Game(Array.from({ length: 6 }, (_, i) => ({ name: `B${i}`, bot: true })), { seed: 3, hull: 'ship' }); let n = 0; const f = g.fix.bind(g); g.fix = (p, q) => { const a = g.wreck(p), r = f(p, q); if (r === true && g.wreck(p) < a) n++; return r; }; run(g, 150); assert.ok(n > 0); assert.ok(g.players.every((p) => p.gold >= 0)); assert.ok(DIFF.normal);
 });
 test('사거리 층: 무기가 겹칠수록 안쪽에 진한 층이 생기고, 하나뿐이면 바깥선만 있다', async () => {
-  const { heat, NA, gunDps } = await import('../public/js/reach.js'), M = (...L) => new Map(L.map((q, i) => [i, { y: 1, lv: 1, mx: '', dir: 0, ...q }])), a = { k: 'mg', x: 0, z: 0 }, b = { k: 'cannon', x: 1, z: 0 }; assert.equal(heat(M(a), 1, 1).length, 1); const L = heat(M(a, b), 1, 1); assert.ok(L.length > 1);
+  const { heat, NA, gunDps } = await import('../public/js/reach.js'), M = (...L) => new Map(L.map((q, i) => [i, { y: 1, lv: 1, mx: '', dir: 0, ...q }])), F = { mul: 1, sz: 1, poly: [[-2, -2], [2, -2], [2, 2], [-2, 2]] }, a = { k: 'mg', x: 0, z: 0 }, b = { k: 'cannon', x: 1, z: 0 }; assert.equal(heat(M(a), F).length, 1); const L = heat(M(a, b), F); assert.ok(L.length > 1);
   for (let j = 1; j < L.length; j++) for (let i = 0; i < NA; i++) assert.ok(L[j][i] <= L[j - 1][i] + 1e-4, '안쪽 층은 바깥 층을 넘지 않는다'); assert.ok(gunDps('mg', 5) > gunDps('mg', 1));
 });
 test('방향패드: 끝까지 밀어도 이동만 한다(돌진은 없다)', async () => {

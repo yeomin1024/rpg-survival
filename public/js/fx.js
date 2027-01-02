@@ -1,4 +1,4 @@
-// VERSION: v13.0.0 — 2027-01-01 — 사거리를 겹친 층으로 나눠 그리도록 층 수를 늘림(RN)
+// VERSION: v18.0.0 — 2027-01-02 — 최소 거리보다 짧은 쪽은 칠하지 않기, 한 번에 그리는 사거리 수 늘림
 // 화면 전용이며 규칙에는 영향이 없다. 입자는 모두 한 번에 그린다(그리기 1회). 무늬는 코드로 만들어 그림 파일이 없다.
 import * as THREE from '../vendor/three.module.min.js';
 import { NA } from './reach.js';
@@ -6,7 +6,7 @@ import { NA } from './reach.js';
 const TAU = Math.PI * 2, R = Math.random, V3 = THREE.Vector3, tmp = new THREE.Color(), cc = new Map();
 const rgb = (h) => { let c = cc.get(h); if (!c) { tmp.set(h); cc.set(h, (c = [tmp.r, tmp.g, tmp.b])); } return c; };
 export const F = { glow: 0, puff: 1, star: 2, streak: 3, ring: 4, pillar: 5, beam: 6, swirl: 7 };
-const CAP = 2600, RN = 28;                                              // RN: 한 번에 그리는 사거리 층 수
+const CAP = 2600, RN = 72;                                              // RN: 한 번에 그리는 사거리 층 수
 
 // 무늬 8칸(4×2): 밝기만 쓴다
 function atlas() {
@@ -125,7 +125,7 @@ export class Fx {
     for (let j = 0; j < M; j++) { const a = j * (NA + 1), b = a + NA + 1; for (let i = 0; i < NA; i++) I.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); }
     const g = (this.rg = new THREE.InstancedBufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); this.rA = [4, 4].map((k, i) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(RN * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(i ? 'iC' : 'iP', a); return a; });
     const t = (this.rT = new THREE.DataTexture(new Float32Array((NA + 1) * RN), NA + 1, RN, THREE.RedFormat, THREE.FloatType)); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; this.rS = [];
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { w: { value: 0 }, q: { value: t } }, vertexShader: `uniform float w; uniform sampler2D q; attribute vec4 iP, iC; varying vec4 c; void main(){ int i = int(position.x + 0.5); float a = position.x * ${(TAU / NA).toFixed(8)} + iP.w, r = mix(texelFetch(q, ivec2(${NA}, gl_InstanceID), 0).r, texelFetch(q, ivec2(i == ${NA} ? 0 : i, gl_InstanceID), 0).r, position.y); c = iC; vec2 p = iP.xz + vec2(sin(a), cos(a)) * r; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, iP.y + (${this.v.waveGLSL()}), p.y, 1.0); }`, fragmentShader: 'varying vec4 c; void main(){ gl_FragColor = c;\n#include <colorspace_fragment>\n}' }));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { w: { value: 0 }, q: { value: t } }, vertexShader: `uniform float w; uniform sampler2D q; attribute vec4 iP, iC; varying vec4 c; void main(){ int i = int(position.x + 0.5); float a = position.x * ${(TAU / NA).toFixed(8)} + iP.w, v = texelFetch(q, ivec2(i == ${NA} ? 0 : i, gl_InstanceID), 0).r, r = mix(min(v, texelFetch(q, ivec2(${NA}, gl_InstanceID), 0).r), v, position.y); c = iC; vec2 p = iP.xz + vec2(sin(a), cos(a)) * r; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, iP.y + (${this.v.waveGLSL()}), p.y, 1.0); }`, fragmentShader: 'varying vec4 c; void main(){ gl_FragColor = c;\n#include <colorspace_fragment>\n}' }));
     m.frustumCulled = false; m.renderOrder = 3; g.instanceCount = 0; this.rm = m; this.v.s.add(m);
   }
   // L: [[x, z, 배가 향한 각도, 모양, 색, 진하기]]

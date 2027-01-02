@@ -1,4 +1,4 @@
-// VERSION: v15.0.0 — 2027-01-01 — 꾸러미의 몬스터 수는 나온 순간에 센다
+// VERSION: v18.0.0 — 2027-01-02 — 스킬 쿨타임과 늦은 해금, 아이템 한 칸, 무기별 사거리 모양에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -127,8 +127,8 @@ test('정비는 필드 어디서나, 곧 부서질 부품 번호는 모두에게
   assert.equal(g.snapshot(1).P[0][13], 0); const L = [...p.parts.values()], i = L.findIndex((o) => o.k === 'wall'); L[i].hp = L[i].mhp * 0.3; L.find((o) => o.k === 'hover').hp = 1; assert.deepEqual(g.snapshot(1).P[0][13], [i]);
 });
 
-test('필살기: 스킬이 열리고 게이지가 차야 쓰고, 쓰는 동안 무적으로 무리를 쓸어버린다', () => {
-  for (const cls of CLASS_KEYS) { const g = quiet(mk([cls, 'mage', 'mage', 'mage'])), p = g.players[0]; clearDist(g); p.x = -80; assert.equal(g.cmd(0, { c: 'ult' }), false); assert.ok(p.us.every((u) => !u), 'Lv.1 에는 스킬이 없다'); p.n = RULES.ultLv[0] - 1; g.recalc(p); p.uc[p.us[0].k] = 100; for (let i = 0; i < 20; i++) g.addMob('goblin', p.x + 5 * Math.sin(i), p.z + 5 * Math.cos(i), 0); const hp = g.core(p).hp; assert.ok(g.cmd(0, { c: 'ult' })); run(g, 3.4); assert.equal(g.mobs.length, 0, cls); assert.ok(g.core(p).hp >= hp && p.ko === 20); }
+test('필살기: 스킬이 열리고 쿨타임이 지나면 쓰고, 쓰는 동안 무적으로 무리를 쓸어버린다', () => {
+  for (const cls of CLASS_KEYS) { const g = quiet(mk([cls, 'mage', 'mage', 'mage'])), p = g.players[0]; clearDist(g); p.x = -80; assert.equal(g.cmd(0, { c: 'ult' }), false); assert.ok(p.us.every((u) => !u), 'Lv.1 에는 스킬이 없다'); p.n = RULES.ultLv[0] - 1; g.recalc(p); for (let i = 0; i < 20; i++) g.addMob('goblin', p.x + 5 * Math.sin(i), p.z + 5 * Math.cos(i), 0); const hp = g.core(p).hp; assert.ok(g.cmd(0, { c: 'ult' })); run(g, 3.4); assert.equal(g.mobs.length, 0, cls); assert.ok(g.core(p).hp >= hp && p.ko === 20); }
 });
 
 test('같은 시드는 같은 결과, 스냅샷은 통신 가능한 크기', () => {

@@ -1,10 +1,10 @@
-// VERSION: v17.0.0 — 2027-01-02 — 돈으로만 강화, 판매, 360도 돌리기
+// VERSION: v18.0.0 — 2027-01-02 — 스킬 쿨타임과 늦은 해금, 아이템 한 칸, 무기별 사거리 모양에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
 import { docked } from './dock.js';
 import { key, autoDir, dirOf, coreOf, usedN } from '../public/shared/build.js';
-import { WALLS, PARTS, WEAPONS, RULES, DRAWS, ITEM_KEYS, reachAt, allRound, partHp, upCost, maxLvOf, rollMix, mixOf, ptsOf, slotsOf, partName, parseKey, wd } from '../public/shared/data.js';
+import { WALLS, PARTS, WEAPONS, RULES, DRAWS, ITEM_KEYS, reachAt, peakOf, allRound, partHp, upCost, maxLvOf, rollMix, mixOf, ptsOf, slotsOf, partName, parseKey, wd } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 const mk = (n = 2, o = {}) => { const g = new Game(Array.from({ length: n }, (_, i) => ({ name: `P${i}` })), { seed: 7, hull: 'ship', ...o }); g.mobs = []; g.objs = []; g.spawn = g.fillMap = () => {}; g.players.forEach((p, i) => { p.x = i * 70; p.z = p.a = 0; for (const [h, q] of p.parts) if (!['core', 'lift'].includes(PARTS[q.k].type)) p.parts.delete(h); p.inv = {}; p.auto = false; g.recalc(p); }); return [g, ...g.players]; };
@@ -44,7 +44,7 @@ test('벽도 무기처럼 돈으로 20레벨까지 오르고 체력이 는다', 
   assert.equal(g.cmd(0, { c: 'trait', a, e: 'p' }), false); for (let i = 2; i < 20; i++) assert.ok(g.cmd(0, { c: 'up', a })); assert.equal(w.lv, RULES.gunLv); assert.equal(g.cmd(0, { c: 'up', a }), false); assert.ok(g.cmd(0, { c: 'remove', ...a })); assert.ok(p.inv['wall:20']); assert.equal(partName('wall', 20), `${WALLS.at(-1).name} Lv.20`); assert.equal(partName('mg', 3).includes('Lv.3'), true);
 });
 test('방향별 사거리: 무기 자리에서 재고, 바라보는 쪽만 멀며, 벗어나면 짧다. 사방 무기는 같다', () => {
-  for (const k of WEAPONS) { const d = PARTS[k], f = reachAt(k, 1, 0), b = reachAt(k, 1, Math.PI); assert.ok(f > 0); assert.ok(allRound(k) ? f === b : Math.abs(b / f - d.off) < 1e-9, k); for (let a = 0; a < 3.1; a += 0.05) assert.ok(reachAt(k, 1, a + 0.05) <= reachAt(k, 1, a) + 1e-9 && reachAt(k, 1, -a) === reachAt(k, 1, a), k); } assert.ok(new Set(WEAPONS.map((k) => `${PARTS[k].range},${PARTS[k].arc},${PARTS[k].off}`)).size === WEAPONS.length, '무기마다 다르다');
+  for (const k of WEAPONS) { const d = PARTS[k], f = reachAt(k, 1, 0), b = reachAt(k, 1, Math.PI); assert.ok(f > 0); assert.ok(allRound(k) ? f === b : Math.abs(b / f - d.shape.at(-1)[1] / d.shape[0][1]) < 1e-9, k); for (let a = 0; a < 3.1; a += 0.05) assert.ok(reachAt(k, 1, a) <= reachAt(k, 1, (peakOf(k) * Math.PI) / 180) + 1e-9 && reachAt(k, 1, -a) === reachAt(k, 1, a), k); } assert.ok(new Set(WEAPONS.map((k) => `${JSON.stringify(PARTS[k].shape)},${PARTS[k].min || 0}`)).size === WEAPONS.length, '무기마다 다르다');
   const fire = (k, x, z, f) => { const [g, p] = mk(1); p.st.crit = 0; const q = put(g, p, k, 0, 1, f === undefined ? {} : { f }), m = dummy(g, x, z); run(g, 5); return [m.hp < 1e7, q.dir]; }, far = 18; assert.deepEqual(fire('cannon', 0, far), [true, 0], '앞'); assert.equal(fire('cannon', 0, -far)[0], false, '뒤는 짧다'); assert.equal(fire('cannon', 0, -far, 180)[0], true, '뒤로 돌리면 닿는다'); assert.equal(fire('cannon', far, 0)[0], false); assert.equal(fire('cannon', far, 0, 90)[0], true); assert.ok(fire('mg', 0, -12)[0]);
   assert.equal(fire('mortar', 0, 4)[0], false, '박격포는 너무 가까우면 못 쏜다'); assert.ok(fire('mortar', 0, 12)[0]);
   const [g, p] = mk(1); g.growBody(p, 20); p.a = Math.PI / 2; const q = put(g, p, 'cannon', 0, 1), m = dummy(g, far, 0); run(g, 5); assert.ok(m.hp < 1e7, '배가 돌면 범위도 돈다'); assert.equal(q.dir, 0);

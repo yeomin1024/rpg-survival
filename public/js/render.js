@@ -1,18 +1,18 @@
-// VERSION: v17.0.0 — 2027-01-02 — 무기 방향을 각도(도)로
+// VERSION: v18.0.0 — 2027-01-02 — 내 사거리는 무기마다 그 자리에서 따로 칠한다, 갑판 전체로 선체 만들기
 import * as THREE from '../vendor/three.module.min.js';
 import { hasSlot, topMat, mesh, merge, bake, simple, geo, partMat, hotMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, bodyGeo, coreTall } from './models.js';
 import { Fx, F } from './fx.js';
 import { ARMS, fit } from './arms.js';
 import { Deck } from './deck.js';
-import { heat } from './reach.js';
+import { heat, gunShape, shades } from './reach.js';
 import { EL, formOf, lvColor, partName, midOf, footOf, OBJS, BUNDLE, NEAR_TXT, inTier, tierText, sizeAt, BOXES, ITEMS, ITEM_KEYS, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, dirA, wd, shipStage } from '../shared/data.js';
-import { key, inBody, cellsOf, wallMask } from '../shared/build.js';
+import { key, inBody, deckOf, farOf, wallMask } from '../shared/build.js';
 import { log } from '../shared/log.js';
 import { tx } from './text.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t, wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 // 사거리 층의 색 [나, 상대]: 바깥은 옅고, 무기가 겹쳐 공격력이 오르는 안쪽일수록 진하다
-const REACH_ME = ['#ffffff', '#ffffff', '#ffffff', '#ffffff'], REACH_FOE = ['#ff5040', '#ff3020', '#e81408', '#b80000'];
+const REACH_ME = '#ffffff', REACH_FOE = ['#ff5040', '#ff3020', '#e81408', '#b80000'];
 export const Y0 = 1.5;                                                  // 부품 칸 y = 0 의 화면 높이
 const O = new THREE.Object3D(), C = new THREE.Color(), SPAN = RULES.half * 2, near0 = (v) => v - Math.round(v / SPAN) * SPAN, MAXP = 1400, FW = V(0, 0, 1), AX = V(1, 0, 0), Q1 = new THREE.Quaternion();
 
@@ -132,7 +132,7 @@ export class View {
     let c = this.cars.get(id); if (!c) { c = { g: new THREE.Group(), vis: new THREE.Group(), tilt: 0, roll: 0, f: 0, spin: 0 }; c.g.add(c.vis); this.s.add(c.g); this.cars.set(id, c); }
     c.vis.clear(); c.aura = []; c.tops = new Map(); c.spins = []; c.balls = []; c.bq ??= new THREE.Quaternion(); c.map = new Map(); c.map.body = body; c.map.ship = this.ship; c.lv = lv; c.raw = [L, body, lv]; c.sz = this.ship ? sizeAt(lv - 1) : 1; c.by = []; c.pos = []; c.rs = null; c.low = ''; const color = PLAYER_COLORS[id]; let top = 1; const stage = this.ship ? shipStage(lv) : 0;
     const add = (g, x, y, z, M = partMat) => { const m = new THREE.Mesh(g, M); m.mat0 = M; m.position.set(x, y + Y0, z); m.castShadow = m.receiveShadow = true; c.vis.add(m); return m; };
-    const cl = cellsOf(c.map), walls = new Set(L.filter((q) => PARTS[PART_KEYS[q[3]]].type === 'block').map((q) => `${q[0]},${q[2]}`)), has = (x, z) => walls.has(`${x},${z}`), full = new Set(L.flatMap((q) => { const k = PART_KEYS[q[3]], t = PARTS[k].type; return t === 'block' || t === 'lift' ? [] : footOf({ k, lv: q[4] }).map(([a, b]) => `${q[0] + a},${q[2] + b}`); })), busy = (x, z) => full.has(`${x},${z}`), out = (x, z) => !inBody(c.map, x, 0, z); c.stat?.geometry.dispose(); const fix = [[this.hull(cl, color, lv), 0, Y0, 0]]; c.base = []; c.hots = []; c.hl = Math.max(...cl.map((q) => Math.abs(q[1]))); this.fit?.(c, cl, color, lv); if (c.lod) { c.g.remove(c.lod); c.lod.geometry.dispose(); c.lod = null; }
+    const cl = deckOf(c.map), walls = new Set(L.filter((q) => PARTS[PART_KEYS[q[3]]].type === 'block').map((q) => `${q[0]},${q[2]}`)), has = (x, z) => walls.has(`${x},${z}`), full = new Set(L.flatMap((q) => { const k = PART_KEYS[q[3]], t = PARTS[k].type; return t === 'block' || t === 'lift' ? [] : footOf({ k, lv: q[4] }).map(([a, b]) => `${q[0] + a},${q[2] + b}`); })), busy = (x, z) => full.has(`${x},${z}`), out = (x, z) => !inBody(c.map, x, 0, z); c.stat?.geometry.dispose(); const fix = [[this.hull(cl, color, lv), 0, Y0, 0]]; c.base = []; c.hots = []; c.hl = Math.max(...cl.map((q) => Math.abs(q[1]))); this.fit?.(c, cl, color, lv); if (c.lod) { c.g.remove(c.lod); c.lod.geometry.dispose(); c.lod = null; }
     for (const [px, py, pz, ki, lv, evo, mx = '', dir = 0] of L) {
       const k = PART_KEYS[ki], M = PART_MODEL[k], [sx, y, sz] = this.spot(c, k, px, py, pz), mid = midOf({ k, lv, x: px, z: pz }), x = sx + mid[0] - px, z = sz + mid[1] - pz, T = PARTS[k].type; const from = c.vis.children.length; top = Math.max(top, T === 'weapon' ? 1 + Math.max(0, fit(k, lv, mx).h - 0.5) : k === 'core' ? coreTall(stage) : 1); c.map.set(key(px, py, pz), { x: px, y: py, z: pz, k, lv, evo, mx, dir, at: [x, y, z] }); c.pos.push([x, y + Y0 + (k === 'core' ? 1.5 : T === 'weapon' ? 0.8 : 0.6), z]); if (this.hide && id === this.camId && this.hide === key(px, py, pz)) { c.base.push(null); c.by.push([]); continue; }   // 정비에서 끌고 있는 부품
       const b0 = hasSlot(k, 'base') ? [geo(k, 'base', lv, k === 'core' ? stage : evo, T === 'block' ? wallMask(has, out, px, pz, busy) : mx), x, y + Y0, z] : null; c.base.push(b0); if (b0) fix.push(b0);
@@ -168,9 +168,11 @@ export class View {
     return [[o.x + d[0] * tip[2] * s, o.y + tip[1] * s, o.z + d[1] * tip[2] * s], d, s * (1 + ((e.l || 1) - 1) * 0.035)];
   }
   // 배마다 무기 전부가 닿는 곳을 테두리 없이 옅게 칠한다. 무기 자리와 방향에 따라 모양이 다르다. 나는 하얀색, 상대는 모두 빨간색
-  shape(c, mul) { if (!c.rs || c.rm !== mul) { c.rs = heat(c.map, mul, c.sz); c.rm = mul; } return c.rs; }
+  shape(c, mul) { if (!c.rs || c.rm !== mul) { c.rs = heat(c.map, farOf(c.map, c.lv, mul)); c.rm = mul; } return c.rs; }
+  // 내 무기마다 [배 안의 자리 x, z(맵 단위), 모양, 진하기]. 사거리의 가운데는 배가 아니라 무기다
+  guns(c, mul) { if (!c.rg || c.gm !== c.map || c.gr !== mul) { const far = farOf(c.map, c.lv, mul); c.rg = shades(c.map, 0.14, 0.5).slice(0, 24).map(([q, a]) => { const [x, z] = midOf(q); return [x * c.sz, z * c.sz, gunShape(q, far), a]; }); c.gm = c.map; c.gr = mul; } return c.rg; }
   reach(B, S) {
-    const L = []; for (const b of B.P) { const c = this.cars.get(b[0]); if (!b[4] || !b[15] || b[17] || !c?.g.visible) continue; const p = c.g.position, d = Math.hypot(p.x - this.look.x, p.z - this.look.z), me = b[0] === S.cam; if (d < 75) this.shape(c, b[16]).slice(0, 2 + this.ql).forEach((s, i) => L.push([p.x, p.z, c.g.rotation.y, s, (me ? REACH_ME : REACH_FOE)[i], (i ? 0.1 : me ? 0.16 : 0.15) * Math.min(1, (75 - d) / 20), (me ? -1 : d) + i * 1e-3])); }
+    const L = []; for (const b of B.P) { const c = this.cars.get(b[0]); if (!b[4] || !b[15] || b[17] || !c?.g.visible) continue; const p = c.g.position, d = Math.hypot(p.x - this.look.x, p.z - this.look.z), me = b[0] === S.cam; if (me) { const a = c.g.rotation.y, s = Math.sin(a), k = Math.cos(a); for (const [x, z, sh, o] of this.guns(c, b[16])) L.push([p.x + k * x + s * z, p.z - s * x + k * z, a, sh, REACH_ME, o, -1]); } else if (d < 75) this.shape(c, b[16]).slice(0, 2 + this.ql).forEach((s, i) => L.push([p.x, p.z, c.g.rotation.y, s, REACH_FOE[i], (i ? 0.1 : 0.15) * Math.min(1, (75 - d) / 20), d + i * 1e-3])); }
     this.fx.setReach(L.sort((a, b) => a[6] - b[6]));
   }
   // 체력이 절반 이하인 부품에는 불이 붙는다(남은 체력은 오른쪽 위 아이콘이 알린다). H: [번호, 남은 %, …]

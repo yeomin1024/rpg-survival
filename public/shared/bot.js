@@ -1,5 +1,5 @@
-// VERSION: v17.0.0 — 2027-01-02 — 돈으로만 강화하고 남는 부품은 판다
-import { PARTS, RULES, BUNDLE, bundleRec, DRAWS, dirA, wd, isGun, maxLvOf, upCost, parseKey, gunDps, mixWhy, mixCost, mustPick, trKeys, trN, canTrait, baseXp, baseCost } from './data.js';
+// VERSION: v18.0.0 — 2027-01-02 — 남는 부품은 모두 팔고, 가장 멀리 닿는 쪽으로 겨눈다
+import { PARTS, RULES, BUNDLE, bundleRec, DRAWS, dirA, peakOf, wd, isGun, maxLvOf, upCost, parseKey, gunDps, mixWhy, mixCost, mustPick, trKeys, trN, canTrait, baseXp, baseCost } from './data.js';
 
 // 정비(방벽 안): 벽이 모자라면 뽑고, 부품을 달고, 재료와 돈을 쓴다. 가장 먼저 돈으로 수리하고, 할 일이 끝나면 나온다
 function dock(g, p, A) {
@@ -24,7 +24,7 @@ function traits(g, p, q) {
     if (!e || !g.cmd(p.id, { c: 'trait', a: at, e })) return;
   }
 }
-// 돈과 재료를 쓴다: 특성 → 조합 → 약한 무기를 더 좋은 것으로 바꾸기 → 남는 부품 팔기(일부는 기지 경험치로) → 무기와 벽 강화, 기지 레벨. 정비 중에만
+// 돈과 재료를 쓴다: 특성 → 조합 → 약한 무기를 더 좋은 것으로 바꾸기 → 남는 부품 팔기 → 무기와 벽 강화, 기지 레벨. 정비 중에만
 function invest(g, p) {
   const at = (q) => ({ x: q.x, y: q.y, z: q.z }), cmd = (o) => g.cmd(p.id, o), sorted = () => [...p.guns].sort((a, b) => b.lv - a.lv || (b.mx || '').length - (a.mx || '').length), bag = () => Object.keys(p.inv).map(parseKey), on = (t) => p.parts.get(`${t.x},${t.y},${t.z}`) === t;
   for (const q of sorted()) if (mustPick(q.k, q.lv, q.mx)) traits(g, p, q);
@@ -32,7 +32,7 @@ function invest(g, p) {
   for (const o of bag()) { if (!isGun(o.k)) continue; const q = p.guns.find((q) => q.plan && [...q.plan.slice(0, 2)].some((e) => !mixWhy(q, o, e) && mixCost(q, o, e) < p.gold * 0.5)); if (q && cmd({ c: 'combine', a: at(q), b: o, e: [...q.plan.slice(0, 2)].find((e) => !mixWhy(q, o, e)) })) break; }
   // 보관함에 남은 것은 달 자리가 없던 것이다. 단 무기보다 레벨이 높으면 바꿔 달고, 나머지는 판다
   for (let i = 0; i < 2; i++) { const w = sorted().at(-1), o = bag().filter((o) => isGun(o.k)).sort((a, b) => b.lv - a.lv)[0]; if (!w || !o || o.lv <= w.lv || !cmd({ c: 'remove', ...at(w) })) break; cmd({ c: 'mountAll' }); }
-  for (const o of bag()) { const n = p.inv[`${o.k}:${o.lv}${o.mx ? `:${o.mx}` : ''}`] || 0; if (n) cmd(g.R() < 0.2 ? { c: 'feed', b: o } : { c: 'sell', ...o, n }); }
+  for (const o of bag()) { const n = p.inv[`${o.k}:${o.lv}${o.mx ? `:${o.mx}` : ''}`] || 0; if (n) cmd({ c: 'sell', ...o, n }); }
   const top = sorted().slice(0, 3).filter((q) => q.lv < maxLvOf(q.k)).sort((a, b) => a.lv - b.lv)[0], W = [...p.parts.values()].filter((q) => PARTS[q.k].type === 'block' && q.lv < maxLvOf(q.k)).sort((a, b) => a.lv - b.lv || Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)), U = [...p.parts.values()].find((q) => PARTS[q.k].type === 'util' && q.lv < maxLvOf(q.k));
   for (let n = 0; n < 12; n++) {
     const spare = p.gold - 30 - g.age(p) * 8; if (spare <= 20) break;
@@ -94,7 +94,7 @@ export function think(g, p, dt) {
   if (loot) go(loot, hurt || foe ? 0.5 : 1.8);
 
   A.w = (A.w || g.R() * 6) + 0.03; x += Math.sin(A.w) * 0.4; z += Math.cos(A.w) * 0.4;
-  const L = Math.hypot(x, z) || 1; p.inp = { mx: x / L, mz: z / L, ...(face ? { a: Math.atan2(wd(face.x - p.x), wd(face.z - p.z)) - (front ? dirA(front.dir) : 0) } : {}) };
+  const L = Math.hypot(x, z) || 1; p.inp = { mx: x / L, mz: z / L, ...(face ? { a: Math.atan2(wd(face.x - p.x), wd(face.z - p.z)) - (front ? dirA(front.dir + peakOf(front.k)) : 0) } : {}) };
   if (close > 6 && g.R() < 0.06) for (const k of ['turret', 'lava', 'mine']) if (p.items[k]) { g.cmd(p.id, { c: 'item', k }); break; }
   if (p.items.bundle && !hurt && p.power > bundleRec('boss', 0) * 1.2) g.cmd(p.id, { c: 'item', k: 'bundle' });
   if (g.ready(p) >= 0 && (n > 12 || (hurt && hit) || (foe && far(p, foe) < 12))) g.cmd(p.id, { c: 'ult' });

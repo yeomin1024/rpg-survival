@@ -1,4 +1,4 @@
-// VERSION: v13.0.0 — 2027-01-01 — 벽 한 종류에 맞춤
+// VERSION: v18.0.0 — 2027-01-02 — 스킬 쿨타임과 늦은 해금, 아이템 한 칸, 무기별 사거리 모양에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -22,7 +22,7 @@ test('배 갑판: 121칸이 겹치지 않고, 어느 크기에서나 이어져 �
 
 test('배치 규칙: 부품은 갑판 위에만, 부력통은 밑에만. 육지판도 같다', () => {
   const m = M(30); m.set(key(0, 1, 0), { x: 0, y: 1, z: 0, k: 'core', lv: 1, hp: 1 });
-  assert.equal(whyNot(m, 'wall', 2, 1, 1), null); assert.ok(whyNot(m, 'wall', 3, 0, 0), '옆면에 못 단다'); assert.ok(whyNot(m, 'cannon', 3, 1, 0), '갑판 밖'); assert.ok(whyNot(m, 'hover', 1, 1, 1));
+  assert.equal(whyNot(m, 'wall', 2, 1, 1), null); assert.ok(whyNot(m, 'wall', 3, 0, 0), '옆면에 못 단다'); assert.match(whyNot(m, 'cannon', -3, 1, 1) || '', /열리지 않은/, '갑판이지만 아직 잠긴 칸'); assert.ok(whyNot(m, 'cannon', 4, 1, 0), '갑판 밖'); assert.ok(whyNot(m, 'hover', 1, 1, 1));
   assert.ok(whyNot(m, 'mg', 2, 2, 0), '쌓을 수 없다');
   const land = new Map(); land.body = 0; assert.ok(whyNot(land, 'wall', 3, 0, 0)); assert.deepEqual(boxOf(land), [-2, 2, -2, 2]); assert.deepEqual(bodyOf(land), [2, 2]);
   for (const n of [21, 27, 60]) for (const k of PART_KEYS) if (k !== 'core') { const q = M(n); q.set(key(0, 1, 0), { x: 0, y: 1, z: 0, k: 'core', lv: 1, hp: 1 }); if (PARTS[k].type === 'lift') continue; const s = autoSpot(q, k); assert.ok(s, `${k} 자동 장착`); assert.equal(whyNot(q, k, ...s), null); }

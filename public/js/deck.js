@@ -1,19 +1,18 @@
-// VERSION: v17.1.0 — 2027-01-02 — 스킬 보기를 싸울 때의 시점으로(cam), 보는 동안 배치 바닥 숨김
+// VERSION: v18.0.0 — 2027-01-02 — 아직 열리지 않은 칸 표시, 사거리를 무기마다 그 자리에서 칠하기
 // 화면만 맡는다. 무엇을 고르고 어디에 놓을지는 dock.js 가 정하고, 놓을 수 있는지는 shared/build.js 의 규칙을 그대로 쓴다.
 // 좌표는 배의 칸 좌표(x 오른쪽, z 앞)다. 배의 크기·기울기는 vis 의 행렬이 맡는다.
 import * as THREE from '../vendor/three.module.min.js';
 import { geo, hasSlot, topMat, partMat, coreTall, PART_MODEL } from './models.js';
 import { fit } from './arms.js';
 import { PARTS, RULES, footOf, midOf, isGun, mustPick, canUp, lvColor, shipStage, EL, trKeys, dirA, allRound } from '../shared/data.js';
-import { key, cellsOf } from '../shared/build.js';
-import { gunShape, heat, NA } from './reach.js';
+import { key, cellsOf, deckOf, farOf, NO_REACH } from '../shared/build.js';
+import { gunShape, heat, shades, NA } from './reach.js';
 import { ultDemo } from '../shared/sim.js';
 import { tx } from './text.js';
-import { TRAIT, WRENCH } from './ui.js';
+import { TRAIT, WRENCH, LOCK } from './ui.js';
 
-const TOP = 2, FOV = 24, PITCH = 1.24, SHOW = 0.56, TURF = ['#8fc14e', '#79ab3e', '#47682a'], V = (x, y, z) => new THREE.Vector3(x, y, z), O = new THREE.Object3D(), K = new THREE.Color(), MIN = 47, R2D = 180 / Math.PI;
+const TOP = 2, FOV = 24, PITCH = 1.24, SHOW = 0.56, TURF = ['#8fc14e', '#79ab3e', '#47682a'], SHUT = ['#8a7458', '#7c684f', '#54452f'], V = (x, y, z) => new THREE.Vector3(x, y, z), O = new THREE.Object3D(), K = new THREE.Color(), MIN = 47, R2D = 180 / Math.PI;
 const ring = new Map(), circle = (r) => { const k = Math.round(r * 10); if (!ring.has(k)) { const a = new Float32Array(NA + 1).fill(r); a[NA] = 0; ring.set(k, a); } return ring.get(k); };   // 둥근 범위
-const HEAT = ['#ff5a38', '#ff2a14', '#e00c08', '#a00000'];                // 겹친 층의 색
 // 바닥은 갑판과 다른 재질(잔디)의 두 색 격자(TURF: 밝은 칸, 어두운 칸, 테두리). 아래는 그 위에 덮는 칸 색: 보호막·병사가 덮는 칸, 고른 부품, 놓을 수 있음, 없음
 const TILE = { sh: ['#4a6cff', 0.5], sel: ['#ffe060', 0.8], ok: ['#eaffea', 0.8], no: ['#ff3020', 0.85] };
 
@@ -77,19 +76,19 @@ export class Deck {
   tiles(c, B) {
     const D = B.drag || B.put, s = D || (B.sel && c.map.get(key(B.sel.x, B.sel.y, B.sel.z))), h = [D ? 1 : 0, s?.k, s?.lv, s?.x, s?.y, s?.z, D?.ok, D?.seen].join(); if (h === this.h && c.map === this.map) return; this.h = h; this.map = c.map;
     const C = cellsOf(c.map), put = (k, L) => this.put(k, L || []), show = s && s.y !== -1 && (!D || D.seen), near = (n) => C.filter(([x, z]) => Math.max(Math.abs(x - s.x), Math.abs(z - s.z)) <= n);
-    if (this.cn !== C.length || this.cs !== c.map.ship) { this.cn = C.length; this.cs = c.map.ship; O.rotation.set(0, 0, 0); O.scale.setScalar(1); C.forEach(([x, z], i) => { O.position.set(x, 0, z); O.updateMatrix(); this.floor.setMatrixAt(i, O.matrix); this.edge.setMatrixAt(i, O.matrix); this.floor.setColorAt(i, K.set(TURF[(x + z) & 1])); this.edge.setColorAt(i, K.set(TURF[2])); }); for (const m of [this.floor, this.edge]) { m.count = C.length; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } }
+    const A = deckOf(c.map), open = C.length; if (this.cn !== open || this.cs !== c.map.ship) { this.cn = open; this.cs = c.map.ship; O.rotation.set(0, 0, 0); O.scale.setScalar(1); A.forEach(([x, z], i) => { const P = i < open ? TURF : SHUT; O.position.set(x, 0, z); O.updateMatrix(); this.floor.setMatrixAt(i, O.matrix); this.edge.setMatrixAt(i, O.matrix); this.floor.setColorAt(i, K.set(P[(x + z) & 1])); this.edge.setColorAt(i, K.set(P[2])); }); for (const m of [this.floor, this.edge]) { m.count = A.length; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } }
     put('sh', show && s.k === 'shield' ? near(RULES.bubR) : show && s.k === 'crew' ? near(1) : null); this.T.sh.material.depthTest = false;   // 범위는 부품 위로도 비쳐 보인다
     const F = show ? footOf(s).map(([i, j]) => [s.x + i, s.z + j]) : null; put('sel', D ? null : F); put('ok', D && D.ok ? F : null); put('no', D && !D.ok ? F : null);
   }
   // 공격 범위(맵 좌표): 무기가 겹쳐 공격력이 오르는 곳일수록 진한 빨강, 고른 무기는 노란색
   reach(B) {
-    const c = this.car(), D = B.drag || B.put; if (!c) return []; if (B.show) { const p = c.g.position; return [[p.x, p.z, 0, circle(B.show.r), '#fff2a0', 0.16], ...(this.demo ? this.demo.d.foes.map((m) => [m.x, m.z, 0, circle(m.r + 0.3), '#ff3020', 0.55]) : [])]; } const s = D ? D.seen && D : B.sel && c.map.get(key(B.sel.x, B.sel.y, B.sel.z)), a = c.g.rotation.y, p = c.g.position; if (!c.all || this.am0 !== c.map || this.ar !== B.range) { c.heat = heat(c.map, B.range, c.sz); c.all = c.heat[0]; this.am0 = c.map; this.ar = B.range; }
-    const L = c.heat.map((s, i) => [p.x, p.z, a, s, HEAT[i], (B.wide ? 0.3 : 0.1) + i * (B.wide ? 0.08 : 0.02)]); if (s && isGun(s.k)) { const [x, z] = midOf(s), q = V(x, TOP, z).applyMatrix4(this.g.matrix); L.push([q.x, q.z, a, gunShape(s.k, B.range, (D ? s.dir : B.turn?.dir ?? s.dir) || 0), '#fff2a0', B.wide ? 0.26 : 0.16]); } return L;
+    const c = this.car(), D = B.drag || B.put; if (!c) return []; if (B.show) { const p = c.g.position; return [[p.x, p.z, 0, circle(B.show.r), '#fff2a0', 0.16], ...(this.demo ? this.demo.d.foes.map((m) => [m.x, m.z, 0, circle(m.r + 0.3), '#ff3020', 0.55]) : [])]; } const s = D ? D.seen && D : B.sel && c.map.get(key(B.sel.x, B.sel.y, B.sel.z)), a = c.g.rotation.y, p = c.g.position; if (!c.all || this.am0 !== c.map || this.ar !== B.range) { const far = (c.map.far = farOf(c.map, c.lv, B.range)); c.sh = shades(c.map).slice(0, 48).map(([q, v]) => [q, gunShape(q, far), v]); c.all = heat(c.map, far, [])[0]; this.am0 = c.map; this.ar = B.range; }
+    const at = (q) => { const [x, z] = midOf(q), v = V(x, TOP, z).applyMatrix4(this.g.matrix); return [v.x, v.z, a]; }, L = c.sh.map(([q, r, v]) => [...at(q), r, '#e00d0d', v * (B.wide ? 0.85 : 0.3)]); if (s && isGun(s.k)) { L.push([...at(s), gunShape(s, c.map.far, (D ? s.dir : B.turn?.dir ?? s.dir) || 0), '#fff2a0', B.wide ? 0.26 : 0.16]); } return L;
   }
   // 카메라: 배가 버튼을 뺀 화면(pad = [왼쪽, 위, 오른쪽, 아래] px) 가운데에 꽉 차게. 뱃머리는 언제나 위쪽이라 칸이 비뚤어지지 않는다. 칸이 너무 작아질 만큼 배가 길면 크게 보이고 끌어서 민다
   cam(c, B, dt, an) {
     const v = this.v, { W, H } = v, [l, t, r, b] = (this.pd = this.pd ? this.pd.map((v, i) => v + (B.pad[i] - v) * Math.min(1, dt * 12)) : [...B.pad]), th = Math.PI, s = Math.sin(th), k = Math.cos(th), sp = Math.sin(PITCH), cp = Math.cos(PITCH); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
-    for (const [x, z] of cellsOf(c.map)) for (const [i, j] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const u = (x + i) * k - (z + j) * s, w = -((x + i) * s + (z + j) * k) * sp; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, w + TOP * cp); v1 = Math.max(v1, w + (TOP + 1.1) * cp); }
+    for (const [x, z] of deckOf(c.map)) for (const [i, j] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const u = (x + i) * k - (z + j) * s, w = -((x + i) * s + (z + j) * k) * sp; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, w + TOP * cp); v1 = Math.max(v1, w + (TOP + 1.1) * cp); }
     const tan = Math.tan(FOV / 2 / R2D), lim = (px) => (H * c.sz) / (2 * tan * px), uw = Math.max(0.3, (W - l - r) / W), uh = Math.max(0.3, (H - t - b) / H), d = Math.max(lim(H / 5.4), Math.min(lim(MIN), Math.max((u1 - u0 + 0.6) / (2 * tan * (W / H) * uw), (v1 - v0 + 0.3) / (2 * tan * uh)) * c.sz)); this.in = Math.min(1, this.in + dt * 3); const ease = 1 + 0.5 * (1 - this.in) ** 3;
     // 공격 범위 크게 보기: 모든 무기의 범위와 방벽이 화면에 다 들어올 만큼 물러난다
     const R = B.wide ? Math.max(8, (B.wall || 0) + 1.2, ...(c.all || [])) : 0; if (R) this.wd = (R * 1.02 * (sp + cp * 0.25)) / (tan * uh); this.far += ((R ? 1 : 0) - this.far) * Math.min(1, dt * 7);
@@ -114,6 +113,8 @@ export class Deck {
   // 부품 위의 표시: 레벨(Lv.3), 특성 그림, 선원실의 기지 경험치, 쓸 특성 점수(초록 점), 수리할 부품(렌치)
   marks(x, B) {
     const c = this.car(); if (!c || !this.g.visible || this.far > 0.4) return; const u = this.unit * this.zoom, big = u > 54; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    // 아직 열리지 않은 칸의 자물쇠
+    { const n = cellsOf(c.map).length, w = Math.min(16, u * 0.34); x.fillStyle = '#f4e6c890'; if (u > 20) for (const [a, z] of deckOf(c.map).slice(n)) { const [X, Y] = this.px(a, z, 0); x.save(); x.translate(X - w / 2, Y - w / 2); x.scale(w / 48, w / 48); x.fill((PATH.lock ??= new Path2D(LOCK)), 'evenodd'); x.restore(); } }
     B.parts.forEach(([px, y, z, k, lv, , mx], i) => {
       if (y !== 1 || key(px, y, z) === this.v.hide) return; const q = { x: px, z, k, lv, mx }, f = footOf(q).length > 1 ? 0.5 : 0, hp = B.hp?.[i] ?? 100, pts = isGun(k) && mustPick(k, lv, mx) > 0, [a, b] = this.px(px + f, z - 0.5, 0.1);
       // 레벨. 선원실은 기지 레벨과 그 아래 경험치 게이지
@@ -127,7 +128,7 @@ export class Deck {
       if (hp < 97) { const X = a - (f ? u * 0.8 : u * 0.3), Y = b - 21, w = 15; x.beginPath(); x.arc(X, Y, w / 2 + 1.5, 0, 7); x.fillStyle = hp <= 50 ? '#e0301f' : '#d88a1c'; x.fill(); x.save(); x.translate(X - w * 0.36, Y - w * 0.36); x.scale((w * 0.72) / 48, (w * 0.72) / 48); x.fillStyle = '#fff'; x.fill((PATH.fix ??= new Path2D(WRENCH))); x.restore(); }
       if (pts) { const X = a + (f ? u * 0.8 : u * 0.38), Y = b - 9; x.beginPath(); x.arc(X, Y, 7, 0, 7); x.fillStyle = '#2faa50'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.fillRect(X - 3.5, Y - 1, 7, 2); x.fillRect(X - 1, Y - 3.5, 2, 7); }
     });
-    const D = B.put; if (D) { const f = footOf(D).length > 1 ? 0.5 : 0, [X, Y] = this.px(D.x + f, D.z + f + 0.5 + f, 1.1), t = tx(D.ok ? '한 번 더 누르면 장착' : '놓을 수 없는 자리'); x.font = '700 13px sans-serif'; const w = x.measureText(t).width + 18, a = Math.max(w / 2 + 4, Math.min(this.v.W - w / 2 - 4, X)), y = Math.max(16, Y - 16); x.fillStyle = D.ok ? '#1c7a30' : '#a32a20'; x.beginPath(); x.roundRect(a - w / 2, y - 12, w, 24, 12); x.fill(); x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.fillText(t, a, y + 0.5); }
+    const D = B.put; if (D) { const f = footOf(D).length > 1 ? 0.5 : 0, [X, Y] = this.px(D.x + f, D.z + f + 0.5 + f, 1.1), t = tx(D.ok ? '한 번 더 누르면 장착' : D.why === NO_REACH ? '사거리가 배를 넘지 못하는 자리' : '놓을 수 없는 자리'); x.font = '700 13px sans-serif'; const w = x.measureText(t).width + 18, a = Math.max(w / 2 + 4, Math.min(this.v.W - w / 2 - 4, X)), y = Math.max(16, Y - 16); x.fillStyle = D.ok ? '#1c7a30' : '#a32a20'; x.beginPath(); x.roundRect(a - w / 2, y - 12, w, 24, 12); x.fill(); x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.fillText(t, a, y + 0.5); }
   }
 }
 const PATH = {};

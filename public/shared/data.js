@@ -1,6 +1,6 @@
-// VERSION: v17.1.0 — 2027-01-02 — 버전 올림
+// VERSION: v18.0.0 — 2027-01-02 — 무기별 사거리 모양(shape), 스킬 쿨타임(ultCd)과 늦은 해금, 재료 경험치 삭제
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 부품 1칸, 시간 단위는 초.
-export const VERSION = 'v17.1.0';
+export const VERSION = 'v18.0.0';
 export const TICK = 1 / 30;
 
 export const RULES = {
@@ -28,8 +28,8 @@ export const RULES = {
   solid: { mid: 2.2, boss: 3 },   // 꾸러미의 단단한 반지름
   calm: 5,                              // 다른 유저에게 5초 동안 공격받지 않아야 정비를 시작할 수 있다
   dockT: 120, dockGap: 3.5, dockOut: 2, // 정비: 다른 사람이 함께하는 판에서 한 번에 머무는 최대 시간, 배와 방벽 사이 최소 거리, 방벽이 가장 먼 사거리보다 더 나가는 거리
-  ultSlots: 4, ultLv: [2, 5, 8, 12],      // 스킬 칸 수와, 칸이 차례로 열리는 기지 레벨
-  ultGap: 4, itemSlots: 4, brokeN: 6, // 스킬이 끝난 뒤 다음 스킬까지 기다리는 시간(무적이 이어지지 않게), 아이템 칸 수
+  ultSlots: 4, ultLv: [5, 10, 15, 20],      // 스킬 칸 수와, 칸이 차례로 열리는 기지 레벨
+  ultCd: 45, ultGap: 4, brokeN: 6,      // 스킬 쿨타임(초, 스킬마다 따로), 스킬이 끝난 뒤 다음 스킬까지 기다리는 시간(무적이 이어지지 않게)
   maxProj: 4,
   farm: 1.8,                              // 몬스터가 쫓아오지 않아 줄어든 사냥량을 채우는 일반몹 보상 배율(돈·전리품 확률)
   hitMore: 0.5,                         // 한 번에 여럿을 맞히면 첫 대상은 100%, 나머지는 이 비율의 피해를 받는다
@@ -38,11 +38,9 @@ export const RULES = {
   // 범위 +10%p 와 공격력 +15%, 탄 빠르기 +10%p 와 공격력 +20%(이미 100% 면 공격력 +30%)
   traitDmg: 0.3, traitHp: 0.35, traitRate: 0.2, traitHits: 1, traitArea: 10, areaDmg: 0.15, traitVel: 10, velDmg: 0.2,
   koStep: 100, koWait: 5, hitWait: 2.5,
-  // 연사를 올린 만큼 '맞을 때마다' 생기는 효과를 줄인다: 필살기 충전(1타당), 무기의 밀치기·띄우기 기절 배율
-  ultHit: 0.14, ultPvpHit: 0.38, ccMul: 0.6,
+  ccMul: 0.6,                           // 무기의 밀치기·띄우기 기절 배율(연사를 올린 만큼 줄인다)
   coinMul: 1.5,                         // 주운 금화 한 개의 값 배율
-  lvlDmg: 0.05, lvlHull: 0.08, lvlDome: 45,   // 기지 레벨마다 무기 피해 +5%, 부품 체력 +8%. 모습이 커지는 레벨마다 기지 전체 보호막 +45
-  shipMat: 1.2,                           // 부품과 아이템을 기지 경험치로 넣을 때: 판 값의 1.2배(팔아서 돈으로 올리는 것보다 조금 낫다)
+  lvlDmg: 0.05, lvlHull: 0.14, lvlDome: 45,   // 기지 레벨마다 무기 피해 +5%, 부품 체력 +8%. 모습이 커지는 레벨마다 기지 전체 보호막 +45
   shipXp: 0.5, carXp: 0.6,                // 기지 경험치: 몬스터가 주는 양의 배율, 상대를 격파했을 때(그 상대가 다음 레벨에 필요한 양의 비율)
 };
 // 레벨업 n번째에 늘어나는 본체 칸 수: 6, 5, 4, 3, 2, 이후 1(bodyGain)
@@ -76,24 +74,24 @@ export const PARTS = {
   core:     { type: 'core', name: '선원실', hp: 420, d: '기지의 중심. 4칸을 차지한다. 체력이 다하면 기지가 부서진다. 본체 위에서 옮길 수 있다' },
   wall:     { type: 'block', name: '벽', hp: 310, cost: 8, d: '레벨이 오를수록 더 좋은 벽으로 바뀐다' },   // 한 종류뿐이다. 레벨별 이름과 능력은 WALLS
   hover:    { type: 'lift', name: '전방향 바퀴', hp: 130, d: '본체 밑면의 장식' },
-  // 사거리는 무기가 놓인 자리에서 잰다. arc = 바라보는 쪽에서 좌우로 이만큼(도)까지 range 가 다 나오고, 벗어나면 off 배로 줄어든다. min = 이보다 가까우면 못 쏜다
+  // 사거리는 무기가 놓인 자리에서 잰다. shape = 무기마다 다른 모양: [바라보는 쪽에서 벗어난 각도(도), range 의 몇 배] 를 부드럽게 잇는다. 좌우는 똑같다. min = 이보다 가까우면 못 쏜다
   // st = 기본 스탯 6가지의 단계(1~5). 차례는 STATS: 공격력, 내구도, 범위, 탄 빠르기, 공격속도, 피격 개수. 합은 모두 18 이라 높은 것이 있으면 낮은 것도 있다. 실제 수치는 STAT 표 하나에서만 나온다
   // el = 타고난 특성(레벨 1로 갖고 시작한다). st 는 특성을 뺀 기본 수치의 단계다
-  cannon:   { type: 'weapon', el: 'p', name: '대포', st: [3, 3, 3, 3, 3, 3], range: 20, arc: 60, off: 0.5, d: '포탄이 날아가 터진다' },
-  ballista: { type: 'weapon', el: 'p', name: '노포', st: [3, 2, 1, 4, 3, 5], range: 24, arc: 30, off: 0.4, d: '굵은 화살이 한 줄을 꿰뚫는다' },
-  rail:     { type: 'weapon', el: 'p', name: '레일건', st: [5, 2, 1, 5, 2, 3], range: 32, arc: 22, off: 0.35, d: '굵은 빛줄기가 곧바로 꽂힌다' },
-  mg:       { type: 'weapon', el: 's', name: '기관총', st: [2, 4, 1, 4, 5, 2], range: 15, arc: 180, off: 1, d: '약한 탄을 사방으로 쏟아붓는다' },
-  laser:    { type: 'weapon', el: 's', name: '레이저', st: [2, 2, 2, 5, 5, 2], range: 17, arc: 50, off: 0.5, d: '광선이 한 줄을 태운다' },
-  missile:  { type: 'weapon', el: 'b', name: '유도탄', st: [2, 4, 4, 2, 4, 2], range: 26, arc: 90, off: 0.55, d: '유도탄 세 발이 가까운 적들을 따라간다' },
-  drone:    { type: 'weapon', el: 'b', name: '드론 격납고', st: [2, 3, 5, 2, 4, 2], range: 19, arc: 180, off: 1, d: '드론 세 대가 저마다 다른 적을 쫀다' },
-  mortar:   { type: 'weapon', el: 'a', name: '박격포', st: [4, 3, 5, 1, 2, 3], range: 28, arc: 180, off: 1, min: 7, d: '높이 쏘아 올려 넓게 터진다' },
-  tesla:    { type: 'weapon', el: 'a', name: '번개 코일', st: [2, 1, 3, 5, 3, 4], range: 13, arc: 180, off: 1, d: '번개가 가까운 적들을 옮겨 다닌다' },
-  poison:   { type: 'weapon', el: 'a', name: '독 분사기', st: [2, 2, 4, 2, 3, 5], range: 16, arc: 65, off: 0.5, d: '공격력을 2초에 나눠 주는 독구름을 던진다' },
-  gravity:  { type: 'weapon', el: 'a', name: '중력포', st: [3, 3, 4, 2, 2, 4], range: 18, arc: 80, off: 0.5, d: '넓은 범위의 적을 끌어모은다' },
+  cannon:   { type: 'weapon', el: 'p', name: '대포', st: [3, 3, 3, 3, 3, 3], range: 20, shape: [[0, 1], [48, 1], [72, 0.55], [115, 0.35], [180, 0.35]], d: '포탄이 날아가 터진다' },
+  ballista: { type: 'weapon', el: 'p', name: '노포', st: [3, 2, 1, 4, 3, 5], range: 24, shape: [[0, 1], [13, 1], [34, 0.42], [90, 0.42], [150, 0.3], [180, 0.3]], d: '굵은 화살이 한 줄을 꿰뚫는다' },
+  rail:     { type: 'weapon', el: 'p', name: '레일건', st: [5, 2, 1, 5, 2, 3], range: 32, shape: [[0, 1], [7, 1], [18, 0.24], [162, 0.24], [173, 0.6], [180, 0.6]], d: '굵은 빛줄기가 곧바로 꽂힌다' },
+  mg:       { type: 'weapon', el: 's', name: '기관총', st: [2, 4, 1, 4, 5, 2], range: 15, shape: [[0, 1]], d: '약한 탄을 사방으로 쏟아붓는다' },
+  laser:    { type: 'weapon', el: 's', name: '레이저', st: [2, 2, 2, 5, 5, 2], range: 17, shape: [[0, 1], [11, 1], [32, 0.45], [58, 0.45], [79, 1], [101, 1], [122, 0.45], [148, 0.45], [169, 1], [180, 1]], d: '광선이 한 줄을 태운다' },
+  missile:  { type: 'weapon', el: 'b', name: '유도탄', st: [2, 4, 4, 2, 4, 2], range: 26, shape: [[0, 0.62], [22, 0.66], [52, 1], [82, 1], [112, 0.5], [180, 0.35]], d: '유도탄 세 발이 가까운 적들을 따라간다' },
+  drone:    { type: 'weapon', el: 'b', name: '드론 격납고', st: [2, 3, 5, 2, 4, 2], range: 19, shape: [[0, 1], [30, 0.66], [60, 1], [90, 0.66], [120, 1], [150, 0.66], [180, 1]], d: '드론 세 대가 저마다 다른 적을 쫀다' },
+  mortar:   { type: 'weapon', el: 'a', name: '박격포', st: [4, 3, 5, 1, 2, 3], range: 28, shape: [[0, 1]], min: 7, d: '높이 쏘아 올려 넓게 터진다' },
+  tesla:    { type: 'weapon', el: 'a', name: '번개 코일', st: [2, 1, 3, 5, 3, 4], range: 13, shape: [[0, 1], [22.5, 0.6], [45, 1], [67.5, 0.6], [90, 1], [112.5, 0.6], [135, 1], [157.5, 0.6], [180, 1]], d: '번개가 가까운 적들을 옮겨 다닌다' },
+  poison:   { type: 'weapon', el: 'a', name: '독 분사기', st: [2, 2, 4, 2, 3, 5], range: 16, shape: [[0, 1], [84, 1], [102, 0.3], [180, 0.3]], d: '공격력을 2초에 나눠 주는 독구름을 던진다' },
+  gravity:  { type: 'weapon', el: 'a', name: '중력포', st: [3, 3, 4, 2, 2, 4], range: 18, shape: [[0, 1], [34, 1], [62, 0.42], [118, 0.42], [146, 1], [180, 1]], d: '넓은 범위의 적을 끌어모은다' },
   engine:   { type: 'util', name: '엔진', hp: 90, v: 0.25, d: '가속과 방향 전환 +25%' },
   crew:     { type: 'util', name: '병사 숙소', hp: 80, v: 0.25, d: '병사가 옆 칸 무기의 발사 속도를 25% 올린다' },
   radar:    { type: 'util', name: '조준기', hp: 60, v: 0.05, d: '치명타 확률 +5%' },
-  battery:  { type: 'util', name: '축전지', hp: 70, v: 0.07, d: '모든 무기 발사 속도 +7%, 필살기 충전 +20%' },
+  battery:  { type: 'util', name: '축전지', hp: 70, v: 0.07, d: '모든 무기 발사 속도 +7%, 스킬 쿨타임 감소' },
   repair:   { type: 'util', name: '수리 로봇', hp: 80, v: 5, d: '가장 많이 부서진 부품을 초당 5 수리' },
   shield:   { type: 'util', name: '보호막', hp: 80, v: 90, d: '둘레 2칸 안의 부품이 받을 피해 90을 대신 막는다. 깨지면 12초 뒤에 다시 켜진다' },
   lens:     { type: 'util', name: '증폭 수정', hp: 60, v: 0.06, d: '모든 무기 피해 +6%' },
@@ -117,11 +115,15 @@ export const UTILS = PART_KEYS.filter((k) => PARTS[k].type === 'util');
 export const lvMul = (lv) => RULES.lvDmg ** (lv - 1);
 export const isGun = (k) => PARTS[k].type === 'weapon', isWall = (k) => PARTS[k].type === 'block';
 // 무기가 바라보는 쪽 dir: 배의 앞을 0 으로 하는 각도(도, 0~359). 90 왼쪽, 180 뒤, 270 오른쪽
-const D2R = Math.PI / 180, SOFT = 0.3;
+const D2R = Math.PI / 180;
 export const dirA = (d) => (d || 0) * D2R;
-// 무기가 a(바라보는 쪽에서 벗어난 각도, -π~π) 쪽으로 닿는 거리. 부채꼴 가장자리는 부드럽게 줄어든다. mul = 기지의 사거리 배율
-export const reachAt = (k, mul, a) => { const d = PARTS[k], R = reachCap(d.range * mul), t = (Math.abs(a) - d.arc * D2R) / SOFT; return t <= 0 ? R : R * (t >= 1 ? d.off : 1 + (d.off - 1) * t * t * (3 - 2 * t)); };
-export const allRound = (k) => PARTS[k].arc >= 180;                        // 사방으로 똑같이 쏘는 무기
+// 무기가 a(바라보는 쪽에서 벗어난 각도, -π~π) 쪽으로 닿는 거리. mul = 기지의 사거리 배율
+export const reachAt = (k, mul, a) => {
+  const d = PARTS[k], R = reachCap(d.range * mul), L = d.shape, v = Math.abs(a) / D2R; let i = 0; while (i < L.length - 1 && v > L[i + 1][0]) i++; if (i >= L.length - 1) return R * L[L.length - 1][1];
+  const [p, u] = L[i], [q, w] = L[i + 1], t = (v - p) / (q - p); return R * (u + (w - u) * t * t * (3 - 2 * t));
+};
+export const allRound = (k) => PARTS[k].shape.length < 2;                   // 사방으로 똑같이 쏘는 무기
+export const peakOf = (k) => { const L = PARTS[k].shape; return L.reduce((a, b) => (b[1] > a[1] ? b : a))[0]; };   // 가장 멀리 닿는 쪽(바라보는 쪽에서 벗어난 각도, 도)
 // ── 벽은 한 종류. 이 레벨부터 더 좋은 벽이 된다. 능력은 그 뒤로도 그대로 지닌다(spike 반격, regrow 재생, boom 부서질 때 폭발)
 export const WALLS = [
   { at: 1, name: '나무 벽', d: '값싼 기본 벽' }, { at: 4, name: '돌벽', d: '단단한 벽' }, { at: 7, name: '철벽', d: '튼튼한 벽' },

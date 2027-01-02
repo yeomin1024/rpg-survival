@@ -1,4 +1,4 @@
-// VERSION: v17.0.0 — 2027-01-02 — 무기 유형 삭제
+// VERSION: v18.0.0 — 2027-01-02 — 스킬 쿨타임과 늦은 해금, 아이템 한 칸, 무기별 사거리 모양에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -25,7 +25,7 @@ test('같은 무기를 얻어도 저절로 합쳐지지 않고, 여러 개 달 �
 
 test('고유 스킬: 단 부품의 스킬만 고를 수 있고, 무기 11종과 변형 19가지의 필살기가 모두 피해를 준다', () => {
   const [g, p] = mk(); p.n = RULES.ultLv[0] - 1; put(g, p, 'mortar'); put(g, p, 'layer'); assert.equal(g.cmd(0, { c: 'skill', s: 'ult', i: 0, k: 'rail' }), false); assert.ok(g.cmd(0, { c: 'skill', s: 'ult', i: 0, k: 'mortar' })); assert.equal(g.cmd(0, { c: 'skill', s: 'dash', k: 'layer' }), false, '돌진은 없다'); assert.equal(p.us[0].k, 'mortar');
-  for (const f of [...GUNS, ...Object.keys(FORMS)]) { const F = FORMS[f], k = F ? 'mg' : f, [h, u] = mk(); u.x = u.z = u.a = 0; u.n = 1; put(h, u, k, F ? 9 : 1, F ? [...f].map((e) => e.repeat(f.length > 1 ? 3 : 5)).join('') : ''); assert.deepEqual(u.us[0], { k, f: F ? f : '' }); u.st.crit = 0; const M = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * 6.283, m = h.addMob(MOB_KEYS[0], Math.sin(a) * 8, Math.cos(a) * 8, 0); m.hp = m.mhp = 1e7; m.atk = 0; m.d = { ...m.d, spd: 0, boss: true }; return m; }), sum = () => M.reduce((a, m) => a + m.mhp - m.hp, 0), base = (run(h, 3), sum()); for (const m of M) m.hp = m.mhp; u.uc[k] = 100; assert.ok(h.cmd(0, { c: 'ult' }), k); run(h, 3); assert.ok(sum() > base * 1.3, `${f} ${base | 0} ${sum() | 0}`); }
+  for (const f of [...GUNS, ...Object.keys(FORMS)]) { const F = FORMS[f], k = F ? 'mg' : f, [h, u] = mk(); u.x = u.z = u.a = 0; u.n = RULES.ultLv[0] - 1; put(h, u, k, F ? 9 : 1, F ? [...f].map((e) => e.repeat(f.length > 1 ? 3 : 5)).join('') : ''); assert.deepEqual(u.us[0], { k, f: F ? f : '' }); u.st.crit = 0; const M = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * 6.283, m = h.addMob(MOB_KEYS[0], Math.sin(a) * 8, Math.cos(a) * 8, 0); m.hp = m.mhp = 1e7; m.atk = 0; m.d = { ...m.d, spd: 0, boss: true }; return m; }), sum = () => M.reduce((a, m) => a + m.mhp - m.hp, 0), base = (run(h, 3), sum()); for (const m of M) m.hp = m.mhp; assert.ok(h.cmd(0, { c: 'ult' }), k); run(h, 3); assert.ok(sum() > base * 1.3, `${f} ${base | 0} ${sum() | 0}`); }
 });
 
 test('무기 11종은 모두 몬스터에게 피해를 주고, 범위 무기는 무리에 강하다', () => {

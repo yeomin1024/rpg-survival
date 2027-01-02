@@ -1,4 +1,4 @@
-// VERSION: v17.0.0 — 2027-01-02 — 선원실 재료는 판매 값을 기준으로
+// VERSION: v18.0.0 — 2027-01-02 — 스킬 쿨타임과 늦은 해금, 아이템 한 칸, 무기별 사거리 모양에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -10,13 +10,13 @@ const mk = (n = 1, o = {}) => { const g = new Game(Array.from({ length: n }, (_,
 const run = (g, s, f) => { for (let i = 0; i < s * 30; i++) { f?.(); g.step(); g.flushEvents(); } };
 const put = (g, p, k, x, z, o = {}) => { const q = { x, y: 1, z, k, lv: 1, mx: '', xp: 0, hp: 1, ...o }; p.parts.set(key(x, 1, z), q); g.recalc(p); q.hp = q.mhp; return q; };
 
-test('스킬 칸은 정해진 기지 레벨에 하나씩 차례로 열리고, 잠긴 칸은 채우거나 쓰지 못한다', () => {
+test('스킬 칸은 정해진 기지 레벨에 하나씩 차례로 열리고, 잠긴 칸은 쓰지 못한다', () => {
   assert.equal(RULES.ultLv.length, RULES.ultSlots); for (let i = 1; i < 4; i++) assert.ok(RULES.ultLv[i] > RULES.ultLv[i - 1]);
   const [g, p] = mk(); p.gold = 1e9; g.growBody(p, 20); ['mg', 'cannon', 'rail', 'tesla', 'laser'].forEach((k, i) => put(g, p, k, i - 2, 2)); g.time = 50;
-  for (let lv = 1; lv <= 14; lv++) {
+  for (let lv = 1; lv <= RULES.ultLv[3] + 1; lv++) {
     const n = RULES.ultLv.filter((v) => v <= lv).length; assert.equal(ultOpen(lv), n); assert.equal(p.us.filter(Boolean).length, n, `Lv.${lv}`); assert.ok(p.us.every((u, i) => !!u === i < n), '앞 칸부터');
     if (n < 4) { g.events = []; assert.equal(g.cmd(0, { c: 'skill', s: 'ult', i: n, k: 'mg' }), false); assert.ok(g.events.some((e) => e.e === 'msg' && e.m.includes(`Lv.${RULES.ultLv[n]}`))); }
-    if (!n) { g.charge(p, 500); assert.equal(g.ready(p), -1); assert.deepEqual(g.snapshot(0).my.ult, [0, 0, 0, 0]); }
+    if (!n) { assert.equal(g.ready(p), -1); assert.deepEqual(g.snapshot(0).my.ult, [0, 0, 0, 0]); }
     g.events = []; assert.ok(g.cmd(0, { c: 'level' })); const up = g.events.find((e) => e.e === 'lvup'); assert.equal(up.slot, RULES.ultLv.includes(lv + 1) ? RULES.ultLv.indexOf(lv + 1) + 1 : 0);
   }
 });
@@ -40,11 +40,6 @@ test('자동 배치: 자리가 넉넉하면 부품을 한 칸씩 띄우고, 모�
   const [g, p] = mk(); p.auto = true; g.growBody(p, 20); const L = ['cannon', 'mg', 'rail', 'engine'], touch = (a, b) => footOf(a).some(([i, j]) => footOf(b).some(([u, w]) => Math.abs(a.x + i - b.x - u) + Math.abs(a.z + j - b.z - w) === 1)); for (const k of L) assert.ok(g.mount(p, k, 1)); const P = [...p.parts.values()].filter((q) => q.y === 1); for (const a of P) for (const b of P) if (a !== b) assert.ok(!touch(a, b), `${a.k} ${b.k}`);
   let n = 0; while (n < 200 && g.mount(p, 'mg', 1)) n++; assert.ok(n > 20); assert.equal(autoSpot(p.parts, 'mg', 1), null, '꽉 찰 때까지 놓인다'); assert.ok(whyNot(p.parts, 'mg', 0, 1, 0));
   const [h, q] = mk(); q.auto = true; h.mount(q, 'mg', 1); const gun = q.guns[0]; h.mount(q, 'crew', 1); const c = [...q.parts.values()].find((o) => o.k === 'crew'); assert.ok(Math.max(Math.abs(c.x - gun.x), Math.abs(c.z - gun.z)) <= 1, '포수석은 무기 옆에');
-});
-test('부품과 아이템을 선원실에 넣으면 기지 경험치가 된다', () => {
-  const [g, p] = mk(), c = g.core(p), a = { x: c.x, y: 1, z: c.z }, feed = (b) => g.cmd(0, { c: 'feed', b }); p.inv = { 'mg:1:s': 3, 'wall:1': 4, 'rail:9:p': 1 }; p.items = { mine: 1 }; assert.equal(feed({ k: 'mg', lv: 1 }), false, '정비 밖'); g.cmd(0, { c: 'build', on: true });
-  assert.ok(feed({ k: 'mg', lv: 1 })); assert.equal(p.xp, Math.round(sellOf('mg', 1) * RULES.shipMat)); assert.equal(p.inv['mg:1:s'], 2); const x = p.xp; assert.ok(feed({ item: 'mine' })); assert.equal(p.xp, x + Math.round(sellItem('mine') * RULES.shipMat)); assert.ok(!p.items.mine); assert.ok(feed({ k: 'wall', lv: 1 })); assert.equal(p.inv['wall:1'], 3, '한 번에 하나씩');
-  const n = p.n; assert.ok(feed({ k: 'rail', lv: 9, mx: 'p' })); assert.ok(p.n > n, '가득 차면 레벨이 오른다'); assert.ok(p.xp < baseXp(p.n + 1)); const s = [p.n, p.xp, JSON.stringify(p.inv)]; for (const b of [{ k: 'rail', lv: 9, mx: 'p' }, { item: 'mine' }, { item: '__proto__' }, a, {}, null]) assert.equal(feed(b), false, JSON.stringify(b)); assert.deepEqual([p.n, p.xp, JSON.stringify(p.inv)], s, '거절하면 아무것도 쓰지 않는다'); const q = put(g, p, 'cannon', 0, 2); assert.equal(feed({ x: 0, y: 1, z: 2 }), false, '단 부품은 먼저 떼야 한다'); assert.ok(p.guns.includes(q));
 });
 test('모델: 선원실은 배의 단계마다 다르고 2×2칸 안에 들어가며, 벽을 뺀 부품은 옆 부품과 틈을 둔다', async () => {
   const M = await import('../public/js/models.js'), { armGeo, ARMS } = await import('../public/js/arms.js'), { applyModels } = await import('../public/sea/models3d.js'), wide = (g) => { const P = g.attributes.position.array; let a = 0; for (let i = 0; i < P.length; i += 3) a = Math.max(a, Math.abs(P[i]), Math.abs(P[i + 2])); return a; };

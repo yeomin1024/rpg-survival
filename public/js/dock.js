@@ -1,9 +1,9 @@
-// VERSION: v17.1.0 — 2027-01-02 — 상점은 한 창에서 뽑기와 판매, 보관함 작은 칸·필터 팝업·NEW, 스탯의 추가는 특성만, 스킬 보기 시점
+// VERSION: v18.0.0 — 2027-01-02 — 선원실은 돈으로만 올리고 팔아서 마련, 아이템 목록, 사거리가 배를 못 넘는 자리 알림
 // 조작: 부품을 끌면 옮기고, 오른쪽 끝으로 끌면 뗀다. 보관함에서 누르면 배 위에 미리 뜨고(B.put), 끌어서 맞춘 뒤 한 번 더 누르면 단다. 고른 무기의 빨간 화살표를 끌면 쏘는 쪽이 돈다. 빈 곳을 끌면 화면이 움직인다.
 // 자리: 왼쪽 위 정보(bhead)·사거리창(bwide), 왼쪽 아래 아이템창(bitem)·스킬창(bskill)과 고르는 줄(bpick), 오른쪽 위 완료(bok), 오른쪽 아래 조작 버튼(bdock), 오른쪽 창(bbag): 보관함 또는 고른 부품. 그 옆에 뜨는 필터(bflt). 가운데 팝업(bsheet): 강화·특성 선택·조합·기지 레벨업·상점
 import { ITEMS, ITEM_KEYS, PARTS, DRAWS, TIERS, WALLS, wallTier, isWall, bodyGain, levelFx, ultOpen, SHIP_AT, SHIP_NAMES, inTier, RULES, lvColor, isGun, maxLvOf, partName, partHp, fixCost, footOf, footStep, trN, trKeys, canTrait, mustPick, addEl, ownOf, slotsOf, SLOT_AT, traitFx, gunStat, gunDmg, mixWhy, mixCost, mixIn, STAT_TXT, formOf, FORMS, ultOf, ultStat, ULT_END, upCost, sellOf, sellItem, canUp, invKey, EL, EL_KEYS, allRound, midOf, sizeAt, fmtTime } from '../shared/data.js';
-import { key, whyNot, autoSpot, partAt, cellsOf, autoDir, hullLines, boxOf, touching } from '../shared/build.js';
-import { gunShape, carShape, gunDps, NA } from './reach.js';
+import { key, whyNot, autoSpot, partAt, cellsOf, deckOf, deckN, farOf, autoDir, touching } from '../shared/build.js';
+import { gunShape, carShape, shades, NA } from './reach.js';
 import { $, si, traits, TRAIT, WRENCH } from './ui.js';
 import { sfx } from './audio.js';
 import { tx } from './text.js';
@@ -40,7 +40,7 @@ export class Dock {
   event(e) { const B = this.B; if (!B) return false; if ((e.e === 'feed' || e.e === 'trait') && e.at) B.sel = { x: e.at[0], y: e.at[1], z: e.at[2] }; if (e.e === 'loot' && B.sheet === 'shop') { B.got = this.ui.row(e.L); this.gn = (this.gn || 0) + 1; sfx('forge'); this.refresh(); return true; } return false; }
   // ── 상태 읽기
   sel() { const s = this.B.sel, q = s && this.ui.me.parts.find((q) => q[0] === s.x && q[1] === s.y && q[2] === s.z); return q ? { x: q[0], y: q[1], z: q[2], k: q[3], lv: q[4], mx: q[6] || '', dir: q[8] || 0 } : null; }
-  grid() { const me = this.ui.me, m = new Map(); m.body = me.body; m.ship = this.ui.ship; for (const [x, y, z, k, lv, , mx, , dir] of me.parts) m.set(key(x, y, z), { x, y, z, k, lv, mx, dir }); return m; }
+  grid() { const me = this.ui.me, m = new Map(); m.body = me.body; m.ship = this.ui.ship; for (const [x, y, z, k, lv, , mx, , dir] of me.parts) m.set(key(x, y, z), { x, y, z, k, lv, mx, dir }); m.far = farOf(m, me.n + 1, me.st.range); return m; }
   // ── 그리기
   put(id, html, keep) { if (this.bh[id] === html) return; const e = $(id), L = [...e.querySelectorAll('.scroll')].map((n) => [n.scrollLeft, n.scrollTop]); this.bh[id] = html; e.innerHTML = tx(html); if (keep !== false) e.querySelectorAll('.scroll').forEach((n, i) => { if (L[i]) [n.scrollLeft, n.scrollTop] = L[i]; }); }
   refresh() {
@@ -53,7 +53,7 @@ export class Dock {
     this.put('bhead', `${si('gold', B.gold, '돈')}${si('lv', `Lv.${me.n + 1}`, '기지 레벨')}${si('cell', `${st.cells}/${st.body}`, '쓴 칸 / 본체 칸')}${si('pow', me.power, '전투력')}${my.dt ? si('time', fmtTime(my.dt), '방벽이 사라질 때까지', my.dt <= 15 ? ' warn' : '') : ''}`);
     const o = q || (B.panel && B.info && B.cur), h = o ? (o.item ? this.itemInfo(o.item) : this.stat(o)) : B.panel ? this.tray() : '', t = o ? `${o.item || o.k}${o.x ?? ''},${o.z ?? ''}${this.vt}` : [...this.fl].join();
     $('build').classList.toggle('open', !!h); this.put('bbag', `${h}<p class="drop">여기에 놓으면 떼어집니다</p>`, this.bt === t); this.bt = t; if (B.flt && (o || !B.panel)) B.flt = false; $('bflt').hidden = !B.flt; if (B.flt) this.put('bflt', this.filter());
-    this.put('bdock', q ? this.bar(q) : B.panel ? this.bagBar() : this.menu(), false); this.put('bitem', this.ui.itemsRow('data-p')); this.put('bskill', this.ui.skills('data-p')); for (const id of ['bitem', 'bskill']) [...$(id).children].forEach((e, i) => e.setAttribute('aria-pressed', B.pick?.i === i && (B.pick.s === 'ult') === (id === 'bskill')));
+    this.put('bdock', q ? this.bar(q) : B.panel ? this.bagBar() : this.menu(), false); this.put('bitem', this.ui.itemsRow('data-p', '', true)); this.put('bskill', this.ui.skills('data-p')); for (const id of ['bitem', 'bskill']) [...$(id).children].forEach((e, i) => e.setAttribute('aria-pressed', B.pick?.i === i && id === 'bskill'));
     this.picker(); this.sheet(q); if (this.flat) this.map(q); this.radar(); this.measure();
   }
   // 배가 버튼에 가리지 않게 비워 둘 자리
@@ -64,12 +64,11 @@ export class Dock {
   // 사거리창: 위가 뱃머리. 무기마다 초당 피해에 비례한 투명도로 겹쳐 칠해, 공격력이 모이는 곳일수록 진한 빨강이 된다. 고른 무기는 노란 테두리
   radar() {
     const B = this.B, me = this.ui.me, e = $('brad'), w = e.clientWidth || 110, h = e.clientHeight || 110, d = Math.min(2, devicePixelRatio || 1), x = e.getContext('2d'), g = this.grid(), D = B.drag || B.put, s = D ? (D.seen ? D : null) : this.sel(), sz = this.ui.ship ? sizeAt(me.n) : 1; if (e.width !== Math.round(w * d)) { e.width = Math.round(w * d); e.height = Math.round(h * d); }
-    if (B.turn && s && !D) { s.dir = B.turn.dir; const o = g.get(key(s.x, s.y, s.z)); if (o) o.dir = s.dir; } if (D?.from) g.delete(key(...D.from)); if (D?.seen) g.set('drag', D); const all = carShape(g, B.range, sz), sel = s && isGun(s.k) ? gunShape(s.k, B.range, s.dir || 0) : null, R = Math.max(10, ...all) * 1.06, u = Math.min(w, h) / 2 / R;
-    x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); x.translate(w / 2, h / 2); const P = (q, ox, oz) => { x.beginPath(); for (let i = 0; i < NA; i++) { const a = (i / NA) * 6.28319; x.lineTo(-(ox + Math.sin(a) * q[i]) * u, -(oz + Math.cos(a) * q[i]) * u); } x.closePath(); if (q[NA]) { x.moveTo((-ox + q[NA]) * u, -oz * u); x.arc(-ox * u, -oz * u, q[NA] * u, 0, 7); } };
-    const G = [...g.values()].filter((q) => isGun(q.k)), T = G.reduce((a, q) => a + gunDps(q.k, q.lv, q.mx), 0), K = Math.min(2.3, 0.45 * G.length); x.fillStyle = '#e00d0d';
-    for (const q of G) { const [a, b] = midOf(q); P(gunShape(q.k, B.range, q.dir || 0), a * sz, b * sz); x.globalAlpha = 1 - Math.exp((-K * gunDps(q.k, q.lv, q.mx)) / T); x.fill('evenodd'); } x.globalAlpha = 1;
+    if (B.turn && s && !D) { s.dir = B.turn.dir; const o = g.get(key(s.x, s.y, s.z)); if (o) o.dir = s.dir; } if (D?.from) g.delete(key(...D.from)); if (D?.seen) g.set('drag', D); const all = carShape(g, g.far), sel = s && isGun(s.k) ? gunShape(s, g.far) : null, R = Math.max(10, ...all) * 1.06, u = Math.min(w, h) / 2 / R;
+    x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); x.translate(w / 2, h / 2); const P = (q, ox, oz) => { x.beginPath(); for (let i = 0; i < NA; i++) { const a = (i / NA) * 6.28319, r = Math.max(q[i], q[NA]); x.lineTo(-(ox + Math.sin(a) * r) * u, -(oz + Math.cos(a) * r) * u); } x.closePath(); if (q[NA]) { x.moveTo((-ox + q[NA]) * u, -oz * u); x.arc(-ox * u, -oz * u, q[NA] * u, 0, 7); } };
+    x.fillStyle = '#e00d0d'; for (const [q, v] of shades(g)) { const [a, b] = midOf(q); P(gunShape(q, g.far), a * sz, b * sz); x.globalAlpha = v; x.fill('evenodd'); } x.globalAlpha = 1;
     if (sel) { const [a, b] = midOf(s); P(sel, a * sz, b * sz); x.fillStyle = 'rgba(255,226,90,.16)'; x.fill('evenodd'); x.lineWidth = 1.5; x.strokeStyle = '#ffe25a'; x.stroke(); }
-    x.beginPath(); if (this.ui.ship) for (const [a, b] of hullLines(cellsOf(g).length, me.n + 1).poly) x.lineTo(-a * sz * u, -b * sz * u); else { const [a, b, c, e2] = boxOf(g); x.rect(a * u, c * u, (b - a) * u, (e2 - c) * u); } x.closePath(); x.fillStyle = '#b97a42'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#4a2a14'; x.stroke();
+    x.beginPath(); for (const [a, b] of g.far.poly) x.lineTo(-a * sz * u, -b * sz * u); x.closePath(); x.fillStyle = '#b97a42'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#4a2a14'; x.stroke();
     if (sel) { const [a, b] = midOf(s); x.beginPath(); x.arc(-a * sz * u, -b * sz * u, 3, 0, 7); x.fillStyle = '#ffe060'; x.fill(); } $('bwide').classList.toggle('on', !!B.wide);
   }
   btn(act, icon, name, sub = '', dot = false, no = false, c = '') { return `<button class="bb ${c}" data-b="${act}" ${no ? 'disabled' : ''}>${ic(icon)}<b>${name}</b>${sub !== '' ? `<small>${sub}</small>` : ''}${dot ? '<i class="dot"></i>' : ''}</button>`; }
@@ -125,15 +124,15 @@ export class Dock {
   // 스킬: 쓸 때의 피해와 범위. 움직임은 배 둘레에서 실제 효과로 보여 준다(deck.play)
   skillInfo(q) {
     const me = this.ui.me, f = formOf(q.mx), u = ultOf(q.k, f), S = ultStat(q.k, f, me.power, me.st.dmg), row = (t, v) => `<p>${t}<b>${v}</b></p>`;
-    return `<h4>${u.name}${this.flat ? '' : `<button class="play" data-b="play">${ic('play')}${this.B.show ? '보는 중' : '보기'}</button>`}</h4><p class="d">${u.d}.</p>${S.x ? row('발사 속도', `모든 무기 ×${S.x}`) : `${row('피해', `${S.hit}`)}${row('횟수', `${S.n > 1 ? `${S.n}개씩 ` : ''}초당 ${S.per}번`)}${row('범위', `${S.R}칸`)}${S.r ? row('폭발 크기', `${S.r}칸`) : ''}`}${S.heal ? row('수리', `한 번에 ${Math.round(S.heal * 100)}%`) : ''}${row('마지막 폭발', `${S.end} (${ULT_END.R}칸)`)}${row('지속', `${RULES.ultTime}초, 무적`)}`;
+    return `<h4>${u.name}${this.flat ? '' : `<button class="play" data-b="play">${ic('play')}${this.B.show ? '보는 중' : '보기'}</button>`}</h4><p class="d">${u.d}.</p>${S.x ? row('발사 속도', `모든 무기 ×${S.x}`) : `${row('피해', `${S.hit}`)}${row('횟수', `${S.n > 1 ? `${S.n}개씩 ` : ''}초당 ${S.per}번`)}${row('범위', `${S.R}칸`)}${S.r ? row('폭발 크기', `${S.r}칸`) : ''}`}${S.heal ? row('수리', `한 번에 ${Math.round(S.heal * 100)}%`) : ''}${row('마지막 폭발', `${S.end} (${ULT_END.R}칸)`)}${row('쿨타임', `${Math.round(this.B.my.uw)}초`)}${row('지속', `${RULES.ultTime}초, 무적`)}`;
   }
   play(q) { const f = formOf(q.mx), S = ultStat(q.k, f, this.ui.me.power); this.stopShow(); this.B.wide = false; this.B.show = { r: S.R || 18 }; this.view.deck?.play(this.B, q.k, f, this.ui.me.power, () => { if (this.B) { this.B.show = null; this.refresh(); } }); log.info('BUILD', { event: 'skill_preview', skill: q.k, form: f || 'none', range: S.R }); }
   stopShow() { if (this.B?.show) { this.B.show = null; this.view.deck?.stop(); } }
   ti(e) { return `<i class="ti" style="--c:${EL[e].c}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="${TRAIT[e]}" fill="currentColor" fill-rule="evenodd"/></svg></i>`; }
-  // 아이템창·스킬창의 칸을 누르면 그 위에 고를 것이 나온다
+  // 스킬창의 칸을 누르면 그 위에 고를 것이 나온다
   picker() {
-    const P = this.B.pick, me = this.ui.me, e = $('bpick'); e.hidden = !P; if (!P) return void (this.bh.bpick = ''); const ult = P.s === 'ult', L = ult ? [...new Set(me.parts.filter((q) => isGun(q[3])).map((q) => q[3]))] : ITEM_KEYS.filter((k) => me.items[k]), on = ult ? me.us[P.i]?.[0] : me.its[P.i];
-    this.put('bpick', `<h4>${ult ? '스킬' : '아이템'} ${P.i + 1}번 칸</h4><div class="scroll">${L.map((k) => { const q = ult && this.ui.best(k), d = ult ? ultOf(k, me.us.find((u) => u && u[0] === k)?.[1] ?? formOf(q[6] || '')) : ITEMS[k]; return `<button data-pick="${k}" aria-pressed="${on === k}"><img src="${ult ? this.ui.img(k, q[4], q[6]) : this.ui.th[`i_${k}`]}" alt=""><span><b>${d.name}</b><small>${d.d}</small></span></button>`; }).join('') || `<p>${ult ? '무기를 달면 스킬이 생깁니다.' : '가진 아이템이 없습니다. 상점에서 뽑을 수 있습니다.'}</p>`}</div>`);
+    const P = this.B.pick, me = this.ui.me, e = $('bpick'); e.hidden = !P; if (!P) return void (this.bh.bpick = ''); const L = [...new Set(me.parts.filter((q) => isGun(q[3])).map((q) => q[3]))], on = me.us[P.i]?.[0];
+    this.put('bpick', `<h4>스킬 ${P.i + 1}번 칸</h4><div class="scroll">${L.map((k) => { const q = this.ui.best(k), d = ultOf(k, me.us.find((u) => u && u[0] === k)?.[1] ?? formOf(q[6] || '')); return `<button data-pick="${k}" aria-pressed="${on === k}"><img src="${this.ui.img(k, q[4], q[6])}" alt=""><span><b>${d.name}</b><small>${d.d}</small></span></button>`; }).join('') || '<p>무기를 달면 스킬이 생깁니다.</p>'}</div>`);
   }
   // ── 팝업: 강화(부품, 선원실), 상점
   sheet(q) {
@@ -176,20 +175,14 @@ export class Dock {
     const card = ({ o, e, c, x }) => `<button class="mx${x === this.mx ? ' arm' : ''}${B.gold < c ? ' poor' : ''}" data-x='${x}' style="--c:${EL[e].c}"><img src="${this.ui.img(o.k, o.lv, o.mx)}" alt=""><span><small>${partName(o.k, 0, o.mx)} Lv.${o.lv}</small><b>${this.ti(e)}${EL[e].name} Lv.${trN(o.mx, e)}</b><em>돈 ${c}</em></span></button>`;
     return `${this.top(`${partName(q.k, 0, q.mx)} <em>Lv.${q.lv}</em> 조합`)}<div class="scroll up">${left}<div class="rt"><h4>가져올 특성<span>재료 무기는 사라지고 레벨은 그대로입니다</span></h4>${L.length ? `<div class="mxs">${L.map(card).join('')}</div>` : `<p>쓸 수 있는 재료가 없습니다. 보관함에 Lv.${q.lv} 이상이고 이 무기에 없는(또는 레벨이 더 높은) 특성을 가진 무기가 있어야 합니다.</p>`}</div></div>${this.foot('mix', s ? '조합' : '가져올 특성을 고르세요', s?.c, !s || B.gold < s.c)}`;
   }
-  // 기지 경험치로 바꿀 부품과 아이템. 2레벨부터의 장비는 실수로 잃지 않게 한 번 더 누른다
-  matBox() {
-    const me = this.ui.me, xp = (v) => Math.max(1, Math.round(v * RULES.shipMat)), cell = (d, h, c, img, v, n, lv, name) => `<button class="tl sl2${lv ? '' : ' it'}${this.arm === h ? ' arm' : ''}" title="${name || ''}" data-m='${JSON.stringify(d)}' data-h="${h}" data-lv="${lv}" style="--c:${c}"><img src="${img}" alt="">${lv ? `<b>${this.arm === h ? '한 번 더' : `Lv.${lv}`}</b>` : ''}${n > 1 ? `<sup>${n}</sup>` : ''}<small>+${v}</small></button>`;
-    const M = [...this.ui.inv().map((o) => cell({ k: o.k, lv: o.lv, mx: o.mx }, invKey(o.k, o.lv, o.mx), lvColor(o.k, o.lv), this.ui.img(o.k, o.lv, o.mx), xp(sellOf(o.k, o.lv)), o.n, o.lv)), ...ITEM_KEYS.filter((k) => me.items[k]).map((k) => cell({ item: k }, `i:${k}`, '#7fd0c0', this.ui.th[`i_${k}`], xp(sellItem(k)), me.items[k], 0, ITEMS[k].name))];
-    return `<h4>재료<span>부품과 아이템을 기지 경험치로 바꿉니다</span></h4><div class="mats">${M.join('') || '<p>보관함이 비어 있습니다.</p>'}</div>`;
-  }
-  // 선원실 강화 = 기지 레벨업: 다음 레벨에 달라지는 것을 모두 보여 주고, 부품·아이템·돈으로 올린다
+  // 선원실 강화 = 기지 레벨업: 다음 레벨에 달라지는 것을 모두 보여 주고, 돈으로 올린다(모자라면 그 자리에서 판다)
   coreSheet() {
     const me = this.ui.me, B = this.B, my = B.my, c = my.lc, lv = me.n + 1, a = levelFx(lv), b = levelFx(lv + 1), up = (v) => `+${Math.round((v - 1) * 100)}%`, pc = (v) => `${Math.round(v * 100)}%`, at = (L) => L.find((v) => v > lv), tier = (l) => { const T = TIERS.map((_, i) => i).filter((i) => inTier(i, l)); return T.length > 1 ? `${T[0] + 1}~${T.at(-1) + 1}단계` : `${T[0] + 1}단계`; }, wait = (L, t) => { const n = at(L); return n ? `Lv.${n}에 ${t}` : '끝까지 올렸습니다'; };
     // [이름, 지금, 다음, 나빠지면 1, 다음 레벨에 그대로일 때 언제 바뀌는지]
-    const R = [['칸', me.st.body, me.st.body + bodyGain(lv)], ['무기 피해', up(a.dmg), up(b.dmg)], ['부품 체력', up(a.hull), up(b.hull)], ['스킬 칸', `${a.slots}칸`, `${b.slots}칸`, 0, wait(RULES.ultLv, `${a.slots + 1}번째 칸`)], ['전체 방어막', a.dome || '없음', b.dome, 0, wait(SHIP_AT, `+${RULES.lvlDome}`)], ['모습', SHIP_NAMES[a.stage], SHIP_NAMES[b.stage], 0, wait(SHIP_AT, SHIP_NAMES[a.stage + 1])], ['크기', pc(a.size), pc(b.size)], ['칠 수 있는 꾸러미', tier(lv), tier(lv + 1)], ['이동 속도', pc(a.top / levelFx(1).top), pc(b.top / levelFx(1).top), 1], ['사거리', pc(a.range / levelFx(1).range), pc(b.range / levelFx(1).range), 1]];
+    const n0 = me.st.body, n1 = n0 + bodyGain(lv), d0 = deckN(n0), d1 = deckN(n1), R = [['쓸 수 있는 칸', n0, n1], ...(this.ui.ship ? [['갑판 크기', `${d0}칸`, `${d1}칸`, 0, `${d0}칸이 다 열리면 사방으로 넓어짐`]] : []), ['무기 피해', up(a.dmg), up(b.dmg)], ['부품 체력', up(a.hull), up(b.hull)], ['스킬 칸', `${a.slots}칸`, `${b.slots}칸`, 0, wait(RULES.ultLv, `${a.slots + 1}번째 칸`)], ['전체 방어막', a.dome || '없음', b.dome, 0, wait(SHIP_AT, `+${RULES.lvlDome}`)], ['모습', SHIP_NAMES[a.stage], SHIP_NAMES[b.stage], 0, wait(SHIP_AT, SHIP_NAMES[a.stage + 1])], ['크기', pc(a.size), pc(b.size)], ['칠 수 있는 꾸러미', tier(lv), tier(lv + 1)], ['이동 속도', pc(a.top / levelFx(1).top), pc(b.top / levelFx(1).top), 1], ['사거리', pc(a.range / levelFx(1).range), pc(b.range / levelFx(1).range), 1]];
     const row = ([t, x, y, bad, w]) => `<li class="${String(x) === String(y) || (x === '없음' && !y) ? 'same' : bad ? 'bad' : ''}"><span>${t}</span><b>${x}${String(x) === String(y) || (x === '없음' && !y) ? '' : ` <i></i> <em>${y}</em>`}</b>${w && (x === y || (x === '없음' && !y)) ? `<small>${w}</small>` : ''}</li>`;
     const left = `<div class="lf"><div class="pic"><img src="${this.ui.coreImg(lv)}" alt="">${a.stage !== b.stage && this.ui.ship ? `<u></u><img src="${this.ui.coreImg(lv + 1)}" alt="">` : ''}</div><div class="xpb"><i style="width:${Math.min(100, (my.xp / my.xn) * 100)}%"></i><span>경험치 ${my.xp} / ${my.xn}</span></div><button class="wide" data-b="auto" aria-pressed="${me.auto}">주운 부품 자동 장착 ${me.auto ? '켬' : '끔'}</button></div>`;
-    return `${this.top(`선원실 <em>기지 Lv.${lv} → ${lv + 1}</em>`)}<div class="scroll up">${left}<div class="rt"><h4>레벨업 효과</h4><ul class="fxs">${R.map(row).join('')}</ul>${this.matBox()}</div></div>${this.foot('cmd:level', '레벨업', c, B.gold < c)}`;
+    return `${this.top(`선원실 <em>기지 Lv.${lv} → ${lv + 1}</em>`, `<p class="pts">돈 <b>${B.gold}</b></p>`)}<div class="scroll up">${left}<div class="rt"><h4>레벨업 효과</h4><ul class="fxs">${R.map(row).join('')}</ul>${this.sellBox()}</div></div>${this.foot('cmd:level', '레벨업', c, B.gold < c)}`;
   }
   // 상점: 왼쪽에서 뽑을 것을, 오른쪽에서 팔 것을 고르고 그 아래 버튼으로 뽑거나 판다. 탭이 없어 뽑은 것을 바로 팔 수 있다
   shopSheet() {
@@ -205,13 +198,12 @@ export class Dock {
   click(e) {
     const B = this.B, b = e.target.closest('button'); if (!B) return; if (this.noClick) { this.noClick = false; return; }
     if (!b || b.disabled) { if (this.flat && !b && e.target.id === 'bmap') { B.sel = null; this.refresh(); } return; } if (B.sheet === 'trait' && !b.closest('#bsheet')) return this.say('특성을 먼저 고르세요'); sfx('ui'); if (b.dataset.at || b.dataset.cell) return this.flatClick(b.dataset);
-    if (b.dataset.m) { const h = b.dataset.h, o = JSON.parse(b.dataset.m); if (o.lv > 1 && this.arm !== h) { this.arm = h; return this.refresh(); } this.arm = null; this.cmd({ c: 'feed', b: o }); return this.refresh(); }
     if (b.dataset.sell) { const h = b.dataset.h; if (this.arm !== h) { this.arm = h; return this.refresh(); } this.cmd({ c: 'sell', ...JSON.parse(b.dataset.sell) }); return this.refresh(); }
     if (b.dataset.h && this.ui.me.fresh.includes(b.dataset.h)) this.cmd({ c: 'seen', h: b.dataset.h });
     if (b.dataset.s) { this.ss = b.dataset.s; return this.refresh(); }
     if (b.dataset.i) { this.cancelPut(); B.flt = false; B.cur = { item: b.dataset.i }; return this.refresh(); }
     if (b.dataset.k) { B.flt = false; return this.add(b.dataset); }
-    if (b.dataset.p) { const [s, i] = b.dataset.p.split(':'), P = B.pick; if (s === 'ult' && +i >= ultOpen(this.ui.me.n + 1)) return this.say(`기지 Lv.${RULES.ultLv[i]}에 열리는 스킬 칸입니다`); B.pick = P && P.s === s && P.i === +i ? null : { s, i: +i }; B.sheet = ''; B.wide = false; return this.refresh(); }
+    if (b.dataset.p) { const [s, i] = b.dataset.p.split(':'), P = B.pick; if (s === 'items') { B.pick = null; this.ui.io = !this.ui.io; return this.refresh(); } if (s === 'use') { this.ui.io = false; this.cmd({ c: 'item', k: i }); return this.refresh(); } if (s === 'ult' && +i >= ultOpen(this.ui.me.n + 1)) return this.say(`기지 Lv.${RULES.ultLv[i]}에 열리는 스킬 칸입니다`); B.pick = P && P.s === s && P.i === +i ? null : { s, i: +i }; B.sheet = ''; B.wide = false; return this.refresh(); }
     if (b.dataset.pick) { this.cmd({ c: 'skill', s: B.pick.s, i: B.pick.i, k: b.dataset.pick }); B.pick = null; return this.refresh(); }
     if (b.dataset.x) { this.mx = this.mx === b.dataset.x ? '' : b.dataset.x; return this.refresh(); }
     const [a, v] = (b.dataset.b || '').split(':'), armed = this.arm; this.arm = null; B.pick = null;
@@ -241,7 +233,7 @@ export class Dock {
   dragTo(px, py) {
     const D = this.B.drag, bag = $('bbag').getBoundingClientRect(), p = this.view.deck.at(px, py), g = this.grid(); D.over = !!D.from && px > bag.left - 4; $('build').classList.toggle('over', D.over); if (!p) return;
     const x = Math.round(p[0] - D.grab[0]), z = Math.round(p[1] - D.grab[1]), base = D.from ? g.get(key(...D.from)) : null; if (x === D.x && z === D.z && D.seen !== D.over) return;
-    const C = cellsOf(g), near = C.some(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - z)) <= 2); D.x = x; D.y = 1; D.z = z; D.seen = near && !D.over; D.why = near ? whyNot(g, D.k, x, 1, z, D.lv, base) : '본체를 벗어났습니다'; D.ok = !D.why; D.swap = null;
+    const C = deckOf(g), near = C.some(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - z)) <= 2); D.x = x; D.y = 1; D.z = z; D.seen = near && !D.over; D.why = near ? whyNot(g, D.k, x, 1, z, D.lv, base, D.keep) : '본체를 벗어났습니다'; D.ok = !D.why; D.swap = null;
     if (!D.ok && base) { const o = partAt(g, x, 1, z); if (o && o !== base && footStep(o.k, o.lv) === footStep(D.k, D.lv)) { D.swap = o; D.ok = true; D.x = o.x; D.z = o.z; } }   // 같은 크기의 부품 위에 놓으면 자리를 바꾼다
     if (isGun(D.k)) { D.dir = D.keep ?? autoDir(g, D); this.radar(); }
   }
@@ -253,7 +245,7 @@ export class Dock {
     this.refresh();
   }
   // 보관함의 부품을 왼쪽으로 끌면 배로 옮긴다. 위아래로 끌면 목록이 넘어간다(터치는 CSS touch-action 이 가른다)
-  tileDown(e) { const b = e.target.closest('.tl'); this.noClick = false; if (!b || !b.dataset.k || b.dataset.m || b.dataset.sell || this.flat || (e.button ?? 0) > 0) return; this.tp = { id: e.pointerId, x: e.clientX, y: e.clientY, q: { k: b.dataset.k, lv: +b.dataset.lv, mx: b.dataset.mx || '' }, m: e.pointerType === 'mouse' ? MOVE.mouse : MOVE.touch }; }
+  tileDown(e) { const b = e.target.closest('.tl'); this.noClick = false; if (!b || !b.dataset.k || b.dataset.sell || this.flat || (e.button ?? 0) > 0) return; this.tp = { id: e.pointerId, x: e.clientX, y: e.clientY, q: { k: b.dataset.k, lv: +b.dataset.lv, mx: b.dataset.mx || '' }, m: e.pointerType === 'mouse' ? MOVE.mouse : MOVE.touch }; }
   tileMove(e) {
     const t = this.tp; if (!t || t.id !== e.pointerId || !this.B) return; if (e.type !== 'pointermove') { this.tp = null; if (t.on) { this.endDrag(e.type === 'pointerup'); this.noClick = true; setTimeout(() => { this.noClick = false; }, 60); } return; }
     if (!t.on && Math.hypot(e.clientX - t.x, e.clientY - t.y) > t.m) { t.on = true; this.startDrag(t.q, null, e.clientX, e.clientY); } if (t.on) this.dragTo(e.clientX, e.clientY);
@@ -276,7 +268,7 @@ export class Dock {
   grab(c, q) { const f = footStep(q[3], q[4]) * 0.5; return c.p ? [c.p[0] - q[0] - f, c.p[1] - q[2] - f] : [0, 0]; }
   up(e) {
     const c = this.c; this.P.delete(e.pointerId); if (this.P.size < 2) this.pinch = 0; if (!c || c.id !== e.pointerId) return; this.c = null; const ok = e.type === 'pointerup'; if (c.on === 'turn') return this.endTurn(ok); if (c.on === 'part' || c.on === 'put') return this.endDrag(ok || c.on === 'put'); if (c.on || !ok) return;
-    const B = this.B, q = c.q, s = B.sel; if (B.put) { if (c.up) return this.confirm(); const D = B.put, F = footStep(D.k, D.lv) * 0.5, x = c.p && Math.round(c.p[0] - F), z = c.p && Math.round(c.p[1] - F); if (!q && c.p && cellsOf(this.grid()).some(([a, b]) => a === Math.round(c.p[0]) && b === Math.round(c.p[1]))) { D.x = x; D.z = z; sfx('ui'); return this.refresh(); } this.cancelPut(); B.cur = null; if (!q) return this.refresh(); }
+    const B = this.B, q = c.q, s = B.sel; if (B.put) { if (c.up) return this.confirm(); const D = B.put, F = footStep(D.k, D.lv) * 0.5, x = c.p && Math.round(c.p[0] - F), z = c.p && Math.round(c.p[1] - F); if (!q && c.p && deckOf(this.grid()).some(([a, b]) => a === Math.round(c.p[0]) && b === Math.round(c.p[1]))) { D.x = x; D.z = z; sfx('ui'); return this.refresh(); } this.cancelPut(); B.cur = null; if (!q) return this.refresh(); }
     B.sheet = ''; B.flt = false; B.pick = null; B.wide = false; this.arm = null; B.sel = q && !(s && s.x === q.x && s.y === q.y && s.z === q.z) ? { x: q.x, y: q.y, z: q.z } : null; sfx('ui'); this.refresh();
   }
   zoom(k) { const d = this.view.deck; if (d) d.zoom = Math.max(0.6, Math.min(3, d.zoom * k)); }
