@@ -1,4 +1,4 @@
-// VERSION: v17.0.0 — 2027-01-02 — 끌어서 돌리는 빨간 화살표, 놓기 전에 띄운 부품, 스킬 움직임 보기(play), 부품 경험치 표시 삭제
+// VERSION: v17.1.0 — 2027-01-02 — 스킬 보기를 싸울 때의 시점으로(cam), 보는 동안 배치 바닥 숨김
 // 화면만 맡는다. 무엇을 고르고 어디에 놓을지는 dock.js 가 정하고, 놓을 수 있는지는 shared/build.js 의 규칙을 그대로 쓴다.
 // 좌표는 배의 칸 좌표(x 오른쪽, z 앞)다. 배의 크기·기울기는 vis 의 행렬이 맡는다.
 import * as THREE from '../vendor/three.module.min.js';
@@ -11,7 +11,7 @@ import { ultDemo } from '../shared/sim.js';
 import { tx } from './text.js';
 import { TRAIT, WRENCH } from './ui.js';
 
-const TOP = 2, FOV = 24, PITCH = 1.24, TURF = ['#8fc14e', '#79ab3e', '#47682a'], V = (x, y, z) => new THREE.Vector3(x, y, z), O = new THREE.Object3D(), K = new THREE.Color(), MIN = 47, R2D = 180 / Math.PI;
+const TOP = 2, FOV = 24, PITCH = 1.24, SHOW = 0.56, TURF = ['#8fc14e', '#79ab3e', '#47682a'], V = (x, y, z) => new THREE.Vector3(x, y, z), O = new THREE.Object3D(), K = new THREE.Color(), MIN = 47, R2D = 180 / Math.PI;
 const ring = new Map(), circle = (r) => { const k = Math.round(r * 10); if (!ring.has(k)) { const a = new Float32Array(NA + 1).fill(r); a[NA] = 0; ring.set(k, a); } return ring.get(k); };   // 둥근 범위
 const HEAT = ['#ff5a38', '#ff2a14', '#e00c08', '#a00000'];                // 겹친 층의 색
 // 바닥은 갑판과 다른 재질(잔디)의 두 색 격자(TURF: 밝은 칸, 어두운 칸, 테두리). 아래는 그 위에 덮는 칸 색: 보호막·병사가 덮는 칸, 고른 부품, 놓을 수 있음, 없음
@@ -32,7 +32,7 @@ export class Deck {
     this.am = M; this.arrows = [0, 1, 2, 3].map((n) => { const m = new THREE.Mesh(A, M); m.rotation.y = (n * Math.PI) / 2; m.renderOrder = 30; m.position.y = TOP + 0.12; this.g.add(m); return m; }); this.ghost = new THREE.Group(); this.g.add(this.ghost);
   }
   car() { return this.v.cars.get(this.v.camId); }
-  open() { this.on = true; this.pd = null; this.pan = [0, 0]; this.zoom = 1; this.in = 0; this.far = 0; this.h = ''; this.v.first = true; }
+  open() { this.on = true; this.pd = null; this.pan = [0, 0]; this.zoom = 1; this.in = 0; this.far = 0; this.sv = 0; this.h = ''; this.v.first = true; }
   close() { this.stop(); this.on = false; this.g.visible = false; this.lift(null); this.v.cam.clearViewOffset(); this.v.resize(); this.v.first = true; const c = this.car(); if (c?.rig) c.rig.visible = true; }
   // 끄는 동안 제자리의 부품은 숨기고(hide) 손끝의 것(ghost)만 보인다. null 이면 되돌린다
   lift(q, from) {
@@ -92,16 +92,19 @@ export class Deck {
     for (const [x, z] of cellsOf(c.map)) for (const [i, j] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const u = (x + i) * k - (z + j) * s, w = -((x + i) * s + (z + j) * k) * sp; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, w + TOP * cp); v1 = Math.max(v1, w + (TOP + 1.1) * cp); }
     const tan = Math.tan(FOV / 2 / R2D), lim = (px) => (H * c.sz) / (2 * tan * px), uw = Math.max(0.3, (W - l - r) / W), uh = Math.max(0.3, (H - t - b) / H), d = Math.max(lim(H / 5.4), Math.min(lim(MIN), Math.max((u1 - u0 + 0.6) / (2 * tan * (W / H) * uw), (v1 - v0 + 0.3) / (2 * tan * uh)) * c.sz)); this.in = Math.min(1, this.in + dt * 3); const ease = 1 + 0.5 * (1 - this.in) ** 3;
     // 공격 범위 크게 보기: 모든 무기의 범위와 방벽이 화면에 다 들어올 만큼 물러난다
-    const R = B.show ? B.show.R + 1.5 : B.wide ? Math.max(8, (B.wall || 0) + 1.2, ...(c.all || [])) : 0; if (R) this.wd = (R * 1.02 * (sp + cp * 0.25)) / (tan * uh); this.far += ((R ? 1 : 0) - this.far) * Math.min(1, dt * 7);
+    const R = B.wide ? Math.max(8, (B.wall || 0) + 1.2, ...(c.all || [])) : 0; if (R) this.wd = (R * 1.02 * (sp + cp * 0.25)) / (tan * uh); this.far += ((R ? 1 : 0) - this.far) * Math.min(1, dt * 7);
     // 화면을 밀 수 있는 거리: 배가 화면 밖으로 나가지 않을 만큼
     const mu = ((u1 - u0) / 2) * this.zoom, mv = ((v1 - v0) / 2) * this.zoom; this.pan[0] = Math.max(-mu, Math.min(mu, this.pan[0])); this.pan[1] = Math.max(-mv, Math.min(mv, this.pan[1])); this.unit = (H / (2 * tan * (d / this.zoom))) * c.sz;
     const u = (u0 + u1) / 2 + this.pan[0], w = ((v0 + v1) / 2 + this.pan[1] - (TOP + 0.4) * cp) / sp, x = u * k - w * s, z = -u * s - w * k, y0 = an + th, e = (d / this.zoom) * ease * (1 - this.far) + this.far * (this.wd || d);
     const L = V(x * Math.cos(an) + z * Math.sin(an), 0, -x * Math.sin(an) + z * Math.cos(an)).multiplyScalar(c.sz).add(c.g.position); L.y += (TOP + 0.4) * c.sz; v.look.copy(L);
-    if (v.cam.fov !== FOV) v.cam.fov = FOV; v.cam.setViewOffset(W, H, (r - l) / 2, (b - t) / 2, W, H);
-    return V(L.x + Math.sin(y0) * cp * e, L.y + sp * e, L.z + Math.cos(y0) * cp * e);
+    const pos = V(L.x + Math.sin(y0) * cp * e, L.y + sp * e, L.z + Math.cos(y0) * cp * e);
+    // 스킬 보기: 싸울 때와 같은 거리·화각으로 배 뒤에서 본다(render.js 의 카메라와 같은 식, 조금 더 높게)
+    this.sv += ((B.show ? 1 : 0) - this.sv) * Math.min(1, dt * 7); if (this.sv < 0.002) this.sv = 0; const w1 = this.sv; let fov = FOV;
+    if (w1) { const cy = c.top * c.sz, g = c.g.position, D = (15 + cy * 0.7 + (c.hl || 1) * (c.sz || 1)) * 1.1, T = V(g.x, 2.8 + cy * 0.55, g.z); v.look.lerp(T, w1); pos.lerp(V(T.x + Math.sin(y0) * Math.cos(SHOW) * D, T.y + Math.sin(SHOW) * D, T.z + Math.cos(y0) * Math.cos(SHOW) * D), w1); fov += ((W < H ? 72 : 60) - FOV) * w1; }
+    v.cam.fov = fov; v.cam.setViewOffset(W, H, (r - l) / 2, (b - t) / 2, W, H); return pos;
   }
   frame(c, B, now) {
-    c.vis.updateWorldMatrix(true, false); this.g.matrix.copy(c.vis.matrixWorld); this.g.matrixWorldNeedsUpdate = true; this.g.visible = c.g.visible; if (c.rig) c.rig.visible = false;   // 돛은 갑판을 가리므로 접는다
+    c.vis.updateWorldMatrix(true, false); this.g.matrix.copy(c.vis.matrixWorld); this.g.matrixWorldNeedsUpdate = true; this.g.visible = c.g.visible && !B.show; if (c.rig) c.rig.visible = false;   // 돛은 갑판을 가리므로 접는다
     this.stepDemo(now); this.tiles(c, B); const D = B.drag || B.put, s = D || (B.sel?.y === 1 && c.map.get(key(B.sel.x, B.sel.y, B.sel.z))), show = s && !B.show && (!D || D.seen);
     this.am.color.set(D ? (D.ok ? '#8dff9c' : '#ff6a58') : '#fff3a8'); for (const m of this.arrows) m.visible = !!show; if (show) { const [x, z] = midOf(s), e = footOf(s).length > 1 ? 1.12 : 0.62, w = e + Math.sin(now / 180) * 0.05; this.arrows.forEach((m, n) => m.position.set(x + [0, 1, 0, -1][n] * w, TOP + 0.12, z + [1, 0, -1, 0][n] * w)); }
     const gun = show && !B.wide && isGun(s.k) && !allRound(s.k); this.aim.visible = !!gun; if (gun) { const [x, z] = midOf(s), a = dirA(D ? s.dir : B.turn?.dir ?? s.dir), e = (footOf(s).length > 1 ? 2.1 : 1.55) + (B.turn ? 0 : Math.sin(now / 150) * 0.08); this.aim.position.set(x + Math.sin(a) * e, TOP + 0.5, z + Math.cos(a) * e); this.aim.rotation.y = a; } for (const o of this.ghost.children) if (o.turn) o.rotation.y = dirA(D?.dir);

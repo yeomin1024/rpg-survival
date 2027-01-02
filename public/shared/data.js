@@ -1,6 +1,6 @@
-// VERSION: v17.0.0 — 2027-01-02 — 기본 스탯을 일정한 간격의 5단계로(STAT_UP), 타고난 특성도 레벨 1의 효과를 냄, 부품 경험치 삭제(upCost)·판매(sellOf), 무기 방향 360도(dirA), 스킬 수치(ULTS·ultStat)
+// VERSION: v17.1.0 — 2027-01-02 — 버전 올림
 // 모든 밸런스 수치는 이 파일에서 조정한다. 길이 1 = 부품 1칸, 시간 단위는 초.
-export const VERSION = 'v17.0.0';
+export const VERSION = 'v17.1.0';
 export const TICK = 1 / 30;
 
 export const RULES = {

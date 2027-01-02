@@ -4,7 +4,7 @@
 새 세션은 이 문서를 먼저 읽고 이어서 작업한다. 사용자는 한국어로 요청하므로 **답변은 한국어**로 한다.
 
 ## 1. 지금 상태
-- 게임 버전 **v17.0.0**(브랜치 `claude/nifty-maxwell-kvbpz5`, 기본 브랜치에는 아직 합치지 않음. 기본 브랜치는 v9.0.0). 바퀴 달린 이동 기지를 조립해 싸우는 3D 로그라이크 무한 서바이벌 웹 게임. 같은 엔진의 바다판(`/sea/`, 3D 가 기본, `?view=2d` 는 2D)이 함께 있다. 유저 + AI 합쳐 20명.
+- 게임 버전 **v17.1.0**(브랜치 `claude/nifty-maxwell-kvbpz5`, 기본 브랜치에는 아직 합치지 않음. 기본 브랜치는 v9.0.0). 바퀴 달린 이동 기지를 조립해 싸우는 3D 로그라이크 무한 서바이벌 웹 게임. 같은 엔진의 바다판(`/sea/`, 3D 가 기본, `?view=2d` 는 2D)이 함께 있다. 유저 + AI 합쳐 20명.
 - **작업 대상은 바다 3D판(`/sea/`)뿐이다**(2026-12-31 사용자 지시: "쓰리디 바다 게임 버전만 수정 진행해 나머지는 이전 버전이잖아"). 육지판과 바다 2D판(`view2d.js`·`art.js`)은 이전 버전으로 두고 고치거나 확인하는 데 시간을 쓰지 않는다. 엔진·UI 는 공용이라 규칙은 함께 바뀐다.
 - 저장소 기본 브랜치는 `claude/busy-johnson-nx4tmb` 다. 2026-12-31 에 `claude/festive-shannon-e6uglp` 의 작업(v8.1.0~v9.0.0)을 여기에 합쳤다.
 - 새 작업은 기본 브랜치의 최신 상태에서 시작한다. 기본 브랜치에 합치기와 PR 은 사용자가 요청할 때만 한다. 합치지 않고 끝낸 작업이 있으면 그 브랜치 이름과 버전을 여기에 적는다.
@@ -30,14 +30,14 @@
 | `public/js/fx.js` | 효과 `Fx`: 발사·탄·폭발·광선·베기·사거리 원·전리품 강조. 입자는 인스턴스로 한 번에 그린다 |
 | `public/js/reach.js` | 무기 자리와 방향을 합친 사거리 모양 `gunShape`·`carShape`, 겹친 세기별 층 `heat`, 초당 피해 `gunDps` |
 | `public/js/ui.js` | HUD, 스킬·아이템 칸 `skills`·`itemsRow`(정비 화면도 씀), 선원실 그림 `coreImg`, 부서져 가는 부품 `broke`, 상자 결과, 특성 그림 `TRAIT`·`traits` |
-| `public/js/dock.js` | 정비 화면 `Dock`. 왼쪽 위 정보(`#bhead`)와 사거리창(`radar`), 왼쪽 아래 아이템창·스킬창(고르기 `picker`), 오른쪽 위 완료, 오른쪽 아래 버튼(`menu`·`bagBar`·`bar`). 보관함 `tray`, 미리 띄우기 `add`·`fitPut`·`confirm`, 선택 탭 `stat`·`traitList`·`skillInfo`, 화살표 `turnTo`. 팝업은 강화 `upSheet`(레벨표 `track`, 판매 `sellBox`), 특성 선택 `traitSheet`, 조합 `mixSheet`, 기지 레벨업 `coreSheet`(효과 `levelFx`), 상점 `shopSheet`. 상태는 `B`(`sel`·`drag`·`sheet`·`pick`·`wide`·`panel`·`put`·`turn`·`show`), 열려 있으면 `dock.B` 가 있다 |
+| `public/js/dock.js` | 정비 화면 `Dock`. 왼쪽 위 정보(`#bhead`)와 사거리창(`radar`), 왼쪽 아래 아이템창·스킬창(고르기 `picker`), 오른쪽 위 완료, 오른쪽 아래 버튼(`menu`·`bagBar`·`bar`). 보관함 `tray`(칸 `tile`, 목록 `things`, 필터 팝업 `filter`), 미리 띄우기 `add`·`fitPut`·`confirm`, 선택 탭 `stat`·`traitList`·`skillInfo`, 화살표 `turnTo`. 팝업은 강화 `upSheet`(레벨표 `track`, 판매 `sellBox`), 특성 선택 `traitSheet`, 조합 `mixSheet`, 기지 레벨업 `coreSheet`(효과 `levelFx`), 상점 `shopSheet`. 상태는 `B`(`sel`·`drag`·`sheet`·`pick`·`wide`·`panel`·`put`·`turn`·`show`), 열려 있으면 `dock.B` 가 있다 |
 | `public/js/deck.js` | 정비의 3D 쪽 `Deck`: 카메라 `cam`, 칸·범위 `tiles`, 사거리 `reach`, 끄는 부품 `lift`, 누른 부품 `hit`, 자리 ↔ 화면 `at`·`px`, 부품 위 표시 `marks`, 방향 화살표 `aim`·`onAim`, 스킬 보기 `play` |
 | `public/js/net.js` | 솔로 `LocalConn` (브라우저에서 엔진 실행), 온라인 `WsConn` |
 | `public/js/settings.js` | 설정 창: 화면 품질, 혼자 하기 테스트 설정. 실제 처리는 `sim.js` 의 `COMMANDS.test` (`sandbox` 판에서만) |
 | `public/sea/` | 바다판. 공통 `theme.js`(이름·용어)·`boot.js`(화면 고르기). 3D: `view3d.js`(`render.js` 의 `View` 상속)·`water.js`(물 셰이더, 물 높이 `heightAt`)·`ship3d.js`(단계별 선체)·`models3d.js`(단계별 선원실 `CABIN`). 2D: `view2d.js`·`art.js`. `main.js`·`ui.js`·엔진은 공용 |
 | `public/js/text.js` | 화면 문구 통로 `tx()`. 새 화면 문장은 여기를 거치고, 새 용어는 `sea/theme.js` 에도 넣는다 |
 | `server/index.js`, `server/room.js` | 온라인 방 (WebSocket). 2틱마다 스냅샷 |
-| `test/sim.test.js`, `test/server.test.js` | 규칙·서버 테스트 116개 (`test/rules170.test.js`(뽑기 되팔기 손해·특성 수치·스킬 수치와 보기), `test/rules160.test.js`(키운 무기 하나가 같은 값의 1레벨 여러 개보다 센지), `test/rules140.test.js`(스킬 칸 해금·기지 레벨 효과·가까운 부품부터·벽이 막기·띄워 놓기·선원실 재료와 모델), `test/rules150.test.js`(스탯 6가지·피격 개수·조합), `test/rules130.test.js`(방벽·수리·해제·스킬과 아이템 칸·벽 단계·사거리 층), `test/rules120.test.js`(정비·방벽·뽑기·방향별 사거리·벽 레벨), `test/rules100.test.js`(경험치·특성·변형·보호막), `test/rules91.test.js`, `test/rules90.test.js`, `test/rules85.test.js`, `test/sea.test.js`, `test/sandbox.test.js`, `test/ship.test.js`, `test/touch.test.js`, `test/full.test.js` 포함). 정비 상태를 만드는 도우미는 `test/dock.js` 의 `docked` |
+| `test/sim.test.js`, `test/server.test.js` | 규칙·서버 테스트 117개 (`test/rules171.test.js`(새로 얻은 물건 표시), `test/rules170.test.js`(뽑기 되팔기 손해·특성 수치·스킬 수치와 보기), `test/rules160.test.js`(키운 무기 하나가 같은 값의 1레벨 여러 개보다 센지), `test/rules140.test.js`(스킬 칸 해금·기지 레벨 효과·가까운 부품부터·벽이 막기·띄워 놓기·선원실 재료와 모델), `test/rules150.test.js`(스탯 6가지·피격 개수·조합), `test/rules130.test.js`(방벽·수리·해제·스킬과 아이템 칸·벽 단계·사거리 층), `test/rules120.test.js`(정비·방벽·뽑기·방향별 사거리·벽 레벨), `test/rules100.test.js`(경험치·특성·변형·보호막), `test/rules91.test.js`, `test/rules90.test.js`, `test/rules85.test.js`, `test/sea.test.js`, `test/sandbox.test.js`, `test/ship.test.js`, `test/touch.test.js`, `test/full.test.js` 포함). 정비 상태를 만드는 도우미는 `test/dock.js` 의 `docked` |
 | `test/simulate.js` | AI 20명 대전 요약 |
 | `tools/` | 화면 확인·버전 비교·페이지 폴더 만들기 도구 (3장) |
 
@@ -61,7 +61,7 @@ npm run simulate -- 4 normal 1
 - `node --check` 는 브라우저 오류를 못 잡는다. 화면을 바꾸면 Playwright(설치돼 있음, Chromium 은 `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`)로 PC 크기와 가로 휴대폰(820×380, 터치)에서 `pageerror` 를 확인하고 스크린샷을 본다. 페이지에서 `window.__game()` 으로 `conn.game`, `view`, `snap` 에 접근한다.
 - 확인 도구: 먼저 서버를 켜고 `URL=http://localhost:3000 OUT=<그림 폴더>` 를 준다. 그림은 직접 열어 보고 다듬는다(사용자가 화면 품질을 중요하게 본다).
   - `tools/screens.mjs ls,pc`: 가로 휴대폰, PC 의 전투·정비(상태창, 강화 팝업, 공격 범위, 벽, 보호막, 선원실, 상점, 칸 고르기) 화면과 오류
-  - `tools/touch.mjs`: 가로 휴대폰에서 스킬·아이템 칸, 순위표, 방향패드, 정비(기다렸다 열기, 끌어 옮기기·바꾸기·떼기·달기, 돌리기, 강화·특성 선택·조합 팝업, 벽, 상점, 판매, 화살표 돌리기, 스킬 보기, 선원실, 수리, 모두 해제·달기, 확대) 61가지를 실제 터치로 하고 결과를 ok/FAIL 로 알린다
+  - `tools/touch.mjs`: 가로 휴대폰에서 스킬·아이템 칸, 순위표, 방향패드, 정비(기다렸다 열기, 끌어 옮기기·바꾸기·떼기·달기, 돌리기, 강화·특성 선택·조합 팝업, 벽, 상점, 판매, 화살표 돌리기, 스킬 보기, 선원실, 수리, 모두 해제·달기, 확대) 71가지를 실제 터치로 하고 결과를 ok/FAIL 로 알린다
   - `tools/fight.mjs`: 전투·필살기 효과. `tools/arms.mjs`: 무기·등급·조합 모델 표
   - `tools/compare.mjs <폴더 절대 경로> <분> <시드>`: 밸런스 전후 비교(서버 필요 없음). 이전 버전은 `git worktree add <폴더> <커밋>` 으로 꺼낸다
 - GPU 가 없는 컨테이너의 프레임 수치는 실제 성능이 아니다.
@@ -71,8 +71,8 @@ npm run simulate -- 4 normal 1
 - 기지는 선원실(옛 코어, 2×2칸) + 본체(부서지지 않음). 부품끼리 칸을 침범하지 않게, 모습도 칸 안에. 블록은 없고 벽으로.
 - 정비는 클래시 오브 클랜처럼 3D 로 내 배를 보면서 한다(5×5 정도에서 시작). 옮기기는 끌기, 떼기도 간단히. 배는 세로로 똑바로 크게, 바닥은 다른 재질의 두 색 격자, 보호막 범위와 무기 공격 범위를 표시한다. 알아보기 편하고 간소하게.
 - 정비 화면 배치(사용자가 그림으로 지정): 왼쪽 위 정보와 사거리창, 왼쪽 아래 아이템창과 그 아래 스킬창, 가운데 배, 오른쪽 위 완료, 오른쪽 아래는 상점·보관함·모두 수리 버튼뿐(보관함은 눌러야 열린다).
-- 보관함: 맨 위는 필터·닫기 버튼, 아래는 모두 해제·모두 달기·정보. 1회용 아이템도 보인다. 칸에는 그림, 그 밑에 레벨, 종류와 개수. 고르면 바로 달리지 않고 배치도에 먼저 떠서 자리를 맞춘 뒤 한 번 더 눌러 장착. 자동 배치는 없다(삭제 요청).
-- 부품 선택: 스탯·특성·스킬 탭과 닫기. 돌리기 버튼 없이 빨간 화살표를 끌어 360도로 돌린다. 스킬은 피해·범위·움직임을 볼 수 있다. 강화 팝업은 돈으로만 하고, 특정 레벨에는 특성 선택 팝업이 따로 떠서 골라야 넘어간다. 특성이 열리는 레벨과 다음 강화가 특성 차례인지 보여 준다. 강화 창과 상점에서 보관함 물건을 팔 수 있고, 팝업의 조작 버튼은 가운데 아래. 강화 옆에 조합 버튼이 있다. 모두 해제 버튼이 있다.
+- 보관함: 맨 위는 필터·닫기 버튼, 아래는 모두 해제·모두 달기·정보. 1회용 아이템도 보인다. 칸은 작게(한 줄 4칸), 그림, 그 밑에 레벨, 종류와 개수. 아이템 이름은 쓰지 않는다. 필터는 탭이 아니라 따로 뜨는 작은 팝업. 새로 얻은 것에는 NEW. 고르면 바로 달리지 않고 배치도에 먼저 떠서 자리를 맞춘 뒤 한 번 더 눌러 장착. 자동 배치는 없다(삭제 요청).
+- 부품 선택: 스탯·특성·스킬 탭과 닫기. 돌리기 버튼 없이 빨간 화살표를 끌어 360도로 돌린다. 스킬은 피해·범위·움직임을 볼 수 있고, 시점은 싸울 때처럼 가깝게. 스탯의 "추가"는 특성으로 오른 것만이고 레벨업은 기본 수치가 오르는 것이다. 강화 팝업은 돈으로만 하고, 특정 레벨에는 특성 선택 팝업이 따로 떠서 골라야 넘어간다. 특성이 열리는 레벨과 다음 강화가 특성 차례인지 보여 준다. 강화 창과 상점에서 보관함 물건을 팔 수 있고, 팝업의 조작 버튼은 가운데 아래. 강화 옆에 조합 버튼이 있다. 모두 해제 버튼이 있다.
 - 정비해도 내구도는 저절로 회복하지 않는다. 돈으로 수리한다. 방벽은 최대 사거리가 다 들어갈 만큼 넓게.
 - 모든 무기는 자기 자신에게 가장 가까운 상대 부품부터 공격한다. 벽은 적의 공격을 어느 정도 막아 줄 만큼 단단해야 한다.
 - 부품은 너무 촘촘하지 않게 약간 띄운다.
@@ -83,7 +83,7 @@ npm run simulate -- 4 normal 1
 - 레벨업할 때 뜨는 선택창 없음(점수는 정비 화면에서 쓴다). 보호 시간 없음(상시 공격 가능). 레벨업은 빠르지 않게.
 - 몬스터는 유저를 따라다니지 않는다. 일반몹 + 중간몹·보스 꾸러미. 던전 없음.
 - 정비는 어디서나, 다른 유저에게 5초 동안 공격받지 않았을 때만. 정비하는 동안 둘레에 구조물(방벽)이 서서 아무도 오지 못한다. 항구(안전구역)는 없다.
-- 상점은 정비 화면의 메뉴이고 등급별 부품·아이템 뽑기만 판다. 보관함 물건을 팔 수도 있다.
+- 상점은 정비 화면의 메뉴이고 등급별 부품·아이템 뽑기만 판다. 탭 없이 전체 크기 창 하나에서 뽑기와 판매를 동시에 한다(메이플스토리처럼).
 - 부품 위에 체력을 표시하지 않는다. 절반 이하로 내려간 부품은 불이 붙고, 성능 좋은 것부터 최대 6개(`brokeN`)를 오른쪽 위에 빨갛게 깜박이는 작은 아이콘으로 보여 준다. 몬스터는 가까이 가면 체력바. 기지 전체 파괴율은 막대로만. 선원실은 안 맞으면 서서히 회복.
 - 본체 증가 칸은 레벨이 오를수록 줄어 최소 1칸. 이동 속도·사거리는 저레벨이 좋고 고레벨이 나쁘게. 저레벨이 살 만해야 한다.
 - 로블록스식 3인칭 시점, 앞뒤가 함께 보이게, 멀리까지 보이게. 커서는 회전만, 거리·높이는 스크롤.
@@ -147,11 +147,11 @@ npm run simulate -- 4 normal 1
 - 주소 https://claude.ai/artifact/7oMPvNzAvQLGyAda74pUzz (slug `370f9d46-5e96-4f48-9e5a-ef516e0ccb77`, 소유자만 볼 수 있음). 솔로 모드만 동작한다.
 - 아티팩트 도구가 있으면: `list_files` → `get_artifact` 로 live version 확인 → `publish_files` 에 `base_version`, label `vX.Y.Z`, 바뀐 `public/` 파일만 넘긴다(`as` 는 `public/` 기준 상대 경로, 예 `js/main.js`). 사용자에게는 "게시"가 아니라 "업데이트"라고 말한다.
 - 도구가 없거나 권한이 없으면 사용자에게 알리고, 새 페이지를 만들지는 먼저 묻는다.
-- 바다 3D판은 별도 페이지다: https://claude.ai/artifact/9xRxwoWWEdJVqGAUbLe1FZ (slug `488666ce-a58b-4c47-b5c2-5959f90d30c4`, v17.0.0). 첫 파일 `index.html` 은 `public/sea/index.html` 에서 경로만 바꾼 것이다: `../style.css` → `style.css`, `sea.css` → `sea/sea.css`, `boot.js` → `sea/boot.js`, 2D·육지판 링크 제거, `홈 화면 앱` 주석과 그 다음 줄(manifest·아이콘·메타) 제거, `<title>` 뒤에 `claude:search` 메타 추가. `sea/index.html`·`sea/view2d.js`·`sea/art.js` 는 넣지 않는다. 나머지는 `public/` 그대로. `node tools/page.mjs <새 폴더>` 가 이 폴더를 만든다. 올리기 전 그 폴더를 정적 서버로 열어 오류를 확인하고, 바뀐 파일만 넘긴다. 마지막으로 올린 버전 id 는 `1798873556-1677`.
+- 바다 3D판은 별도 페이지다: https://claude.ai/artifact/9xRxwoWWEdJVqGAUbLe1FZ (slug `488666ce-a58b-4c47-b5c2-5959f90d30c4`, v17.1.0). 첫 파일 `index.html` 은 `public/sea/index.html` 에서 경로만 바꾼 것이다: `../style.css` → `style.css`, `sea.css` → `sea/sea.css`, `boot.js` → `sea/boot.js`, 2D·육지판 링크 제거, `홈 화면 앱` 주석과 그 다음 줄(manifest·아이콘·메타) 제거, `<title>` 뒤에 `claude:search` 메타 추가. `sea/index.html`·`sea/view2d.js`·`sea/art.js` 는 넣지 않는다. 나머지는 `public/` 그대로. `node tools/page.mjs <새 폴더>` 가 이 폴더를 만든다. 올리기 전 그 폴더를 정적 서버로 열어 오류를 확인하고, 바뀐 파일만 넘긴다. 마지막으로 올린 버전 id 는 `1798873556-1677`.
 - 페이지는 외부 호스트를 못 부르므로 자원은 모두 상대 경로. `alert`/`confirm` 금지.
 
 ## 8. 남은 일과 알려진 점
-- 2027-01-02 까지 받은 요청(v17.0.0)은 모두 구현했다. 진행 중이던 작업은 없다.
+- 2027-01-02 까지 받은 요청(v17.1.0)은 모두 구현했다. 진행 중이던 작업은 없다.
 - **실제 휴대폰에서 확인하지 못한 것**: 상단 줄 잘림, 전체 화면, 패드와 버튼 배치, 순위표 크기, 정비 화면의 끌기 느낌과 글씨 크기, 프레임. 사용자의 반응을 듣고 고친다.
 - v17.0.0 밸런스는 AI 3분 × 시드 2개와 벽 측정(CHANGELOG)으로만 봤다. 벽을 두르면 침몰까지 걸리는 시간이 두 배 넘게 길어진다. 싸움이 너무 길다는 반응이 나오면 벽 `hp`(310)·`wallHp`(1.2)·`gunUp`(0.42)·`pvpMul`(0.17)·`coverMul`(0.4)를 본다. 위험 수치이므로 바꾸면 알린다.
 - 엔진 시간: v17.0.0 약 3.3ms/틱(v16.0.0 과 비슷함).
