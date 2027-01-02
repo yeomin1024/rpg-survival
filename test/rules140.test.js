@@ -1,9 +1,9 @@
-// VERSION: v15.0.0 — 2027-01-01 — 여러 부품이 함께 맞아도 가장 가까운 부품이 가장 많이 맞는지 확인
+// VERSION: v17.0.0 — 2027-01-02 — 선원실 재료는 판매 값을 기준으로
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
 import { key, autoSpot, whyNot } from '../public/shared/build.js';
-import { PARTS, WEAPONS, RULES, levelFx, ultOpen, shipStage, SHIP_AT, baseXp, matXp, itemXp, partHp, footOf, midOf } from '../public/shared/data.js';
+import { PARTS, WEAPONS, RULES, levelFx, ultOpen, shipStage, SHIP_AT, baseXp, sellOf, sellItem, partHp, footOf, midOf } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 const mk = (n = 1, o = {}) => { const g = new Game(Array.from({ length: n }, (_, i) => ({ name: `P${i}`, cls: 'archer' })), { seed: 7, hull: 'ship', ...o }); g.mobs = []; g.objs = []; g.spawn = g.fillMap = () => {}; g.players.forEach((p, i) => { p.x = i * 70; p.z = p.a = 0; for (const [h, q] of p.parts) if (!['core', 'lift'].includes(PARTS[q.k].type)) p.parts.delete(h); p.inv = {}; p.auto = false; g.recalc(p); p.lost = 0; }); return [g, ...g.players]; };
@@ -42,9 +42,9 @@ test('자동 배치: 자리가 넉넉하면 부품을 한 칸씩 띄우고, 모�
   const [h, q] = mk(); q.auto = true; h.mount(q, 'mg', 1); const gun = q.guns[0]; h.mount(q, 'crew', 1); const c = [...q.parts.values()].find((o) => o.k === 'crew'); assert.ok(Math.max(Math.abs(c.x - gun.x), Math.abs(c.z - gun.z)) <= 1, '포수석은 무기 옆에');
 });
 test('부품과 아이템을 선원실에 넣으면 기지 경험치가 된다', () => {
-  const [g, p] = mk(), c = g.core(p), a = { x: c.x, y: 1, z: c.z }, feed = (b, all) => g.cmd(0, { c: 'feed', a, b, all }); p.inv = { 'mg:1:s': 3, 'wall:1': 4, 'rail:9:p': 1 }; p.items = { mine: 1 }; assert.equal(feed({ k: 'mg', lv: 1 }), false, '정비 밖'); g.cmd(0, { c: 'build', on: true });
-  assert.ok(feed({ k: 'mg', lv: 1 })); assert.equal(p.xp, Math.round(matXp('mg', 1) * RULES.shipMat)); assert.equal(p.inv['mg:1:s'], 2); const x = p.xp; assert.ok(feed({ item: 'mine' })); assert.equal(p.xp, x + Math.round(itemXp('mine') * RULES.shipMat)); assert.ok(!p.items.mine); assert.ok(feed({ k: 'wall', lv: 1 }, true)); assert.ok(!p.inv['wall:1']);
-  const n = p.n; assert.ok(feed({ k: 'rail', lv: 9, mx: 'p' })); assert.ok(p.n > n, '가득 차면 레벨이 오른다'); assert.ok(p.xp < baseXp(p.n + 1)); const s = [p.n, p.xp, JSON.stringify(p.inv)]; for (const b of [{ k: 'rail', lv: 9, mx: 'p' }, { item: 'mine' }, { item: '__proto__' }, a, {}, null]) assert.equal(feed(b), false, JSON.stringify(b)); assert.deepEqual([p.n, p.xp, JSON.stringify(p.inv)], s, '거절하면 아무것도 쓰지 않는다'); const q = put(g, p, 'cannon', 0, 2); assert.ok(feed({ x: 0, y: 1, z: 2 })); assert.ok(!p.parts.get('0,1,2') && !p.guns.includes(q), '단 부품도 넣을 수 있다');
+  const [g, p] = mk(), c = g.core(p), a = { x: c.x, y: 1, z: c.z }, feed = (b) => g.cmd(0, { c: 'feed', b }); p.inv = { 'mg:1:s': 3, 'wall:1': 4, 'rail:9:p': 1 }; p.items = { mine: 1 }; assert.equal(feed({ k: 'mg', lv: 1 }), false, '정비 밖'); g.cmd(0, { c: 'build', on: true });
+  assert.ok(feed({ k: 'mg', lv: 1 })); assert.equal(p.xp, Math.round(sellOf('mg', 1) * RULES.shipMat)); assert.equal(p.inv['mg:1:s'], 2); const x = p.xp; assert.ok(feed({ item: 'mine' })); assert.equal(p.xp, x + Math.round(sellItem('mine') * RULES.shipMat)); assert.ok(!p.items.mine); assert.ok(feed({ k: 'wall', lv: 1 })); assert.equal(p.inv['wall:1'], 3, '한 번에 하나씩');
+  const n = p.n; assert.ok(feed({ k: 'rail', lv: 9, mx: 'p' })); assert.ok(p.n > n, '가득 차면 레벨이 오른다'); assert.ok(p.xp < baseXp(p.n + 1)); const s = [p.n, p.xp, JSON.stringify(p.inv)]; for (const b of [{ k: 'rail', lv: 9, mx: 'p' }, { item: 'mine' }, { item: '__proto__' }, a, {}, null]) assert.equal(feed(b), false, JSON.stringify(b)); assert.deepEqual([p.n, p.xp, JSON.stringify(p.inv)], s, '거절하면 아무것도 쓰지 않는다'); const q = put(g, p, 'cannon', 0, 2); assert.equal(feed({ x: 0, y: 1, z: 2 }), false, '단 부품은 먼저 떼야 한다'); assert.ok(p.guns.includes(q));
 });
 test('모델: 선원실은 배의 단계마다 다르고 2×2칸 안에 들어가며, 벽을 뺀 부품은 옆 부품과 틈을 둔다', async () => {
   const M = await import('../public/js/models.js'), { armGeo, ARMS } = await import('../public/js/arms.js'), { applyModels } = await import('../public/sea/models3d.js'), wide = (g) => { const P = g.attributes.position.array; let a = 0; for (let i = 0; i < P.length; i += 3) a = Math.max(a, Math.abs(P[i]), Math.abs(P[i + 2])); return a; };

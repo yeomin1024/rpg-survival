@@ -1,10 +1,10 @@
-// VERSION: v15.0.0 — 2027-01-01 — 10레벨로 커질 때: 특성을 먼저 고른 무기로 확인
+// VERSION: v17.0.0 — 2027-01-02 — 강화·자동 배치 삭제에 맞춤
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
 import { docked } from './dock.js';
 import { key, whyNot, autoSpot, partAt, cellsOf, coreOf, inBody, wallMask } from '../public/shared/build.js';
-import { PARTS, WEAPONS, UTILS, RULES, CLASS_KEYS, EL, footOf, maxLvOf, bodyGain, needXp, FORMS, rollMix } from '../public/shared/data.js';
+import { PARTS, WEAPONS, UTILS, RULES, CLASS_KEYS, EL, footOf, maxLvOf, bodyGain, upCost, FORMS, rollMix } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 const mk = (n = 1, o = {}) => { const g = new Game(Array.from({ length: n }, (_, i) => ({ name: `P${i}` })), { seed: 7, hull: 'ship', ...o }); g.mobs = []; g.objs = []; g.spawn = g.fillMap = () => {}; docked(g); return [g, g.players[0]]; };
@@ -22,10 +22,10 @@ test('무작위로 놓고 옮기고 떼고 강화해도 부품끼리 칸이 겹�
     const [g, p] = mk(1, { seed, hull }); p.gold = 1e7; const K = [...WEAPONS, ...UTILS, 'wall'], r = (n) => Math.floor(g.R() * n); for (let i = 1; i < 9; i++) g.growBody(p, bodyGain(i));
     for (let i = 0; i < 400; i++) {
       const L = [...p.parts.values()], C = cellsOf(p.parts), c = C[r(C.length)], q = L[r(L.length)], k = K[r(K.length)], lv = PARTS[k].type !== 'util' ? 1 + r(12) : 1, n0 = total(p); let d = 0;
-      switch (r(5)) { case 0: g.stockUp(p, k, lv, 1); g.cmd(0, { c: 'place', k, lv, x: c[0], y: 1, z: c[1] }); d = 1; break; case 1: case 2: g.cmd(0, { c: 'move', x: q.x, y: q.y, z: q.z, tx: c[0], tz: c[1] }); break; case 3: g.cmd(0, { c: 'remove', x: q.x, y: q.y, z: q.z }); break; default: { const a = L.find((o) => PARTS[o.k].type === 'weapon' && o.lv < 20); if (a) g.cmd(0, { c: 'feed', a: { x: a.x, y: a.y, z: a.z }, b: { gold: 900 } }); } }
+      switch (r(5)) { case 0: g.stockUp(p, k, lv, 1); g.cmd(0, { c: 'place', k, lv, x: c[0], y: 1, z: c[1] }); d = 1; break; case 1: case 2: g.cmd(0, { c: 'move', x: q.x, y: q.y, z: q.z, tx: c[0], tz: c[1] }); break; case 3: g.cmd(0, { c: 'remove', x: q.x, y: q.y, z: q.z }); break; default: { const a = L.find((o) => PARTS[o.k].type === 'weapon' && o.lv < 20); if (a) g.cmd(0, { c: 'up', a: { x: a.x, y: a.y, z: a.z } }); } }
       clean(p, `${hull} ${seed}/${i}`); assert.equal(total(p), n0 + d, `${i}`); assert.ok(coreOf(p.parts));
     }
-    g.arrange(p); clean(p, '자동 배치'); assert.deepEqual([coreOf(p.parts).x, coreOf(p.parts).z], [0, -1]);
+    g.cmd(0, { c: 'strip' }); g.cmd(0, { c: 'mountAll' }); clean(p, '모두 해제했다 달기'); assert.equal(g.cmd(0, { c: 'arrange' }), false, '자동 배치는 없다');
   }
 });
 
@@ -37,9 +37,9 @@ test('선원실은 4칸(2×2)이고 체력을 지키며 옮겨진다. 막혔거�
 });
 
 test('10레벨이 되어 커질 때 막고 있는 부품을 다른 칸이나 보관함으로 옮긴다', () => {
-  const [g, p] = mk(); p.auto = false; p.gold = 1e4; g.growBody(p, 11); const s = [...p.parts.values()].find((q) => PARTS[q.k].type === 'weapon'); s.lv = 9; s.xp = 0; s.mx = rollMix(s.k, 9, () => 0.5); g.recalc(p);
+  const [g, p] = mk(); p.auto = false; p.gold = 1e4; g.growBody(p, 11); const s = [...p.parts.values()].find((q) => PARTS[q.k].type === 'weapon'); s.lv = 9; s.mx = rollMix(s.k, 9, () => 0.5); g.recalc(p);
   p.inv = { 'wall:1': 99 }; for (const [x, z] of cellsOf(p.parts)) if (!partAt(p.parts, x, 1, z)) g.cmd(0, { c: 'place', k: 'wall', lv: 1, x, y: 1, z }); assert.ok(cellsOf(p.parts).every(([x, z]) => partAt(p.parts, x, 1, z)), '빈칸 없음'); p.inv = {}; const n = total(p);
-  assert.ok(g.cmd(0, { c: 'feed', a: { x: s.x, y: s.y, z: s.z }, b: { gold: Math.ceil(needXp(s.k, 9) / RULES.goldXp) } })); assert.equal(s.lv, 10); assert.equal(footOf(s).length, 4); clean(p); assert.equal(total(p), n, '부품은 그대로');
+  assert.ok(g.cmd(0, { c: 'up', a: { x: s.x, y: s.y, z: s.z } })); assert.equal(s.lv, 10); assert.equal(p.gold, 1e4 - upCost(s.k, 9)); assert.equal(footOf(s).length, 4); clean(p); assert.equal(total(p), n, '부품은 그대로');
 });
 
 test('부스터는 게임에서 사라졌고, 어떤 길로도 얻을 수 없다', () => {

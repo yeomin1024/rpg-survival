@@ -1,17 +1,17 @@
-// VERSION: v15.0.0 — 2027-01-01 — 초당 피해는 data.js 의 gunDps 를 쓴다
+// VERSION: v17.0.0 — 2027-01-02 — 무기 방향을 각도(도)로
 // 모양은 배의 앞을 0 으로 하는 각도 NA 개의 거리와, 마지막 칸의 최소 거리(박격포의 빈 가운데)로 된 배열이다.
-import { PARTS, DIR_A, reachAt, allRound, midOf, isGun, gunDps } from '../shared/data.js';
+import { PARTS, dirA, reachAt, allRound, midOf, isGun, gunDps } from '../shared/data.js';
 
 export const NA = 96;
 const TAU = Math.PI * 2, STEP = [0.34, 0.58, 0.82], wrap = (a) => a - Math.round(a / TAU) * TAU, one = new Map();
 export { gunDps };
 export function gunShape(k, mul, dir = 0) {
   const h = `${k}/${mul}/${allRound(k) ? 0 : dir}`; let s = one.get(h); if (s) return s; if (one.size > 300) one.clear();
-  s = new Float32Array(NA + 1); for (let i = 0; i < NA; i++) s[i] = reachAt(k, mul, wrap((i / NA) * TAU - DIR_A[dir])); s[NA] = PARTS[k].min || 0; one.set(h, s); return s;
+  s = new Float32Array(NA + 1); for (let i = 0; i < NA; i++) s[i] = reachAt(k, mul, wrap((i / NA) * TAU - dirA(dir))); s[NA] = PARTS[k].min || 0; one.set(h, s); return s;
 }
 // 배의 무기를 모두 겹친 층: [바깥선, 34%, 58%, 82% 이상 모이는 곳]. 둘 이상 겹친 곳만 안쪽 층이 된다. 거리는 맵 단위, 무기 자리는 배 크기 배율 sz 를 거친다
 export function heat(map, mul, sz, steps = STEP) {
-  const G = []; let T = 0; for (const q of map.values()) if (isGun(q.k)) { const [x, z] = midOf(q), v = gunDps(q.k, q.lv || 1, q.mx || ''); T += v; G.push([q.k, x * sz, z * sz, DIR_A[q.dir || 0], v]); }
+  const G = []; let T = 0; for (const q of map.values()) if (isGun(q.k)) { const [x, z] = midOf(q), v = gunDps(q.k, q.lv || 1, q.mx || ''); T += v; G.push([q.k, x * sz, z * sz, dirA(q.dir), v]); }
   const L = [0, ...steps].map(() => new Float32Array(NA + 1)), R = G.map((g) => [0, g[4]]);
   for (let i = 0; i < NA; i++) {
     const a = (i / NA) * TAU, u = Math.sin(a), v = Math.cos(a);

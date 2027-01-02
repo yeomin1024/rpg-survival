@@ -1,5 +1,5 @@
-// VERSION: v16.0.0 — 2027-01-01 — 특성 그림 6가지
-import { ITEMS, BOXES, DRAWS, PARTS, PART_KEYS, RULES, SHIP_AT, shipStage, ultOpen, needXp, maxLvOf, isWall, wallTier, lvColor, PLAYER_COLORS, isGun, partName, trN, trKeys, mustPick, EL, formOf, ultOf, parseKey, mixOf } from '../shared/data.js';
+// VERSION: v17.0.0 — 2027-01-02 — 부품 경험치 삭제, 판매 소리, 특성은 레벨로 표시
+import { ITEMS, BOXES, DRAWS, PARTS, PART_KEYS, RULES, SHIP_AT, shipStage, ultOpen, isWall, wallTier, lvColor, PLAYER_COLORS, isGun, partName, trN, trKeys, mustPick, EL, formOf, ultOf, parseKey, mixOf } from '../shared/data.js';
 import { gunDps } from './reach.js';
 import { sfx } from './audio.js';
 import { tx } from './text.js';
@@ -15,7 +15,7 @@ export const TRAIT = {
   a: 'M24 3a21 21 0 1 0 .1 0zM24 9a15 15 0 1 1-.1 0zM24 16a8 8 0 1 0 .1 0z', b: 'M4 20a6 6 0 0 1 12 0v22H4zM18 11a6 6 0 0 1 12 0v31H18zM32 20a6 6 0 0 1 12 0v22H32z', s: 'M5 6h11l17 18-17 18H5l16-18zM24 6h6l17 18-17 18h-6l16-18z', r: 'M2 19h24V7l20 17-20 17V29H2z',
 };
 // 특성 줄: 작은 그림마다 단계 수. one 이면 단계가 1 이어도 쓴다
-export const traits = (mx, num = true) => `<span class="tis">${trKeys(mx).map((e) => { const n = trN(mx, e); return `<i class="ti" style="--c:${EL[e].c}" title="${EL[e].name} ${n}단계"><svg viewBox="0 0 48 48" aria-label="${EL[e].name} ${n}단계"><path d="${TRAIT[e]}" fill="currentColor" fill-rule="evenodd"/></svg>${num && n > 1 ? `<b>${n}</b>` : ''}</i>`; }).join('')}</span>`;
+export const traits = (mx, num = true) => `<span class="tis">${trKeys(mx).map((e) => { const n = trN(mx, e); return `<i class="ti" style="--c:${EL[e].c}" title="${EL[e].name} Lv.${n}"><svg viewBox="0 0 48 48" aria-label="${EL[e].name} Lv.${n}"><path d="${TRAIT[e]}" fill="currentColor" fill-rule="evenodd"/></svg>${num && n > 1 ? `<b>${n}</b>` : ''}</i>`; }).join('')}</span>`;
 // 렌치: 정비, 수리, 고칠 부품
 export const WRENCH = 'M31 3a13 13 0 0 0-12 17L4 35a6 6 0 0 0 9 9l15-15A13 13 0 0 0 44 13l-8 7-7-1-1-7 7-8a13 13 0 0 0-4-1z';
 const LOCK = 'M14 21v-6a10 10 0 0 1 20 0v6h3v22H11V21zM19 21h10v-6a5 5 0 0 0-10 0z';
@@ -27,8 +27,6 @@ export class UI {
   img(k, lv = 1, mx = '') { if (k === 'core') return this.coreImg(); return (((isGun(k) && (mx || lv >= RULES.wideLv)) || (isWall(k) && wallTier(lv))) && this.thumb?.(k, lv, mx)) || this.th[k]; }
   // 선원실 그림: 배의 단계마다 다르다
   coreImg(lv = (this.me?.n ?? 0) + 1) { return (this.ship && this.thumb?.('core', SHIP_AT[shipStage(lv)])) || this.th.core; }
-  // 부품 경험치 [지금, 다음 레벨까지 필요한 양]. 끝까지 올렸거나 강화하지 않는 부품은 null
-  xpOf(q) { return q.lv < maxLvOf(q.k) ? [q.xp || 0, needXp(q.k, q.lv)] : null; }
   // 스킬 칸과 아이템 칸. 잠긴 스킬 칸에는 열리는 배 레벨을 쓴다. 싸우는 화면과 정비 화면이 같이 쓴다. act: 버튼에 붙일 이름표
   skills(act, kbd = '') { const n = ultOpen(this.me.n + 1); return this.me.us.map((u, i) => { if (i >= n) return `<button ${act}="ult:${i}" class="sl none lock" title="기지 Lv.${RULES.ultLv[i]}에 열립니다"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="${LOCK}" fill="currentColor" fill-rule="evenodd"/></svg><em>Lv.${RULES.ultLv[i]}</em></button>`; const d = u && ultOf(u[0], u[1]), q = u && this.best(u[0]); return `<button ${act}="ult:${i}" class="sl${u ? '' : ' none'}" title="${u ? `${d.name}: ${d.d}` : '빈 스킬 칸'}">${u ? `<img src="${this.img(u[0], q?.[4], q?.[6])}" alt="${d.name}"><i></i>` : ''}${kbd ? `<kbd>${i + 1}</kbd>` : ''}</button>`; }).join(''); }
   itemsRow(act, kbd = '') { const me = this.me; return me.its.map((k, i) => { const n = (k && me.items[k]) || 0; return `<button ${act}="item:${i}" class="sl${n ? '' : ' none'}" title="${n ? `${ITEMS[k].name}: ${ITEMS[k].d}` : '빈 아이템 칸'}">${n ? `<img src="${this.th[`i_${k}`]}" alt="${ITEMS[k].name}"><sup>${n}</sup>` : ''}${kbd ? `<kbd>${i + 5}</kbd>` : ''}</button>`; }).join(''); }
@@ -66,7 +64,7 @@ export class UI {
       if (e.k === 'info') return;                                       // 알아두면 좋은 정도의 말은 싸우는 화면에 띄우지 않는다
       const li = document.createElement('li'); li.className = e.k; li.textContent = text; $('feed').append(li); while ($('feed').children.length > 2) $('feed').firstChild.remove(); setTimeout(() => li.remove(), 3500);
       if (e.k === 'big' || e.k === 'warn') { const b = $('banner'); b.textContent = text; b.className = 'on'; clearTimeout(this.bt); this.bt = setTimeout(() => { b.className = ''; }, 2600); if (e.k === 'warn') sfx('horn'); }
-    } else if (e.e === 'feed') sfx(e.up ? 'forge' : 'gear'); else if (e.e === 'trait') sfx(e.form ? 'level' : 'forge'); else if (e.e === 'get') sfx(e.k === 'coin' ? 'gold' : 'gear'); else if (e.e === 'deny') sfx('deny');
+    } else if (e.e === 'feed') sfx(e.up ? 'forge' : 'gear'); else if (e.e === 'sell') sfx('gold'); else if (e.e === 'trait') sfx(e.form ? 'level' : 'forge'); else if (e.e === 'get') sfx(e.k === 'coin' ? 'gold' : 'gear'); else if (e.e === 'deny') sfx('deny');
   }
   // 레벨업으로 좋아진 것
   ups(e) { const L = [`칸 +${e.b}`, `피해 +${Math.round(RULES.lvlDmg * 100)}%`, `체력 +${Math.round(RULES.lvlHull * 100)}%`]; if (e.dome > 0) L.push(`방어막 +${e.dome}`); if (e.slot) L.push(`스킬 ${e.slot}번 칸 열림`); return L; }
@@ -76,5 +74,5 @@ export class UI {
   pop(cls, html, snd) { const d = document.createElement('div'); d.className = cls; d.innerHTML = tx(html); $('loot').prepend(d); while ($('loot').children.length > 2) $('loot').lastChild.remove(); setTimeout(() => d.remove(), 3600); sfx(snd); }
   // 보관함: 무기, 유틸, 벽 순서. 같은 종류는 레벨 높은 것부터
   inv() { return Object.entries(this.me.inv).map(([h, n]) => ({ ...parseKey(h), n })).sort((a, b) => ORD[PARTS[a.k].type] - ORD[PARTS[b.k].type] || b.lv - a.lv || PART_KEYS.indexOf(a.k) - PART_KEYS.indexOf(b.k)); }
-  ref(q) { return `data-k="${q.k}" data-lv="${q.lv}" data-mx="${q.mx || ''}" data-xp="${q.xp || 0}"`; }
+  ref(q) { return `data-k="${q.k}" data-lv="${q.lv}" data-mx="${q.mx || ''}"`; }
 }

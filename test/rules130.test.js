@@ -1,10 +1,10 @@
-// VERSION: v14.0.0 — 2027-01-01 — 스킬 칸 해금, 패드 돌진 삭제에 맞춤
+// VERSION: v17.0.0 — 2027-01-02 — 부품 경험치 삭제
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
 import { docked } from './dock.js';
 import { key, wallMask, coreOf } from '../public/shared/build.js';
-import { PARTS, WEAPONS, RULES, WALLS, wallTier, fixCost, partHp, partName, matXp, DIFF, ITEM_KEYS, bodyGain, isWall, PART_KEYS, wd } from '../public/shared/data.js';
+import { PARTS, WEAPONS, RULES, WALLS, wallTier, fixCost, partHp, partName, sellOf, DIFF, ITEM_KEYS, bodyGain, isWall, PART_KEYS, wd } from '../public/shared/data.js';
 import { setLogLevel } from '../public/shared/log.js';
 setLogLevel('SILENT');
 const mk = (n = 1, o = {}) => { const g = new Game(Array.from({ length: n }, (_, i) => ({ name: `P${i}`, cls: 'archer' })), { seed: 7, hull: 'ship', ...o }); g.mobs = []; g.objs = []; g.spawn = g.fillMap = () => {}; g.players.forEach((p, i) => { p.x = i * 70; p.z = p.a = 0; for (const [h, q] of p.parts) if (!['core', 'lift'].includes(PARTS[q.k].type)) p.parts.delete(h); p.inv = {}; p.auto = false; g.recalc(p); p.lost = 0; }); return [g, ...g.players]; };
@@ -20,9 +20,9 @@ test('수리: 정비에서 저절로 낫지 않고 돈을 낸 만큼만 낫는�
   p.gold = 100; assert.ok(g.cmd(0, { c: 'fix', x: 0, z: 2 })); assert.equal(p.gold, 100 - Math.ceil(fixCost('cannon', 1, 0, 0.5))); assert.equal(q.hp, q.mhp); assert.equal(c.hp, h[1]); const rest = g.fixAll(p); p.gold = Math.floor(rest / 3); const f = p.gold / rest; assert.ok(g.cmd(0, { c: 'fix' })); assert.ok(Math.abs(c.hp - (h[1] + (c.mhp - h[1]) * f)) < 1e-6, '낸 만큼만'); assert.equal(p.gold, 0); assert.equal(g.cmd(0, { c: 'fix' }), false); assert.equal(g.cmd(0, { c: 'fix', x: 9, z: 9 }), false);
 });
 test('모두 해제: 선원실만 남고, 상한 부품을 떼었다 달아도 공짜로 낫지 않는다', () => {
-  const [g, p] = mk(); put(g, p, 'cannon', 0, 2, { lv: 3, xp: 5 }); const a = put(g, p, 'mg', 1, 1), b = put(g, p, 'mg', -1, 1); put(g, p, 'wall', 2, 0, { lv: 8 }); put(g, p, 'engine', -2, 0); a.hp = a.mhp * 0.2; assert.equal(g.cmd(0, { c: 'strip' }), false, '정비 밖'); g.cmd(0, { c: 'build', on: true });
+  const [g, p] = mk(); put(g, p, 'cannon', 0, 2, { lv: 3, mx: 'pp' }); const a = put(g, p, 'mg', 1, 1), b = put(g, p, 'mg', -1, 1); put(g, p, 'wall', 2, 0, { lv: 8 }); put(g, p, 'engine', -2, 0); a.hp = a.mhp * 0.2; assert.equal(g.cmd(0, { c: 'strip' }), false, '정비 밖'); g.cmd(0, { c: 'build', on: true });
   const n = [...p.parts.values()].filter((q) => q.y === 1).length - 1; assert.ok(g.cmd(0, { c: 'strip' })); assert.deepEqual([...p.parts.values()].filter((q) => q.y === 1).map((q) => q.k), ['core']); assert.equal(Object.values(p.inv).reduce((x, y) => x + y, 0), n); assert.equal(g.cmd(0, { c: 'strip' }), false); assert.equal(p.us.filter(Boolean).length, 0);
-  assert.ok(g.cmd(0, { c: 'mountAll' }) !== false); assert.deepEqual(p.inv, {}); assert.deepEqual(p.wear, {}); const M = p.guns.filter((q) => q.k === 'mg').map((q) => +(q.hp / q.mhp).toFixed(3)).sort(); assert.deepEqual(M, [0.2, 1]); assert.ok([...p.parts.values()].some((q) => q.k === 'cannon' && q.xp === 5)); assert.ok(b);
+  assert.ok(g.cmd(0, { c: 'mountAll' }) !== false); assert.deepEqual(p.inv, {}); assert.deepEqual(p.wear, {}); const M = p.guns.filter((q) => q.k === 'mg').map((q) => +(q.hp / q.mhp).toFixed(3)).sort(); assert.deepEqual(M, [0.2, 1]); assert.ok([...p.parts.values()].some((q) => q.k === 'cannon' && q.lv === 3 && q.mx === 'pp')); assert.ok(b);
 });
 test('스킬 4칸: 무기 종류마다 한 칸, 한 번에 한 칸씩 차고, 이어 쓸 때 사이를 둔다', () => {
   const [g, p] = mk(); g.time = 50; p.n = RULES.ultLv[3] - 1; g.growBody(p, 20); ['mg', 'cannon', 'rail', 'tesla', 'laser'].forEach((k, i) => put(g, p, k, i - 2, 2, { lv: 1 + i })); put(g, p, 'mg', 0, 1); assert.equal(RULES.ultSlots, 4); assert.deepEqual(p.us.map((u) => u.k), ['laser', 'tesla', 'rail', 'cannon'], '레벨이 높은 것부터');
@@ -36,7 +36,7 @@ test('아이템 4칸: 얻은 순서로 차고, 고른 칸끼리 바뀌며, 다 �
   g.cmd(0, { c: 'item', k: 'lava' }); assert.equal(p.items.lava, undefined); assert.equal(p.its[2], 'safe', '칸에 없던 아이템이 잇는다'); p.items = {}; p.its = ['mine', null, null, null]; g.addItem(p, 'bundle'); assert.deepEqual(p.its, ['mine', 'bundle', null, null], '빈 칸부터 쓴다'); p.its = ['mine', 'lava', 'safe', 'turret']; g.addItem(p, 'repair'); assert.equal(p.its[0], 'repair', '빈 칸이 없으면 다 쓴 칸을 쓴다'); for (const k of ITEM_KEYS) g.addItem(p, k); assert.equal(new Set(p.its).size, 4);
 });
 test('벽은 한 종류이고 레벨이 오를수록 더 좋은 벽이 된다', () => {
-  assert.deepEqual(PART_KEYS.filter(isWall), ['wall']); let hp = 0; for (let lv = 1; lv <= RULES.gunLv; lv++) { const h = partHp('wall', lv); assert.ok(h > hp); hp = h; assert.ok(partName('wall', lv).startsWith(WALLS[wallTier(lv)].name)); assert.equal(wallTier(lv), WALLS.filter((w) => lv >= w.at).length - 1); } assert.equal(wallTier(1), 0); assert.equal(new Set(WALLS.map((w) => w.name)).size, WALLS.length); for (let i = 1; i < WALLS.length; i++) for (const a of ['spike', 'regrow', 'boom']) if (WALLS[i - 1][a]) assert.ok(WALLS[i][a], '얻은 능력은 남는다'); assert.ok(matXp('wall', 5) > matXp('wall', 1));
+  assert.deepEqual(PART_KEYS.filter(isWall), ['wall']); let hp = 0; for (let lv = 1; lv <= RULES.gunLv; lv++) { const h = partHp('wall', lv); assert.ok(h > hp); hp = h; assert.ok(partName('wall', lv).startsWith(WALLS[wallTier(lv)].name)); assert.equal(wallTier(lv), WALLS.filter((w) => lv >= w.at).length - 1); } assert.equal(wallTier(1), 0); assert.equal(new Set(WALLS.map((w) => w.name)).size, WALLS.length); for (let i = 1; i < WALLS.length; i++) for (const a of ['spike', 'regrow', 'boom']) if (WALLS[i - 1][a]) assert.ok(WALLS[i][a], '얻은 능력은 남는다'); assert.ok(sellOf('wall', 5) > sellOf('wall', 1));
   const bite = (lv) => { const [g, p] = mk(), w = put(g, p, 'wall', 2, 0, { lv }), m = g.addMob('orc', 3, 0, 0); m.hp = m.mhp = 1e6; g.R = () => 0; g.hitCar(p, ...g.world(p, 2, 0), 5, null, { m }); return [1e6 - m.hp, w]; }; assert.equal(bite(9)[0], 0); assert.ok(bite(10)[0] > 0, '10레벨부터 반격');
   for (const [lv, grow] of [[12, false], [13, true]]) { const [g, p] = mk(), w = put(g, p, 'wall', 2, 0, { lv }); w.hp = w.mhp / 2; const h = w.hp; run(g, 1, () => { p.hurtT = g.time; }); assert.equal(w.hp > h + 1, grow, `${lv}`); }
 });

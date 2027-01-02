@@ -1,4 +1,4 @@
-// VERSION: v15.0.0 — 2027-01-01 — 무기 스탯 6가지의 단계 합과 여럿을 맞히는 무기 확인
+// VERSION: v17.0.0 — 2027-01-02 — 무기 유형 삭제
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -15,8 +15,8 @@ const put = (g, p, k, lv = 1, mx = '') => { const c = autoSpot(p.parts, k, lv); 
 test('근거리 무기가 없고, 모든 무기가 네 속성 가운데 하나에 특화돼 있다', () => {
   assert.equal(GUNS.length, 11); for (const k of GUNS) { assert.ok(!PARTS[k].mel, k); assert.ok(EL[PARTS[k].el], k); assert.ok(ULTS[k]?.name, k); } for (const k of ['saw', 'blade', 'ram', 'shotgun', 'orbit']) assert.ok(!PARTS[k], k);
   for (const e of ['p', 's', 'b', 'a']) assert.ok(GUNS.filter((k) => PARTS[k].el === e).length >= 2, e);
-  for (const k of GUNS) { const t = PARTS[k].st; assert.equal(t.length, 6); assert.ok(t.every((v) => Number.isInteger(v) && v >= 1 && v <= 5), k); assert.equal(t.reduce((a, b) => a + b), 18, `${k}: 단계 합이 같다`); assert.ok(PARTS[k].role && PARTS[k].pro && PARTS[k].con); if (k !== 'cannon') assert.ok(Math.max(...t) >= 4 && Math.min(...t) <= 2, `${k}: 장점과 단점이 있다`); }
-  assert.deepEqual(PARTS.cannon.st, [3, 3, 3, 3, 3, 3], '밸런스형'); assert.equal(new Set(GUNS.map((k) => PARTS[k].st.join())).size, 11);
+  for (const k of GUNS) { const t = PARTS[k].st; assert.equal(t.length, 6); assert.ok(t.every((v) => Number.isInteger(v) && v >= 1 && v <= 5), k); assert.equal(t.reduce((a, b) => a + b), 18, `${k}: 단계 합이 같다`); if (k !== 'cannon') assert.ok(Math.max(...t) >= 4 && Math.min(...t) <= 2, `${k}: 장점과 단점이 있다`); }
+  assert.deepEqual(PARTS.cannon.st, [3, 3, 3, 3, 3, 3], '모두 가운데'); assert.equal(new Set(GUNS.map((k) => PARTS[k].st.join())).size, 11);
 });
 
 test('같은 무기를 얻어도 저절로 합쳐지지 않고, 여러 개 달 수 있다', () => {

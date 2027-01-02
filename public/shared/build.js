@@ -1,4 +1,4 @@
-// VERSION: v14.0.0 — 2027-01-01 — 자동 배치가 자리가 있으면 부품 사이를 한 칸 띄운다(crowd)
+// VERSION: v17.0.0 — 2027-01-02 — 무기 방향을 각도(도)로
 // 부품 지도: Map<"x,y,z", { x, y, z, k, lv, mx, hp }>. 여러 칸짜리 부품은 열쇠 칸 하나에 적고 나머지 칸은 partAt 으로 찾는다.
 // 지도의 body = 늘어난 본체 칸 수. +z 가 앞.
 // 본체는 y=0 층의 판이다. 체력이 없어 부서지지 않으며 부품은 그 위 한 층(y=1)에, 전방향 바퀴는 밑면(y=-1)에 놓는다.
@@ -58,7 +58,7 @@ export const usedN = (parts) => { let n = 0; for (const q of parts.values()) if 
 // 무기가 저절로 바라보는 쪽: 뱃머리와 가운데는 앞, 고물 쪽은 뒤, 양옆은 바깥. 정비에서 직접 돌리면 그쪽을 지킨다(q.f)
 export const autoDir = (parts, q) => {
   if (allRound(q.k)) return 0; const [x0, x1, z0, z1] = boxOf(parts), [x, z] = midOf(q), v = (z - (z0 + z1) / 2) / ((z1 - z0) / 2 || 1), u = x / (Math.max(-x0, x1) || 1);
-  return v < -0.5 && Math.abs(v) > Math.abs(u) ? 2 : Math.abs(u) > 0.6 && Math.abs(u) > v ? (u > 0 ? 1 : 3) : 0;
+  return v < -0.5 && Math.abs(v) > Math.abs(u) ? 180 : Math.abs(u) > 0.6 && Math.abs(u) > v ? (u > 0 ? 90 : 270) : 0;
 };
 export const dirOf = (parts, q) => q.f ?? autoDir(parts, q);
 // 놓을 수 없는 이유를 돌려준다. null 이면 가능. 부품은 본체 위 한 층(y=1)에만 놓으며 칸이 겹칠 수 없다. skip: 없는 셈 칠 부품(옮기거나 커지는 자신)

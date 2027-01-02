@@ -1,4 +1,4 @@
-// VERSION: v14.0.0 — 2027-01-01 — 돌진 게이지 삭제
+// VERSION: v17.0.0 — 2027-01-02 — 느려진 기본 발사 속도에 맞춰 0.9초 지켜봄
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../public/shared/sim.js';
@@ -27,7 +27,7 @@ test('배끼리, 배와 보물섬은 겹치지 않는다', () => {
 });
 test('꾸러미: 레벨 범위가 맞으면 쏘는 즉시 대장이 나와 맞고, 범위 밖이면 저절로도 눌러서도 치지 못한다', () => {
   for (let lv = 1; lv <= 60; lv++) assert.ok(TIERS.some((_, i) => inTier(i, lv)), `Lv.${lv} 가 칠 수 있는 꾸러미가 있다`); for (let i = 1; i < TIERS.length; i++) assert.ok(TIERS[i].lv[0] > TIERS[i - 1].lv[0] && TIERS[i].lv[1] > TIERS[i - 1].lv[1]); assert.equal(tierText(0), 'Lv.1~4'); assert.equal(tierText(4), 'Lv.15+');
-  const go = (g) => { for (let i = 0; i < 20; i++) g.step(); g.events = []; }, set = (lv, tier, t = 'mid') => { const g = mk(1), p = g.players[0]; level(g, p, lv); for (const [h, q] of p.parts) if (PARTS[q.k].type === 'weapon') p.parts.delete(h); p.parts.set('0,1,2', { x: 0, y: 1, z: 2, k: 'mg', lv: 1, hp: 1 }); g.recalc(p); p.x = p.z = p.a = 0; return [g, p, g.addObj(t, { x: 0, z: p.br + 6, g: tier })]; };
+  const go = (g) => { for (let i = 0; i < 26; i++) g.step(); g.events = []; }, set = (lv, tier, t = 'mid') => { const g = mk(1), p = g.players[0]; level(g, p, lv); for (const [h, q] of p.parts) if (PARTS[q.k].type === 'weapon') p.parts.delete(h); p.parts.set('0,1,2', { x: 0, y: 1, z: 2, k: 'mg', lv: 1, hp: 1 }); g.recalc(p); p.x = p.z = p.a = 0; return [g, p, g.addObj(t, { x: 0, z: p.br + 6, g: tier })]; };
   for (const t of ['mid', 'boss']) { const [g, p, o] = set(2, 0, t); go(g); assert.ok(!g.objs.includes(o), '저절로 친다'); assert.ok(g.mobs.length >= 13); const m = g.mobs.find((q) => q.bundle === t); assert.ok(m.hp < m.mhp, '나오자마자 맞는다'); assert.ok(p.state === 'alive'); }
   for (const [lv, tier] of [[9, 0], [1, 2]]) { const [g, p, o] = set(lv, tier); go(g); assert.ok(g.objs.includes(o)); g.events = []; assert.equal(g.cmd(0, { c: 'target', k: 'obj', id: o.id }), false); assert.ok(g.events.some((e) => e.e === 'msg' && e.m.includes(tierText(tier)))); assert.equal(p.focus, null); }
   const [g, p, o] = set(7, 2); assert.ok(g.cmd(0, { c: 'target', k: 'obj', id: o.id })); assert.deepEqual(g.snapshot(0).my.tg, [2, o.id]); go(g); assert.equal(p.focus.bundle, 'mid', '대장을 이어서 노린다'); assert.equal(g.cmd(0, { c: 'use' }), false);

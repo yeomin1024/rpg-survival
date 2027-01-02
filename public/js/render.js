@@ -1,11 +1,11 @@
-// VERSION: v16.0.0 — 2027-01-01 — 삭제한 특성(둔화·지속·무력화)의 효과 그리기 삭제
+// VERSION: v17.0.0 — 2027-01-02 — 무기 방향을 각도(도)로
 import * as THREE from '../vendor/three.module.min.js';
 import { hasSlot, topMat, mesh, merge, bake, simple, geo, partMat, hotMat, PART_MODEL, MOB_MODEL, DROP_MODEL, OBJ_MODEL, bodyGeo, coreTall } from './models.js';
 import { Fx, F } from './fx.js';
 import { ARMS, fit } from './arms.js';
 import { Deck } from './deck.js';
 import { heat } from './reach.js';
-import { EL, formOf, lvColor, partName, midOf, footOf, OBJS, BUNDLE, NEAR_TXT, inTier, tierText, sizeAt, BOXES, ITEMS, ITEM_KEYS, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, DIR_A, wd, shipStage } from '../shared/data.js';
+import { EL, formOf, lvColor, partName, midOf, footOf, OBJS, BUNDLE, NEAR_TXT, inTier, tierText, sizeAt, BOXES, ITEMS, ITEM_KEYS, PART_KEYS, PARTS, MOBS, MOB_KEYS, PICKUPS, RULES, PLAYER_COLORS, dirA, wd, shipStage } from '../shared/data.js';
 import { key, inBody, cellsOf, wallMask } from '../shared/build.js';
 import { log } from '../shared/log.js';
 import { tx } from './text.js';
@@ -137,7 +137,7 @@ export class View {
       const k = PART_KEYS[ki], M = PART_MODEL[k], [sx, y, sz] = this.spot(c, k, px, py, pz), mid = midOf({ k, lv, x: px, z: pz }), x = sx + mid[0] - px, z = sz + mid[1] - pz, T = PARTS[k].type; const from = c.vis.children.length; top = Math.max(top, T === 'weapon' ? 1 + Math.max(0, fit(k, lv, mx).h - 0.5) : k === 'core' ? coreTall(stage) : 1); c.map.set(key(px, py, pz), { x: px, y: py, z: pz, k, lv, evo, mx, dir, at: [x, y, z] }); c.pos.push([x, y + Y0 + (k === 'core' ? 1.5 : T === 'weapon' ? 0.8 : 0.6), z]); if (this.hide && id === this.camId && this.hide === key(px, py, pz)) { c.base.push(null); c.by.push([]); continue; }   // 정비에서 끌고 있는 부품
       const b0 = hasSlot(k, 'base') ? [geo(k, 'base', lv, k === 'core' ? stage : evo, T === 'block' ? wallMask(has, out, px, pz, busy) : mx), x, y + Y0, z] : null; c.base.push(b0); if (b0) fix.push(b0);
       if (M.ball) { const m = add(geo(k, 'ball'), x, y - 0.02, z); m.quaternion.copy(c.bq); c.balls.push(m); }
-      if (hasSlot(k, 'top')) { const m = add(geo(k, 'top', lv, 0, mx), x, y, z, topMat(k)); m.at0 = [x, y + Y0, z]; m.rotation.order = 'YXZ'; c.tops.set(key(px, py, pz), { m, a: DIR_A[dir], home: DIR_A[dir], k, tip: fit(k, lv, mx).tip }); }
+      if (hasSlot(k, 'top')) { const m = add(geo(k, 'top', lv, 0, mx), x, y, z, topMat(k)); m.at0 = [x, y + Y0, z]; m.rotation.order = 'YXZ'; c.tops.set(key(px, py, pz), { m, a: dirA(dir), home: dirA(dir), k, tip: fit(k, lv, mx).tip }); }
       if (hasSlot(k, 'spin')) { const m = add(geo(k, 'spin', lv, 0, mx), x, y, z, topMat(k)); c.spins.push([m, 2]); }
       if (ARMS[k] && !evo) formOf(mx).split('').forEach((e, i, L) => c.aura.push([x, y + Y0, z, EL[e].c, (5 + lv * 0.4) / L.length]));   // 변형한 무기는 특성의 빛을 뿜는다
       c.by.push(c.vis.children.slice(from));
